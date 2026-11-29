@@ -1,7 +1,8 @@
 /*
-@title: ECLIPSE SHIFT
+@title: ECLIPSE-SHIFT
 @author: ayushannigeri
-@tags: [puzzle, sci-fi, original]
+@description: Shift between Solar and Eclipse phases to toggle barriers, push relays onto pads, and warp through portals to collect Star Cores.
+@tags: ['puzzle', 'sci-fi']
 @addedOn: 2026-11-29
 */
 
