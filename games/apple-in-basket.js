@@ -1,8 +1,8 @@
 
 /*
 @title: apple-in-basket
-@author: kithu
-@description: Collect small apples and big apples to get points.
+@author: kithujany
+@description: Collect small apples and big apples to get points befor timer runs out.
 @tags: ['puzzle']
 @addedOn: 2026-11-21
 */
