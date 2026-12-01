@@ -2,7 +2,7 @@
 @title: Most intense
 @author: aditya verma
 @description: A wall avoiding game based on a bad time sim
-@tags: ['best game ever']
+@tags: ['dodge']
 @addedOn: 2026-10-27
 */
 
