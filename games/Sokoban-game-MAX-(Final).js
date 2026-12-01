@@ -9,7 +9,7 @@
 //Make sure to remix this tutorial if you want to save your progress!
 
 //AI policy: Games submitted to the gallery must be primarily created by the person submitting them. Substantially AI-generated games may not be approved.*/
-// define the sprites in our game
+//Define the sprites in our game
 const player = "p";
 const box = "b";
 const goal = "g";
