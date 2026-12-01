@@ -3,10 +3,10 @@ First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
 @title: Aseprig
-@description: 
-@author: 
-@tags: ['tag1', 'tag2']
-@addedOn: 2025-00-00
+@description: A Pixel Art Editor
+@author: Ansh
+@tags: ['Pixel Art', 'Interactive']
+@addedOn: 2026-12-02
 */
 
 const tracker = "T"
