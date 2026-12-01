@@ -3,7 +3,7 @@
 @description: its the tutorial with all new sprites, custom sound, and MANY MORE LEVELS, some of which are extremely hard!!!
 @author: Eh39492
 @tags: ['game']
-@addedOn: 2026-12-1
+@addedOn: 2026-12-01
 
 Check the tutorial in the bottom right; the run button is in the top right.
 Make sure to remix this tutorial if you want to save your progress!
