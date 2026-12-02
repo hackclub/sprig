@@ -14,6 +14,7 @@ const player = "p";
 const box = "b";
 const goal = "g";
 const wall = "w";
+const lava = "l";
 const myTune = tune`
 92.3076923076923,
 92.3076923076923: F4~92.3076923076923 + G4~92.3076923076923,
@@ -88,7 +89,24 @@ setLegend(
 0000000000000000
 0000000000000000
 0000000000000000
-0000000000000000`]
+0000000000000000`],
+  [lava, bitmap`
+................
+................
+................
+................
+................
+3333...333333333
+3333333333333333
+3333333333333333
+3333333333333333
+3333333333333333
+..33333333333...
+................
+................
+................
+................
+................`]
 );
 
 // create game levels
@@ -97,11 +115,11 @@ const levels = [
   map`
 ..p.
 .b.g
-....`,
+llll`,
   map`
 p..
 .b.
-..g`,
+l.g`,
   map`
 p.wg
 .bw.
@@ -110,8 +128,8 @@ p.wg
   map`
 p...
 ...b
-...b
-.bbg`,
+ll.b
+llbg`,
   map`
 ...
 .p.
@@ -120,7 +138,7 @@ p...
 p.w.
 .b.g
 ....
-..bg`,
+l.bg`,
   map`
 p.wg
 bww.
@@ -161,30 +179,30 @@ w.ww
 ..ww
 ..gw`,
   map`
-ww.....w....w......w....w....w..............w....wg
-.w.w..bw.....w..........w...........w.............g
-p..w...............w.........w..............w.....g
-wwww...w....ww.....w....w....w......w............wg`,
+ww.....w....w......w....w....w..............w....w.
+.w.w..bw.....w..........w...........w..............
+p..w...............w.........w..............w......
+wwwlllllllllwwlllllwllllwllllwllllllw............wg`,
   map`
-pw....wpw...
-..w...w..w..
-...w..w...w.
-..b.w.w..b.w
-....w.w....w
-....w.w....w
-..ww..w..ww.
-.w....w.w...
-.w....w.w...
-.w....w.w...
-.w....w.w...
-gw....wgw...`,
+pwwwwwwwwwww
+..wwwwwbwwbw
+...wwwwbwwbw
+..b.wwwbwwbw
+....wbwwwwwb
+...lwwbwwwbw
+..wwwwwbwbww
+.wwwwwwwbwww
+.wbwwbwwwwwb
+.wbbwbwwbwwb
+.wbwbbwbwbww
+gwbwwbwwbwwb`,
   map`
-b....p....b
+b.........b
 .b.......b.
 ..b..w..b..
 ...b...b...
 ....bgb....
-p.w.gbg.w.p
+..w.gbg.w..
 ....bgb....
 ...b...b...
 ..b..w..b..
@@ -202,10 +220,10 @@ p
 b
 g`,
   map`
-www.......wwwwwww.....wwwww.......wgg
-www.w.w.w....w...w.www...w........wgg
-www.ww.w.www.w.w.w.w.....w...w....w.w
-....www......w.w.www.....w...w...ww.w
+www.......wwwwwww.....wwwww......w.gg
+www.w.w.w....w...w.www...w.....l.w.gg
+www.ww.w.www.w.w.w.w.....w.l.w...w...
+....www......w.w.www.....w...w...w...
 ....w...wwwww..w.ww...............w.w
 ..w..w..w.....ww.ww....w............w
 .w.w..w.w.wwwwww.ww....w..wwww.......
@@ -214,30 +232,30 @@ w...w.w.w..ww.w..w.....w.............
 ......ww.ww.w.w..w.........w...w.....
 .w.w..w..w..w..w.w..w................
 .w.w.ww.ww..w.w..w..w..www...www.....
-.....ww..w.ww..w.w..ww............w..
-.....www.w.ww.w..w..ww...............
+.....ww..w.ww..w.w..ww.....l......w..
+.....www.w.ww.w..w..ww.l.............
 .w.w.w...w..ww...w..ww.....w..w.w....
-.w.w.w..www.ww..ww...w...............
-.....w...ww.ww..w....wwwww...........
+.w.w.w..www.ww..ww...w.............ll
+.....w...ww.ww..w....wwwww..l......ll
 .....ww.ww..ww..w....wwwwwwwwwwwwwwww
 .w.w.w...w.www..w...wwwwww...........
 ..w..w...w..ww..w...w................
 w....w..w..w.w..w..w.................
 w.www..w..w..w.bw..w............www..
-w.w...w..w..w...w..wwwww...wwwwwww...
+w.w...w..w..w...w...wwww...wwwwwww...
 w.w....w..w.ww..w................w...
-w.wwww..w..www..ww..............ww...
-w.....w..w..w.....w..w..w.....www....
-wwwww..w..w.ww.....ww.ww.wwwwww......
+w.wwww..w..www..w...............ww...
+w.....w..w..w...w....w..w.....www....
+wwwww..w..w.ww..wwwww.ww.wwwwww......
 w....w..w.w.w....................ww..
-..ww.ww.w.w.w..w...w......wwww...ww..
-.wbw.ww.w.w.w..ww..w.....w....w..ww..
-.www.ww.w.w.w..ww..w....w.....w..ww..
-...w.ww.w.w.w..w.w.w...w......w..ww..
-ww.w.ww.w.w.w..w..ww...w......w..ww..
-w..w.ww.w.w.w..w..ww...w......w..ww..
-..w..ww.w...w..w...w....w.....w..ww..
-.ww.www.w.ww...w...w.....ww..w.......
+..ww.ww.w.w.wllw...w......wwww...ww..
+.wbw.ww.w.w.w..ww..w.....wllllw..ww..
+.www.ww.w.w.w..ww..w....wlllllw..ww..
+...w.ww.w.w.w..w.w.wlllwllllllw..ww..
+ww.w.ww.w.w.w..w..ww...wllllllw..ww..
+w..w.ww.w.w.w..w..ww...wllllllw..ww..
+..w..ww.w...w..w...w....wlllllw..ww..
+.ww.www.w.ww...w...w.....wwllw.......
 .ww.www.w.w....w...w......www....ww..
 pww.....w.w......................ww..`,
 ];
@@ -288,6 +306,12 @@ onInput("j", () => {
 
 // these get run after every input
 afterInput(() => {
+  // Reset to the starting level if player touches lava
+if (tilesWith(player, lava).length > 0) {
+  level = 0;
+  setMap(levels[level]);
+  return;
+}
   // count the number of tiles with goals
   const targetNumber = tilesWith(goal).length;
 
@@ -299,7 +323,8 @@ afterInput(() => {
   if (numberCovered === targetNumber) {
     // increase the current level number
     level = level + 1;
-
+ 
+    
     const currentLevel = levels[level];
 
     // make sure the level exists and if so set the map
@@ -308,7 +333,7 @@ afterInput(() => {
     if (currentLevel !== undefined) {
       setMap(currentLevel);
     } else {
-      addText("you win!", { y: 4, color: color`3` });
+      addText("you win!", { y: 4, color: color`0` });
     }
   }
 });
