@@ -1,7 +1,8 @@
 /*
 @title: BIOS Rescue
 @author: Aditya Rai
-@tags: puzzle
+@description: Collect coolant drops one by one to cool down overheating chips and boot the PC.
+@tags: ['puzzle']
 @addedOn: 2026-12-02
 */
 
