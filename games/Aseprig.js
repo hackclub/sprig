@@ -519,7 +519,8 @@ onInput("j", () => {
 
 onInput("i", () => {
   const t = getFirst(tracker);
-  CurrentColor = tiles[min(max(t.x, 0), 7)][min(max(t.y, 0), 7)];
+  if (t.x < 8){
+  CurrentColor = tiles[t.x][t.y];
   eraseTile(9, 1);
   eraseTile(9, 2);
   eraseTile(10, 1);
@@ -601,7 +602,7 @@ onInput("i", () => {
       addSprite(9, 2, "H");
      addSprite(10, 1, "H");
       addSprite(10, 2, "H");
-    }
+    }}
   });
 
 function eraseTile(x, y){
