@@ -1,7 +1,7 @@
 /*
 @title: BIOS Rescue
 @author: Aditya Rai
-@description: Collect coolant drops one by one to cool down overheating chips and boot the PC.
+@description: Collect coolant drops, extinguish thermal sparks, and cool down overheating chips to boot the PC.
 @tags: ['puzzle']
 @addedOn: 2026-12-02
 */
@@ -9,12 +9,14 @@
 const p = "p";
 const w = "w";
 const d = "d";
+const t = "t";
+const c = "c";
 const h = "h";
-const f = "f"; 
+const f = "f";
 const b = "b";
 
 setLegend(
-   [p, bitmap`
+  [p, bitmap`
     ................
     .....333333.....
     ....31111113....
@@ -65,23 +67,57 @@ setLegend(
     ................
     ................
     ................`],
+  [t, bitmap`
+    ................
+    .....555555.....
+    ....51111115....
+    ....51555515....
+    ....51511515....
+    ....51555515....
+    ....51111115....
+    .....555555.....
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`],
+  [c, bitmap`
+    ................
+    ......8..8......
+    .....888888.....
+    ....88666688....
+    .....861168.....
+    ....88666688....
+    .....888888.....
+    ......8..8......
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`],
   [h, bitmap`
-................
-...8888888888...
-..811111111118..
-..818888888818..
-..818666666818..
-..810888888018..
-..811111111118..
-...8888888888...
-................
-................
-................
-................
-................
-................
-................
-................`],
+    ................
+    ...8888888888...
+    ..811111111118..
+    ..818888888818..
+    ..818666666818..
+    ..810888888018..
+    ..811111111118..
+    ...8888888888...
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`],
   [f, bitmap`
     ................
     ...7777777777...
@@ -99,7 +135,7 @@ setLegend(
     ................
     ................
     ................`],
-    [b, bitmap`
+  [b, bitmap`
     ................
     ....66666666....
     ...6111111116...
@@ -141,30 +177,77 @@ const map2 = map`
 
 const map3 = map`
   wwwwwwwwww
-  wp..d.w..w
+  wp..t.c..w
   www.w.w.hw
   w.d...w..w
   w.www.ww.w
-  w.h...d..w
+  w.h...w..w
   w.wwwww.hw
   w.......bw
   wwwwwwwwww`;
 
+const map4 = map`
+  wwwwwwwwwwww
+  wp.t..c..h.w
+  w.wwwwwww..w
+  w.c.....w..w
+  w.w.d.w.w.hw
+  w.w...w....w
+  w.wwwww.ww.w
+  w...d...h..w
+  wwwwwwwwwwbw
+  wwwwwwwwwwww`;
+
+const map5 = map`
+  wwwwwwwwwwww
+  wp..d.w..t.w
+  www.c.w.ww.w
+  w.h...c..h.w
+  w.www.wwww.w
+  w..d..w..d.w
+  w.www.w.cc.w
+  w..h.....h.w
+  wwwwwwwwwwbw
+  wwwwwwwwwwww`;
+
+const map6 = map`
+  wwwwwwwwwwww
+  wp.t..w.d..w
+  w.www.c.ww.w
+  w.c.h...c..w
+  w.w.www.ww.w
+  w...d.w..h.w
+  www.c.w.ww.w
+  w.t...h..h.w
+  w.wwwwwwww.w
+  w.........bw
+  wwwwwwwwwwww`;
+
+const maps = [map1, map2, map3, map4, map5, map6];
 let lvl = 1;
 let paani = 0;
+let won = false;
+
+function updateHUD(msg, col) {
+  clearText();
+  addText("PC " + lvl + "/6", { x: 1, y: 0, color: color`3` });
+  addText("H2O:" + paani, { x: 9, y: 0, color: color`5` });
+  if (msg) {
+    addText(msg, { x: 1, y: 14, color: col });
+  }
+}
 
 function load() {
-  clearText();
   paani = 0;
-  if (lvl == 1) setMap(map1);
-  if (lvl == 2) setMap(map2);
-  if (lvl == 3) setMap(map3);
-  addText("PC " + lvl, { x: 1, y: 0, color: color`3` });
+  won = false;
+  setMap(maps[lvl - 1]);
+  updateHUD("J = Reset", color`2`);
 }
 
 load();
 
 function walk(dx, dy) {
+  if (won) return;
   let me = getFirst(p);
   let nx = me.x + dx;
   let ny = me.y + dy;
@@ -173,44 +256,68 @@ function walk(dx, dy) {
   if (box) {
     if (box.type == w) return;
 
+    if (box.type == c) {
+      if (paani == 0) {
+        playTune(tune`140: g3-100, c3-150`);
+        load();
+        updateHUD("Spark! Need H2O", color`8`);
+        return;
+      }
+      box.remove();
+      paani = paani - 1;
+      playTune(tune`220: f5-80, a5-80`);
+      updateHUD("Spark cooled!", color`5`);
+    }
+
     if (box.type == h) {
       if (paani == 0) {
-        addText("Need coolant!", { x: 1, y: 14, color: color`8` });
+        updateHUD("Need coolant!", color`8`);
         return;
       }
       box.remove();
       addSprite(nx, ny, f);
-      paani = 0;
+      paani = paani - 1;
       playTune(tune`180: g5-100, c6-100`);
-      clearText();
-      addText("Chip ok!", { x: 1, y: 0, color: color`7` });
+      updateHUD("Chip cooled!", color`7`);
     }
 
     if (box.type == d) {
-      if (paani == 1) {
-        addText("Already full!", { x: 1, y: 14, color: color`5` });
+      if (paani >= 2) {
+        updateHUD("Tank full (2)!", color`5`);
         return;
       }
       box.remove();
-      paani = 1;
+      paani = paani + 1;
       playTune(tune`180: c5-100, e5-100`);
-      clearText();
-      addText("Got coolant!", { x: 1, y: 0, color: color`5` });
+      updateHUD("+1 Coolant!", color`5`);
+    }
+
+    if (box.type == t) {
+      if (paani >= 2) {
+        updateHUD("Already max!", color`5`);
+        return;
+      }
+      box.remove();
+      paani = 2;
+      playTune(tune`220: c5-80, e5-80, g5-100`);
+      updateHUD("Cryo full (2)!", color`5`);
     }
 
     if (box.type == b) {
       if (getAll(h).length > 0) {
-        addText("Cool all chips!", { x: 1, y: 14, color: color`6` });
+        updateHUD("Cool all chips!", color`6`);
         return;
       }
       playTune(tune`200: c5-100, g5-100, c6-150`);
       lvl = lvl + 1;
-      if (lvl <= 3) {
+      if (lvl <= maps.length) {
         load();
         return;
       } else {
+        won = true;
         clearText();
-        addText("PC BOOTED! WIN!", { x: 1, y: 6, color: color`3` });
+        addText("ALL 6 PCs BOOTED!", { x: 1, y: 6, color: color`3` });
+        addText("Press J to replay", { x: 1, y: 8, color: color`5` });
         lvl = 1;
         return;
       }
