@@ -1,8 +1,8 @@
 /*
 @title: Amogus
-@description: Avoid the cactus accross the desert as an amogus
+@description: Avoid the space-like objects while flying around in space
 @author: guccimortyerik
-@tags: ['infinite', 'jumping',' among us']
+@tags: ['infinite', 'space',' among us']
 @addedOn: 2026-11-11
 */
 
