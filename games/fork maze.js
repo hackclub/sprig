@@ -3,7 +3,7 @@
 @description: can you get in the pasta in time?.
 @author: wauwau.
 @tags: ['Reachyourgoal', 'WASD', 'Lore']
-@addedOn: 2026-11-20
+@addedOn: 2026-12-06
 */
 
 const myTune = tune`
@@ -268,7 +268,7 @@ let hasWon = false
 let gameOver = false
 let inIntro = true
 let playback = null
-let timeLeft = 670
+let timeLeft = 167
 
 setMap(levels[currentLevel])
 //intro mensagge
@@ -331,7 +331,7 @@ onInput("j", () => {
   if (playback) playback.end();
   if (gameOver || hasWon) {
     currentLevel = 0;
-    timeLeft = 120;
+    timeLeft = 167;
     gameOver = false;
     hasWon = false;
   }
