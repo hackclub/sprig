@@ -1,0 +1,664 @@
+/*
+@title: TRAFFIC DODGER
+@author: Arjun Pai
+@description: Dodge oncoming traffic on a six lane highway. Trucks, memes, and one very large house.
+@tags: ['dodge', 'arcade', 'driving']
+@addedOn: 2026-12-06
+*/
+
+const player = "p"
+const pb = "q";
+const sdn = ["a", "b"];
+const taxi = ["c","d"];
+const trk = ["AB", "CD", "EF"];
+const house = ["HIIJ", "KLLM"];
+const sets = [sdn, taxi, trk, house];
+const quips = ["bonk. a sedan.", "bonk. a taxi.", "truck-kun got you", "you hit a house"];
+const memes = [
+  [5, "deja vu"],
+  [10, "nothing personnel", "kid"],
+  [15, "he's just like me fr"],
+  [20, "this is fine"],
+  [25, "sir this is a", "highway"],
+  [30, "skill issue"],
+  [35, "built different"],
+  [40, "no brakes", "only vibes"],
+  [45, "main character", "energy"],
+  [50, "ok that was", "actually insane"],
+  [60, "touch grass", "later"]
+];
+
+setLegend(
+  [ player, bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LL633332233336LL
+LL333332233333LL
+LL333332233333LL
+L03333333333330L
+L03333333333330L
+L03333333333330L
+L03333322333330L
+L03333322333330L
+LL333332233333LL
+LL377777777773LL
+LL377777777773LL
+LL337777777733LL
+LL333332233333LL` ],
+  [ pb, bitmap`
+LL333332233333LL
+LL333333333333LL
+LL333333333333LL
+LL333333333333LL
+LL333332233333LL
+L03333322333330L
+L03333322333330L
+L03377777777330L
+L03777777777730L
+L03777777777730L
+LL333332233333LL
+LL333332233333LL
+LL933332233339LL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL` ],
+  [ "a", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LL355555555553LL
+LL555555555555LL
+LL555555555555LL
+L05777777777750L
+L05777777777750L
+L05577777777550L
+L05555555555550L
+L05555555555550L
+LL552225555555LL
+LL552225555555LL
+LL555555555555LL
+LL555555555555LL
+LL555555555555LL` ],
+  [ "b", bitmap`
+LL555555555555LL
+LL557777777755LL
+LL577777777775LL
+LL577777777775LL
+LL555555555555LL
+L05555555555550L
+L05555555555550L
+L05555555555550L
+L05555555555550L
+L05555555555550L
+LL555555555555LL
+LL555555555555LL
+LL655555555556LL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL` ],
+  [ "c", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LL366666666663LL
+LL666666666666LL
+LL666666666666LL
+L06777777777760L
+L06777777777760L
+L06677777777660L
+L06666666666660L
+L06666666666660L
+LL666666666666LL
+LL666666666666LL
+LL666666666666LL
+LL666666666666LL
+LL666666666666LL` ],
+  [ "d", bitmap`
+LL666666666666LL
+LL667777777766LL
+LL677777777776LL
+LL677777777776LL
+LL666666666666LL
+L06666666666660L
+L06666666666660L
+L06666666666660L
+L06666666666660L
+L06666666666660L
+LL666666666666LL
+LL666666666666LL
+LL266666666662LL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL` ],
+  [ "A", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLL331111111111
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LLLL111111111111
+LLLL122222222222
+LLLL155555555555
+LLLL155555555555
+LLLL155555555555` ],
+  [ "B", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+111111111133LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+111111111111LLLL
+222222222221LLLL
+555555555551LLLL
+555555555551LLLL
+555555555551LLLL` ],
+  [ "C", bitmap`
+LLLL155555555555
+LLLL155555555555
+LLLL122222222222
+LLLL111111111111
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LLLL122222222222
+LL00122222222222
+LL00122222222222
+LL00122222222222
+LL00111111111111
+LL00122222222222
+LL00122222222222
+LL00122222222222
+LLLL122222222222` ],
+  [ "D", bitmap`
+555555555551LLLL
+555555555551LLLL
+222222222221LLLL
+111111111111LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+222222222221LLLL
+22222222222100LL
+22222222222100LL
+22222222222100LL
+11111111111100LL
+22222222222100LL
+22222222222100LL
+22222222222100LL
+222222222221LLLL` ],
+  [ "E", bitmap`
+LLLL122222222222
+LLLLLLLL00000000
+LLLLLL9999999999
+LLLLLL9999999999
+LLLLLL9999999999
+LLLLLL9999999999
+LLLLLL9777777777
+LLLL009777777777
+LLLL009777777777
+LLLL009999999999
+LLLL009999999999
+LLLL009999999000
+LLLLLL6699999999
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL` ],
+  [ "F", bitmap`
+222222222221LLLL
+00000000LLLLLLLL
+9999999999LLLLLL
+9999999999LLLLLL
+9999999999LLLLLL
+9999999999LLLLLL
+7777777779LLLLLL
+777777777900LLLL
+777777777900LLLL
+999999999900LLLL
+999999999900LLLL
+000999999900LLLL
+9999999966LLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL` ],
+  [ "H", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLL33
+LLLLLLLLLLLL3333
+LLLLLLLLLLCCCCCC
+LLLLLLLL33333333
+LLLLLL3333333333
+LLLL333333333333
+LLCCCCCCCCCCCCCC
+3333333333333333
+3333333333333333
+3333333333333333
+CCCCCCCCCCCCCCCC
+3333333333333333
+3333333333333333
+CCCCCCCCCCCCCCCC` ],
+  [ "I", bitmap`
+LLLLLLLLLLLLLLLL
+3333333333333333
+3333333333333333
+3333333333333333
+CCCCCCCCCCCCCCCC
+3333000000003333
+3333077227703333
+3333077227703333
+CCCC07722770CCCC
+3333077227703333
+3333000000003333
+3332222222222333
+CCCCCCCCCCCCCCCC
+3333333333333333
+3333333333333333
+CCCCCCCCCCCCCCCC` ],
+  [ "J", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+33LLLLLLLLLLLLLL
+3333LLLLLLLLLLLL
+CCCCCCLLLLLLLLLL
+33333333LLLLLLLL
+3333333333LLLLLL
+333333333333LLLL
+CCCCCCCCCCCCCCLL
+3333333333333333
+3333333333333333
+3333333333333333
+CCCCCCCCCCCCCCCC
+3333333333333333
+3333333333333333
+CCCCCCCCCCCCCCCC` ],
+  [ "K", bitmap`
+LLLL122222222222
+LLLL122000000222
+LLLL122099990222
+LLLL122099990222
+LLLL122099990222
+LLLL122099960222
+LLLL122099990222
+LLLL122099990222
+LLLL122099990222
+LLLL000000000222
+LLL0000000000LLL
+LLL0000110000LLL
+LLL0000110000LLL
+LLL0000000000LLL
+LLL0000000000LLL
+LLLL00000000LLLL` ],
+  [ "L", bitmap`
+2222222222222222
+2222000000002222
+2222077007702222
+2222077007702222
+2222077007702222
+2222077007702222
+2222000000002222
+2222222222222222
+2222222222222222
+2222000000002222
+LLL0000000000LLL
+LLL0000110000LLL
+LLL0000110000LLL
+LLL0000000000LLL
+LLL0000000000LLL
+LLLL00000000LLLL` ],
+  [ "M", bitmap`
+222222222221LLLL
+222222222221LLLL
+220000002221LLLL
+220777702221LLLL
+220777702221LLLL
+220777702221LLLL
+220000002221LLLL
+222222222221LLLL
+222222222221LLLL
+222200000000LLLL
+LLL0000000000LLL
+LLL0000110000LLL
+LLL0000110000LLL
+LLL0000000000LLL
+LLL0000000000LLL
+LLLL00000000LLLL` ],
+  [ "g", bitmap`
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDD4DDDD
+DD4DDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDD4DDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDD4DD
+DDD4DDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD` ],
+  [ "t", bitmap`
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDD4444DDDDDD
+DDDD44444444DDDD
+DDDD42244444DDDD
+DDD4424444444DDD
+DDD4444444444DDD
+DDD4444444444DDD
+DDD4444442444DDD
+DDDD44444444DDDD
+DDDD44444444DDDD
+DDDDDD4444DDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDD` ],
+  [ "r", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLL` ],
+  [ "l", bitmap`
+LLLLLLLLLLLLLLLL
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLL222
+LLLLLLLLLLLLLLLL` ],
+  [ "e", bitmap`
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22
+LLLLLLLLLLLLLL22` ],
+  [ "f", bitmap`
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL
+22LLLLLLLLLLLLLL` ],
+  [ "k", bitmap`
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000` ],
+  [ "x", bitmap`
+0000000090000000
+0000090090090000
+0090009999000900
+0009099669909000
+0000996666990000
+0009966226699000
+9999662222669999
+0996662222666990
+0996662222666990
+9999662222669999
+0009966226699000
+0000996666990000
+0009099669909000
+0090009999000900
+0000090090090000
+0000000090000000` ]
+);
+
+let gs = 0;
+let score = 0, best = 0;
+let px = 7, sc = 7;
+let cars = [];
+let spd = 520, acc = 0, wait = 0;
+let off = 0, rt = 2, nb = false;
+var loop = null;
+let bl = [], br = [];
+let ml = null, mt = 0, mi = 0;
+let hs = 0
+let hitK = 0;
+function rnd(n) { return Math.floor(Math.random() * n) }
+function mid(s) { return Math.floor((20 - s.length) / 2); }
+
+function fillBush() {
+  bl = []; br = [];
+  for (let i = 0; i < 13; i++) { bl.push(rnd(4) == 0); br.push(rnd(4) == 0); }
+}
+
+
+function draw() {
+  if (gs == 2) {
+    let z = "kkkkkkkkkkkkkkkk";
+    let rows = [];
+    for (let i = 0; i < 13; i++) rows.push(i == 9 ? "kkkkkkkxxkkkkkkk" : z);
+    setMap(map`${rows.join("\n")}`);
+    hud();
+    return;
+  }
+  let rows = [];
+  for (let y = 0; y < 13; y++) {
+    let r = [];
+    for (let x = 0; x < 16; x++) {
+      let t = "r";
+      if (y < rt) t = "k";
+      else if (x == 0) t = bl[y] ? "t" : "g";
+      else if (x == 15) t = br[y] ? "t" : "g";
+      else if (x == 1) t = "e";
+      else if (x == 14) t = "f";
+      else if (x % 2 == 1 && x > 2 && x < 12 && (y + off) % 2 == 0) t = "l";
+      r.push(t);
+    }
+    rows.push(r);
+  }
+  for (let v of cars) {
+    let s = sets[v.k];
+    for (let j = 0; j < s.length; j++) {
+      let y = v.y + j;
+      if (y < rt || y > 12) continue;
+      for (let i = 0; i < s[j].length; i++) rows[y][v.x + i] = s[j][i];
+    }
+  }
+  rows[10][px] = player;
+  rows[11][px] = pb;
+  setMap(map`${rows.map(r => r.join("")).join("\n")}`);
+  hud();
+}
+function hud() {
+  clearText("");
+  if (gs == 1) {
+    let b = "BEST " + best;
+    addText("SCORE " + score, { x: 1, y: 0, color: color`2` });
+    addText(b, { x: 19 - b.length, y: 0, color: color`1` });
+    if (ml) {
+      let ln = ml[Math.floor(mt / 1200)];
+      if (ln) addText(ln, { x: mid(ln), y: 1, color: color`6` });
+    }
+  } else if (gs == 0) {
+    addText("TRAFFIC DODGER", { x: 3, y: 1, color: color`6` });
+    addText("a and d to dodge", { x: 2, y: 3, color: color`2` });
+    addText("press j to start", { x: 2, y: 5, color: color`9` });
+  } else {
+    let q = quips[hitK];
+    let sl = "score " + score;
+    let bs = nb ? "new best!" : "best " + best;
+    addText("YOU CRASHED", { x: 4, y: 1, color: color`3` });
+    addText(q, { x: mid(q), y: 3, color: color`6` });
+    addText(sl, { x: mid(sl), y: 6, color: color`2` });
+    addText(bs, { x: mid(bs), y: 8, color: nb ? color`6` : color`1` });
+    addText("press j to retry", { x: 2, y: 14, color: color`2` });
+  }
+}
+
+function menu() {
+  gs = 0; rt = 6; px = 7;
+  cars = [
+    { k: 2, x: 4, y: 6, p: 1 },
+    { k: 1, x: 10, y: 6, p: 1 },
+    { k: 0, x: 12, y: 8, p: 1 }
+  ];
+  fillBush();
+  draw();
+}
+
+function newRun() {
+  score = 0; px = 7; sc = 7; cars = []; spd = 520; acc = 0; wait = 3;
+  off = 0; mi = 0; ml = null; mt = 0; hs = 0; rt = 2;
+  fillBush();
+  gs = 1;
+  if (loop) clearInterval(loop);
+  loop = setInterval(tick, 25);
+  draw();
+}
+
+
+//trucks are 2 wide, plan ahead
+function spawn() {
+  sc = Math.max(1, Math.min(14, sc + rnd(7) - 3));
+  let n = 1 + (rnd(10) < (score < 5 ? 3 : 6) ? 1 : 0);
+  if (score >= 20 && rnd(10) < 4) n++;
+  let tall = 2, used = [];
+  for (let i = 0; i < n; i++) {
+    let k = rnd(2);
+    if (score >= 3 && rnd(10) < 3) k = 2;
+    if (score >= 10 && score - hs >= 12 && rnd(100) < 8) k = 3;
+    let w = sets[k][0].length, h = sets[k].length;
+    for (let t = 0; t < 6; t++) {
+      let x = w == 1 ? 1 + rnd(14) : 2 + 2 * rnd(7 - w / 2);
+      let bad = sc >= x && sc < x + w;
+      for (let u of used) if (x < u[0] + u[1] && u[0] < x + w) bad = true;
+      if (bad) continue;
+      cars.push({ k: k, x: x, y: 2 - h, p: 0 });
+      used.push([x, w]);
+      tall = Math.max(tall, h);
+      if (k == 3) hs = score;
+      break;
+    }
+  }
+  wait = tall + 3 + rnd(3);
+}
+
+function hit() {
+  for (let v of cars) {
+    let s = sets[v.k];
+    if (px >= v.x && px < v.x + s[0].length && v.y + s.length > 10 && v.y < 12) { hitK = v.k; return true; }
+  }
+  return false;
+}
+function die() {
+  clearInterval(loop);
+  gs = 2;
+  nb = score > best;
+  if (nb) best = score;
+  draw();
+}
+
+
+
+function step() {
+  off = 1 - off;
+  bl.unshift(rnd(4) == 0); bl.pop();
+  br.unshift(rnd(4) == 0); br.pop();
+  for (let v of cars) v.y++;
+  if (hit()) { die(); return; }
+  for (let v of cars) {
+    if (!v.p && v.y >= 12) { v.p = 1; score++; }
+  }
+  cars = cars.filter(v => v.y < 13);
+  wait--;
+  if (wait <= 0) spawn();
+  spd = Math.max(105, 520 - score * 5);
+  if (mi < memes.length && score >= memes[mi][0]) { ml = memes[mi].slice(1); mt = 0; mi++; }
+  draw();
+}
+function tick() {
+  acc += 25;
+  if (ml) {
+    mt += 25;
+    if (mt >= ml.length * 1200) { ml = null; draw(); }
+    else if (mt % 1200 == 0) draw();
+  }
+  if (acc >= spd) { acc -= spd; step(); }
+}
+
+//you are a car and the road hates you
+onInput("a", () => { if (gs == 1 && px > 1) px--; });
+onInput("d", () => { if (gs == 1 && px < 14) px++; });
+onInput("j", () => { if (gs != 1) newRun(); });
+
+afterInput(() => {
+  if (gs == 1) {
+    if (hit()) die();
+    else draw();
+  }
+});
+
+
+
+menu();
