@@ -4,8 +4,6 @@
 @description: Dodge oncoming traffic on a six lane highway. Trucks, memes, and one very large house.
 @tags: ['dodge', 'arcade', 'driving']
 @addedOn: 2026-12-06
-
-Check the tutorial in the bottom right, the run button is in the top right. Make sure you remix this tutorial if you want to save your progress!
 */
 
 const player = "p"
