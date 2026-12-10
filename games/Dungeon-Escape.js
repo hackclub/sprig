@@ -1,9 +1,8 @@
 /*
-
 @title: Dungeon Escape
-@description: Escape the Dungeon through a 2-level maze!
 @author: AdithyaPowerhouse15
-@tags: ['tag1', 'tag2']
+@description: Escape the Dungeon through a 2-level maze!
+@tags: ['maze', 'adventure']
 @addedOn: 2026-12-05
 */
 
