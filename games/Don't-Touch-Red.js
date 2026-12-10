@@ -1,3 +1,10 @@
+/*
+@title: Don't Touch Red
+@author: aashviJ10
+@description: Navigate the maze, avoid red tiles and reach the goal.
+@tags: ['maze' , 'arcade']
+@added on: 2026-12-10
+*/
 const player = "p";
 const red = "r";
 const goal = "g";
