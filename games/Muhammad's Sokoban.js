@@ -2,7 +2,7 @@
 @title: Muhammad's Sokoban
 @description: A simple sokoban game
 @author: Muhammad Ouedraogo, aka Muhammad523
-@tags: 'strategy', 'puzzle'
+@tags: ['strategy', 'puzzle']
 @addedOn: 2025-12-10 yyy-mm-dd
 */
 
