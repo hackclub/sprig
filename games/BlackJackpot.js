@@ -6,7 +6,7 @@ https://sprig.hackclub.com/gallery/getting_started
 @description: BlackJackpot, an arcade style game inspired by Balatro but with blackjack. Hit or stand to reach increasingly more difficult score targets. Whats the highest score you can reach?
 @author: sourcream1012
 @tags: ['Card Game', 'Arcade']
-@addedOn: 12-06-2026
+@addedOn: 2026-12-09
 */
 
 //region configs and utility
