@@ -4,6 +4,7 @@ import {
 	cleanGameTitle,
 	getMetadataValue,
 	inferSubmissionMetadata,
+	isGameUpdate,
 	parseTags,
 	validateMetadataHeader,
 } from "./review-utils.mjs";
@@ -383,3 +384,38 @@ describe("cleanGameTitle", () => {
 
 
 
+
+describe("game updates", () => {
+	const header = (date) => `/*
+@title: Old Game
+@author: Bob
+@description: An older gallery game
+@tags: ['puzzle']
+@addedOn: ${date}
+*/`;
+	const dateCheck = (date, options) =>
+		validateMetadataHeader(header(date), "old.js", options).checks.find((c) => c.name === "Metadata date");
+
+	it("keeps the original date when updating an existing game", () => {
+		expect(dateCheck("2023-01-06", { isUpdate: true }).ok).toBe(true);
+		expect(dateCheck("2023-01-06").ok).toBe(false);
+	});
+
+	it("still rejects invalid and far-future dates on updates", () => {
+		expect(dateCheck("2023-02-30", { isUpdate: true }).ok).toBe(false);
+		expect(dateCheck("2999-01-01", { isUpdate: true }).ok).toBe(false);
+	});
+
+	it("does not overwrite the original date in the suggested header", () => {
+		const inferred = inferSubmissionMetadata({ existingMetadata: { addedOn: "2023-01-06" }, isUpdate: true });
+		expect(inferred.addedOn).toBe("2023-01-06");
+	});
+
+	it("detects updates from the file status", () => {
+		expect(isGameUpdate({ status: "modified" })).toBe(true);
+		expect(isGameUpdate({ status: "renamed", previousFilename: "games/old.js" })).toBe(true);
+		expect(isGameUpdate({ status: "renamed", previousFilename: "old.js" })).toBe(false);
+		expect(isGameUpdate({ status: "added" })).toBe(false);
+		expect(isGameUpdate(null)).toBe(false);
+	});
+});
