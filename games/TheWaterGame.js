@@ -1,3 +1,10 @@
+/*
+@title: The pipe game
+@author: Programmi5
+@description: build a pipe before the time runs out!
+@tags: ['music', 'puzzle']
+@addedOn: 2026-12-10
+*/
 const markierung = bitmap `
 6666666666666666
 6..............6
