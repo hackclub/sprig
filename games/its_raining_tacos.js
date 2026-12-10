@@ -1,5 +1,5 @@
 /*
-@title: its_raining_tacos
+@title: its raining tacos?!?!
 @author: theodd1isoutman56
 @description: Simple game made in sprig. basically, tacos fall from the sky, and you have to catch them in your bucket! thx to hack club for developing the sprig console + engine, this is all really cool.
 @tags: ['taco', 'catch']
