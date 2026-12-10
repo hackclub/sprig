@@ -1,12 +1,9 @@
 /*
-
 @title: Past the Patrol
-
 @author: Nivedh Govil
-
-@description: You are a thief, and 4 guards are chasing you. Reach the door to escape them. 
-
-
+@description: You are a thief, and 4 guards are chasing you. Reach the door to escape them.
+@tags: ['music', 'game' , 'stealth' , 'action' , 'chase' ]
+@addedOn: 2026-12-10
 */
 const player = "p";
 const guard1 = "f";
