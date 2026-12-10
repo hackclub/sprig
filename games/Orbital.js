@@ -1,4 +1,12 @@
 /*
+@title: Orbital
+@author: Evyvaan-Space-Lover
+@description: about orbital basically you're a spaceship pilot stuck navigating a bunch of planetary systems.
+@tags: ['runner', 'shooter']
+@addedOn: 2026-12-10
+*/
+
+/*
   CONTROLS:
   W A S D = Thrust
   I       = Brake
