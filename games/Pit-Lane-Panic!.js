@@ -2,8 +2,8 @@
 First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
-@title: Pit Lane Panic!
-@description: 
+@title: Pit Lane Panic
+@description: a small mini F1 style game coded by me focusing on simple sounds, simple maps simple graphics but following the curbing as well as safety car with intuitive F1 themed power ups! MADE WITH NO AI :)
 @author: Aditya Jain
 @tags: ['racing', 'endless', 'arcade']
 @addedOn: 2026-12-08
