@@ -1,9 +1,11 @@
 /*
 @title: Sprig Crossy Road
-@description: Sprig Crossy Road is an endless arcade hopper where players dodge traffic, ride drifting river logs, and outrun speeding trains across a procedurally generated world. Choose from 4 animated characters, collect spinning coins, and push your high score as far as you can without getting caught by the eagle.
 @author: Ethan_Dupe
+@description: Hop across traffic, drifting logs, lilypads, and train tracks while collecting coins and dodging the eagle.
 @tags: ['arcade']
-@addedOn: 2026-12-05
+@addedOn: 2026-12-09
+*/
+/*
 Keys:
 - W or I to hop forward (and start / restart)
 - S or K to hop backward
