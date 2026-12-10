@@ -1,4 +1,11 @@
 /*
+@title: One last leaf
+@author: guptasamriddhi177
+@description: Play as a frog collecting leaves before a storm destroys your tiny pond.
+@tags: ['puzzle']
+@addedOn: 2026-12-10
+*/
+/*
 One Last Leaf
 Play as a frog collecting leaves before a storm destroys your tiny pond.
 Controls: W/A/S/D
