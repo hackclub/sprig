@@ -1,16 +1,20 @@
+
 /*
 @title: Dungeon Escape
 @author: AdithyaPowerhouse15
 @description: Escape the Dungeon through a 2-level maze!
 @tags: ['maze', 'adventure']
-@addedOn: 2026-12-05
+@addedOn: 2026-12-11
 */
 
 const hero = "h"
 const brick = "b"
 const portal = "p"
+const key = "k"
 
 let currentLevel = 0
+let hasKey = false
+let gameWon = false
 
 setLegend(
   [hero, bitmap`
@@ -30,6 +34,7 @@ setLegend(
     ................
     ................
     ................`],
+
   [brick, bitmap`
     1111111111111111
     1222222112222221
@@ -47,6 +52,7 @@ setLegend(
     1222222112222221
     1222222112222221
     1111111111111111`],
+
   [portal, bitmap`
     ................
     ....44444444....
@@ -63,6 +69,24 @@ setLegend(
     ................
     ................
     ................
+    ................`],
+
+  [key, bitmap`
+    ................
+    ......3333......
+    ....33333333....
+    ....333..333....
+    ....333..333....
+    ......3333......
+    .......33.......
+    .......33.......
+    .......33.......
+    .......333333...
+    .......333333...
+    ................
+    ................
+    ................
+    ................
     ................`]
 )
 
@@ -73,12 +97,12 @@ const levels = [
     b.b.b.bbbbb.b.bb
     b.b...b...b...pb
     b.bbbbb.b.bbbbbb
-    b.......b......b
+    b.k.....b......b
     bbbbbbbbbbbbbbbb
   `,
   map`
     bbbbbbbbbbbbbbbb
-    bh.....b.......b
+    bhk....b.......b
     bbbbbb.b.bbbbb.b
     b......b.....b.b
     b.bbbbbbbbbb.b.b
@@ -89,20 +113,91 @@ const levels = [
 ]
 
 setSolids([hero, brick])
+
 setMap(levels[currentLevel])
 
-onInput("w", () => { getFirst(hero).y -= 1 })
-onInput("s", () => { getFirst(hero).y += 1 })
-onInput("a", () => { getFirst(hero).x -= 1 })
-onInput("d", () => { getFirst(hero).x += 1 })
+// Player movement
+
+onInput("w", () => {
+  if (!gameWon) getFirst(hero).y -= 1
+})
+
+onInput("s", () => {
+  if (!gameWon) getFirst(hero).y += 1
+})
+
+onInput("a", () => {
+  if (!gameWon) getFirst(hero).x -= 1
+})
+
+onInput("d", () => {
+  if (!gameWon) getFirst(hero).x += 1
+})
+
+// Check for keys and portals
 
 afterInput(() => {
+
+  if (gameWon) return
+
+  // Collect the key
+
+  if (tilesWith(hero, key).length > 0) {
+    getFirst(key).remove()
+    hasKey = true
+
+    clearText()
+    addText("KEY COLLECTED!", {
+      y: 5,
+      color: color`6`
+    })
+  }
+
+  // Enter the portal
+
   if (tilesWith(hero, portal).length > 0) {
-    currentLevel++
-    if (currentLevel < levels.length) {
-      setMap(levels[currentLevel])
+
+    if (hasKey) {
+
+      currentLevel++
+
+      if (currentLevel < levels.length) {
+
+        hasKey = false
+        setMap(levels[currentLevel])
+
+        clearText()
+        addText("LEVEL 2!", {
+          y: 5,
+          color: color`4`
+        })
+
+      } else {
+
+        gameWon = true
+        clearText()
+
+        addText("YOU WIN!", {
+          y: 4,
+          color: color`4`
+        })
+
+        addText("You escaped!", {
+          y: 6,
+          color: color`6`
+        })
+      }
+
     } else {
-      addText("You Win!", { y: 4, color: color`4` })
+
+      clearText()
+
+      addText("FIND THE KEY!", {
+        y: 5,
+        color: color`3`
+      })
+
     }
   }
+
 })
