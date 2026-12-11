@@ -9,7 +9,26 @@ const player = "p";
 const red = "r";
 const goal = "g";
 const safe = "s";
+const coin = "c";
 setLegend(
+  [coin, bitmap`
+   ................
+   ................
+   ......6666......
+   .....666666.....
+   ....66666666....
+   ....66666666....
+   ....66666666....
+   .....666666.....
+   ......6666......
+   ................
+   ................
+   ................
+   ................
+   ................
+   ................
+   ................
+   `],
   [player,bitmap `
    ................
    ................
@@ -83,26 +102,27 @@ setLegend(
   );
 const maps = [
   map`
-psssr
-rrsrs
-sssss
-srrrs
-ssssg `,
+psscr
+rrcrs
+ssscc
+srrrc
+ccssg `,
   map`
-psrrs
-srrrs
-sssss
-srrrs
-ssssg`,
+psrrc
+srrrc
+scccs
+srrrc
+ccssg`,
   map`
-pssrs
-rrsrs
-sssss
-rrrss
-ssssg`,
+pscrc
+rrcrs
+csccs
+rrrcs
+scscg`,
 ];
 let currentMap = 0;
 let gameOver = false;
+let score = 0;
 setSolids([]);
 function loadMap() {
   let nextMap = Math.floor(Math.random() * maps.length);
@@ -135,6 +155,17 @@ function move(x,y) {
   const nextY = p.y + y;
   if (nextX < 0 || nextX >= width() || nextY < 0 || nextY >= height ()) return;
   const tile = getTile(nextX, nextY);
+  if (tile.some(sprite => sprite.type === coin)) {
+    const coinSprite = tile.find(sprite => sprite.type === coin);
+    coinSprite.remove();
+    score = score + 10
+  }
+  clearText();
+  addText("Score:" + score,{
+    x:1,
+    y:1,
+    color: color`6`
+  });
   if (tile.some(sprite  => sprite.type === red)) {
     finishGame("Game Over!" ,color `3`);
     return;
