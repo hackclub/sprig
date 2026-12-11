@@ -1,5 +1,11 @@
-// PAANI DAAK - simple sprig game
 
+/*
+@title: Paani Daak
+@author: JayantRegar
+@description: Paani Daak is a small top-down puzzle game set in a flooded town during the first monsoon rain.
+@tags: ['puzzle']
+@addedOn: 2026-12-11
+*/
 const boat = "p"
 const water = "w"
 const env = "e"
