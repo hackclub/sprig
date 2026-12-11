@@ -153,7 +153,7 @@ setLegend(
 
 
 //setBackground(background)
-setSolids([player, box, wall])
+setSolids([player, box, wall, b2])
 
 // number of boxes in each level
 const levelBoxes = [0, 3, 3, 6, 4, 4, 4, 6, 3, 3, 6, 4, 3] // On level 0, there are no boxes and you move on to the next by pressing 'j'
