@@ -5,7 +5,7 @@ https://sprig.hackclub.com/gallery/getting_started
 @title: Kiwi
 @description: Be a good kiwi and shoot UFOs away (click I to shoot and be under UFOs)
 @author: PhasedGapple
-@tags: ['shoot', 'ufo']
+@tags: ['shooter']
 @addedOn: 2026-12-13
 */
 
