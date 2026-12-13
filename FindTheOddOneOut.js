@@ -1,12 +1,9 @@
 /*
-First time? Check out the tutorial game:
-https://sprig.hackclub.com/gallery/getting_started
-
-@title: Gamble
-@description: 
-@author: 
-@tags: ['tag1', 'tag2']
-@addedOn: 2025-00-00
+@title: Find the Odd One Out
+@description: A Game where you would have to find the odd box and go through it to get to the next level 
+@author: Abhishek Goldar
+@tags: [Check Yo Eyes, Spot the different]
+@addedOn: 13/12/2026
 */
 
 const player = "p"
