@@ -3,10 +3,10 @@ First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
 @title: Kiwi
-@description: 
-@author: 
+@description: Be a good kiwi and shoot UFOs away (click I to shoot and be under UFOs)
+@author: PhasedGapple
 @tags: ['tag1', 'tag2']
-@addedOn: 2025-00-00
+@addedOn: 2026-12-13
 */
 
 const player = "p"
