@@ -2,19 +2,22 @@
 /*
 @title: Dungeon Escape
 @author: AdithyaPowerhouse15
-@description: Escape the Dungeon through a 2-level maze!
-@tags: ['maze', 'adventure']
-@addedOn: 2026-12-11
+@description: Find keys, activate levers and escape 5 dungeon levels!
+@tags: ['maze', 'adventure', 'puzzle']
+@addedOn: 2026-12-14
 */
 
 const hero = "h"
 const brick = "b"
 const portal = "p"
 const key = "k"
+const gate = "g"
+const lever = "l"
 
 let currentLevel = 0
 let hasKey = false
 let gameWon = false
+let message = ""
 
 setLegend(
   [hero, bitmap`
@@ -87,10 +90,50 @@ setLegend(
     ................
     ................
     ................
+    ................`],
+
+  [gate, bitmap`
+    1111111111111111
+    1111111111111111
+    11..11..11..11..
+    11..11..11..11..
+    1111111111111111
+    1111111111111111
+    11..11..11..11..
+    11..11..11..11..
+    1111111111111111
+    1111111111111111
+    11..11..11..11..
+    11..11..11..11..
+    1111111111111111
+    1111111111111111
+    1111111111111111
+    1111111111111111`],
+
+  [lever, bitmap`
+    ................
+    ......3333......
+    ......3333......
+    .......33.......
+    .......33.......
+    .......33.......
+    .......33.......
+    .......33.......
+    .......33.......
+    .......33.......
+    ...3333333333...
+    ...3333333333...
+    ................
+    ................
+    ................
     ................`]
 )
 
+// Five dungeon levels
+
 const levels = [
+
+  // LEVEL 1 - The Beginning
   map`
     bbbbbbbbbbbbbbbb
     bh..b.......b..b
@@ -100,6 +143,8 @@ const levels = [
     b.k.....b......b
     bbbbbbbbbbbbbbbb
   `,
+
+  // LEVEL 2 - The Lost Passage
   map`
     bbbbbbbbbbbbbbbb
     bhk....b.......b
@@ -109,10 +154,43 @@ const levels = [
     b.b..........p.b
     b...bbbbbbbbbbbb
     bbbbbbbbbbbbbbbb
+  `,
+
+  // LEVEL 3 - The Lever
+  map`
+    bbbbbbbbbbbbbbbb
+    bh..l..b.......b
+    b.b.b..b.bbbbb.b
+    b.b....b.....b.b
+    b.bbbbbbbbbb.b.b
+    b.k.........g.pb
+    bbbbbbbbbbbbbbbb
+  `,
+
+  // LEVEL 4 - The Long Maze
+  map`
+    bbbbbbbbbbbbbbbb
+    bh....b........b
+    b.bbb.b.bbbbb..b
+    b...b...b......b
+    b.b.b.bbb.b.bb.b
+    b...k.........pb
+    bbbbbbbbbbbbbbbb
+  `,
+
+  // LEVEL 5 - The Final Dungeon
+  map`
+    bbbbbbbbbbbbbbbb
+    bh....b........b
+    b.b..b.bbbbb...b
+    b.b..l.....b...b
+    b.bbbbb...b.b..b
+    b....k....g...pb
+    bbbbbbbbbbbbbbbb
   `
 ]
 
-setSolids([hero, brick])
+setSolids([hero, brick, gate])
 
 setMap(levels[currentLevel])
 
@@ -134,23 +212,32 @@ onInput("d", () => {
   if (!gameWon) getFirst(hero).x += 1
 })
 
-// Check for keys and portals
+// Main game logic
 
 afterInput(() => {
 
   if (gameWon) return
+
+  message = ""
 
   // Collect the key
 
   if (tilesWith(hero, key).length > 0) {
     getFirst(key).remove()
     hasKey = true
+    message = "KEY COLLECTED!"
+  }
 
-    clearText()
-    addText("KEY COLLECTED!", {
-      y: 5,
-      color: color`6`
-    })
+  // Activate the lever
+
+  if (tilesWith(hero, lever).length > 0) {
+    getFirst(lever).remove()
+
+    if (getFirst(gate)) {
+      getFirst(gate).remove()
+    }
+
+    message = "GATE OPENED!"
   }
 
   // Enter the portal
@@ -166,15 +253,10 @@ afterInput(() => {
         hasKey = false
         setMap(levels[currentLevel])
 
-        clearText()
-        addText("LEVEL 2!", {
-          y: 5,
-          color: color`4`
-        })
+        message = "LEVEL " + (currentLevel + 1)
 
       } else {
 
-        gameWon = true
         clearText()
 
         addText("YOU WIN!", {
@@ -182,22 +264,49 @@ afterInput(() => {
           color: color`4`
         })
 
-        addText("You escaped!", {
+        addText("YOU ESCAPED!", {
           y: 6,
           color: color`6`
         })
+
+        addText("5 LEVELS COMPLETED!", {
+          y: 8,
+          color: color`3`
+        })
+
+        gameWon = true
+        return
       }
 
     } else {
 
-      clearText()
-
-      addText("FIND THE KEY!", {
-        y: 5,
-        color: color`3`
-      })
+      message = "FIND THE KEY!"
 
     }
+  }
+
+  // Display game information
+
+  clearText()
+
+  addText("LEVEL: " + (currentLevel + 1) + "/5", {
+    x: 1,
+    y: 1,
+    color: color`4`
+  })
+
+  addText("KEY: " + (hasKey ? "YES" : "NO"), {
+    x: 1,
+    y: 3,
+    color: color`6`
+  })
+
+  if (message != "") {
+    addText(message, {
+      x: 1,
+      y: 12,
+      color: color`3`
+    })
   }
 
 })
