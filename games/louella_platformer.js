@@ -1,4 +1,3 @@
-
 /*
 @title: louella_platformer
 @description: The wind princess Louella is search of her robin companion, Noella, who has flown away. She embarks a perilous journey to find her robin. Help her reach Noella by pushing the boulders, avoiding the spikes, and navigating the obstacles!
@@ -281,18 +280,19 @@ pb.....bb..r
 gggggggggggg`,
   map`
 kkkkkkkkkkkr
-kkkkkkkxkkkc
+kkkkkkkkkkkc
 kkkkkkkckckk
 kkkkckckk.kk
 kkkcxxxxxxkk
 pkbbbbbbbbxx
 gggggggggggg`,
   map`
-.........c.r
-.cccc.cc.c.c
+............
+...........r
+.......c...e
 ....cxc..c.c
-ccc.ccc.cc.c
-......c...xc
+....ccc.cc.c
+..b...c...xc
 pccccccccccc
 gggggggggggg`
 ]
