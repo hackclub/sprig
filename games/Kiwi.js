@@ -8,9 +8,9 @@ https://sprig.hackclub.com/gallery/getting_started
 @tags: ['shooter']
 @addedOn: 2026-12-13
 */
-
-const player = "p"
-
+function repeat() {
+  const player = "p"
+  let deadsession = false;
 setLegend(
   [ player, bitmap`
 ................
@@ -62,7 +62,10 @@ setLegend(
 4444444444444444
 5555555555555555
 DDDDDDDDDDDDDDDD
-7777777777777777`]
+7777777777777777`],
+  [ "1", bitmap``],
+  [ "2", bitmap``],
+  [ "3", bitmap``]
 )
 
 setSolids([])
@@ -76,7 +79,8 @@ for (let i = 0; i < 2; i++) {
   let random;
   do {
     random = Math.floor(Math.random() * 6);
-    if (a1solved1)
+  } while (firstRow[random] === "u");
+  if (a1solved1)
     {
       a1solve1 = random
       a1solved1 = false;
@@ -86,8 +90,6 @@ for (let i = 0; i < 2; i++) {
       a1solve2 = random
       a1solved2 = false;
     }
-  } while (firstRow[random] === "u");
-
   firstRow[random] = "u";
 }
 const a2Row = [".", ".", ".", ".", ".", "."];
@@ -100,7 +102,8 @@ for (let i = 0; i < 2; i++) {
   let random;
   do {
     random = Math.floor(Math.random() * 6);
-    if (a2solved1)
+  } while (a2Row[random] === "u");
+  if (a2solved1)
     {
       a2solve1 = random
       a2solved1 = false;
@@ -110,8 +113,6 @@ for (let i = 0; i < 2; i++) {
       a2solve2 = random
       a2solved2 = false;
     }
-  } while (a2Row[random] === "u");
-
   a2Row[random] = "u";
 }
 let a3Row = [".", ".", ".", ".", ".", "."];
@@ -123,7 +124,9 @@ for (let i = 0; i < 2; i++) {
   let random;
   do {
     random = Math.floor(Math.random() * 6);
-    if (a3solved1)
+  } while (a3Row[random] === "u");
+
+  if (a3solved1)
     {
       a3solve1 = random
       a3solved1 = false;
@@ -133,8 +136,7 @@ for (let i = 0; i < 2; i++) {
       a3solve2 = random
       a3solved2 = false;
     }
-  } while (a3Row[random] === "u");
-
+  
   a3Row[random] = "u";
 }
 let a4Row = [".", ".", ".", ".", ".", "."];
@@ -146,7 +148,8 @@ for (let i = 0; i < 2; i++) {
   let random;
   do {
     random = Math.floor(Math.random() * 6);
-    if (a4solved1)
+  } while (a4Row[random] === "u");
+  if (a4solved1)
     {
       a4solve1 = random
       a4solved1 = false;
@@ -156,8 +159,6 @@ for (let i = 0; i < 2; i++) {
       a4solve2 = random
       a4solved2 = false;
     }
-  } while (a4Row[random] === "u");
-
   a4Row[random] = "u";
 }
 let a5Row = [".", ".", ".", ".", ".", "."];
@@ -169,7 +170,8 @@ for (let i = 0; i < 2; i++) {
   let random;
   do {
     random = Math.floor(Math.random() * 6);
-    if (a5solved1)
+  } while (a5Row[random] === "u");
+  if (a5solved1)
     {
       a5solve1 = random
       a5solved1 = false;
@@ -179,8 +181,6 @@ for (let i = 0; i < 2; i++) {
       a5solve2 = random
       a5solved2 = false;
     }
-  } while (a5Row[random] === "u");
-
   a5Row[random] = "u";
 }
 
@@ -217,14 +217,21 @@ setPushables({
 })
 
 onInput("a", () => {
+  if (deadsession)
+    return;
   getFirst(player).x += -1
 })
 
 onInput("d", () => {
+  if (deadsession)
+    return;
   getFirst(player).x += 1
 })
 
 onInput("i", () => {
+  if (deadsession)
+    return;
+  
   if (level === 0)
   {
     let uselevel = false
@@ -432,11 +439,18 @@ p.....`);
     if (a5solved1 && a5solved2)
     {
       level = 5
-      setMap(levels[5])
     }
+  }
+  if (level === 5)
+  {
+    deadsession = true;
+    repeat();
   }
 })
 
 afterInput(() => {
   
 })
+}
+
+repeat()
