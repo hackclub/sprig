@@ -407,7 +407,7 @@ onInput("w", () => {
   getFirst(player).y += -1
   velocity = 15
   input();
-  }
+  }})
 
   //Cheats check for input delay too becuase it seems to be really easy to double click buttons
   onInput("j", () => {
@@ -419,6 +419,7 @@ onInput("w", () => {
     onInput("k", () => {
     if(inputDelay)return;
     level += 1;
+    if(level >= levels.length) return;
     levelWriter();
     noFun = true;
     setMap(levels[level])
@@ -435,7 +436,7 @@ onInput("w", () => {
 
       
 
-})
+
 
 afterInput(() => 
 {
