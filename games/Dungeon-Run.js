@@ -121,6 +121,23 @@ F39C39CCC3333C93
 setSolids([player, wall, door])
 let level = 0
 let waiting = false
+let timeLeft = 45
+
+const stories = [
+  "VAULT 1: Get loot!",
+  "VAULT 2: Maze ahead",
+  "VAULT 3: Find key!",
+  "VAULT 4: Avoid lava",
+  "FINAL: Escape fast!"
+]
+
+function startLevel(idx) {
+  setMap(levels[idx])
+  timeLeft = 45
+  clearText()
+  addText(stories[idx], { x: 0, y: 0, color: color`3` })
+  addText("Time: " + timeLeft, { x: 0, y: 1, color: color`8` })
+}
 
 const levels = [
   map`
@@ -182,7 +199,7 @@ wwwwwwwwwwwwwwwwwwww`
   
 ]
 
-setMap(levels[level])
+startLevel(level)
 
 setPushables({
   [ player ]: []
@@ -229,7 +246,7 @@ afterInput(() => {
       addText("LEVEL CLEAR!", { x: 4, y: 4, color: color`3` })
       setTimeout(() => {
         clearText()
-        setMap(levels[level])
+        startLevel(level)
         waiting = false
       }, 1000)
     } else {
@@ -246,7 +263,21 @@ afterInput(() => {
   const hitLava = getTile(p.x, p.y).find(t => t.type === lava)
   if (hitLava) {
     playTune(tune`240: 220-1, 164.81-2`)
-    setMap(levels[level])
+    startLevel(level)
   }
 })
+setInterval(() => {
+  if (!waiting && level < levels.length) {
+    timeLeft -= 1
+    clearText()
+    addText(stories[level], { x: 0, y: 0, color: color`3` })
+    addText("Time: " + timeLeft, { x: 0, y: 1, color: color`8` })
+
+    if (timeLeft <= 0) {
+      playTune(tune`240: 220-1, 164.81-2`)
+      startLevel(level)
+    }
+  }
+}, 1000)
+
 
