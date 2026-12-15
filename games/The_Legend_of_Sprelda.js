@@ -2,11 +2,11 @@
 First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
-@title: The Legend of Sprelda
+@title: The_Legend_of_Sprelda
 @description: Push rocks in 4 unique rooms to buttons!
 @author: BinaC_Studios
 @tags: ['zelda', 'sprelda', 'game', 'fun', 'puzzle']
-@addedOn: 2025-00-00
+@addedOn: 2026-12-14
 */
 
 const player = "p"
