@@ -1,8 +1,9 @@
-
 /*
 @title: Cyber Jump
-@description: Jump over spikes and collect 5 coins to activate a shield!
 @author: sifat
+@description: Jump over spikes and collect 5 coins to activate a shield!
+@tags: ['music', 'runner']
+@addedOn: 2026-12-15
 */
 
 const b = "b";
