@@ -1,8 +1,8 @@
 /*
 @title: Lava!
 @description: Cross the crumbling purple stone bridges above boiling lava! Play through handcrafted levels or survive Endless mode.
-@author: YourName
-@tags: ['puzzle', 'arcade', 'voxel']
+@author: Divit Sikand
+@tags: 'voxel', 'puzzle', 'arcade'
 @addedOn: 2026-12-04
 */
 
