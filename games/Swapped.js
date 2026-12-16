@@ -6,7 +6,7 @@ https://sprig.hackclub.com/gallery/getting_started
 @description: Simple puzzle game, but you can swap the world to another dimension with J where blocks are swapped! Use heavy objects to push buttons for you, and push your beloved block to the goal!
 @author: DinDurpH
 @tags: ['Puzzle', 'Swapping']
-@addedOn: 2026-11-7
+@addedOn: 2026-12-10
 */
 
 const player = "p"
