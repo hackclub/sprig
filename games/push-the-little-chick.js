@@ -2,11 +2,11 @@
 First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
-@title: my game again
-@description: 
-@author: 
-@tags: ['tag1', 'tag2']
-@addedOn: 2025-00-00
+@title: push the little chick
+@author: rodina abdelsattar
+@description: push the little chick all the way home, guide chick through a maze of walls and rocks, and push the small chick into the house to win
+@tags: ['maze', 'puzzle']
+@addedOn: 2026-12-16
 */
 
 const player = "p"
