@@ -154,11 +154,45 @@ p.w......w
 ..r.rw.w..
 rw...w.w..
 ..rww..c..
-h.......ww`
+h.......ww`,
+  map`
+rwwwwbbbbbbb
+wbbbbwbbbbwb
+pwwbbbbbwwwb
+bbbbbwbbwbbb
+wwwwbwbbwbbw
+wbbbbwbbcbbw
+wwwbbbbbwbbr
+rbbbbwbwwbbr
+hbbbbbbbbbwr`,
+  map`
+wbbbwbwbwww
+wbcbbbrbbbb
+wbwbwbbbbbb
+wbbbbbbwwbb
+wbwbwbbbwbh
+bbwbwbbwwbw
+bbwbwbbbbbw
+pwwwwwbbwww`,
+  map`
+wwwbwrrwwrrwbbbbwr
+bbbbbbbbbbbbbwbbwr
+wwbbbwwwwwbbbbbbbw
+bbbbbbwbbbbbwbbbbw
+bbbbbwwbbbbwwbbbbr
+bbbcbwbbbbbbwwwwbb
+wwwbbwwwbbbbbbbbbb
+bbwwwbwwwbbwwwwwww
+bpbbbwwwbbbbbbbbbb
+rbwwbbbwwbbbbbbbbw
+rwwwbwwwwbbwwwbbbh
+rbwbbbwwbbbwwbbbww
+bbbwbbbbbbbwbbbbww
+bbbwwbwwwwbwwwwwww`
 ]
 
 let started = false
-
+let currentLevel = 0
 function showTitle() {
   started = false
   setMap(map`
@@ -178,7 +212,7 @@ tttttttt`)
 function startGame() {
   started = true
   clearText()
-  setMap(levels[0])
+  setMap(levels[currentLevel])
   setBackground(background)
   addText("J = reset", {x: 5, y: 15, color: color`2`})
 }
@@ -206,8 +240,12 @@ onInput("j", () => {
 
 afterInput(() => {
   if (started && tilesWith(small, house).length >= 1) {
-    addText("You won!", {x: 6, y: 7, color: color`2`})
+    if (currentLevel + 1 < levels.length) {
+      currentLevel++
+      startGame()
+    } else {
+      addText("You won!", { x: 6, y: 7, color: color`2` })
+    }
   }
 })
-
 showTitle()
