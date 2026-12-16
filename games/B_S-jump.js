@@ -5,7 +5,6 @@
 @tags: ['music', 'runner']
 @addedOn: 2026-12-15
 */
-
 const b = "b";
 const s = "s";
 const c = "c";
@@ -101,25 +100,37 @@ let jump = 0;
 let game = true;
 let time = 0;
 
+function clearAllItems() {
+  const spikes = getAll(s) || [];
+  for (const a of [...spikes]) {
+    if (a) a.remove();
+  }
+  const allCoins = getAll(c) || [];
+  for (const a of [...allCoins]) {
+    if (a) a.remove();
+  }
+}
+
 onInput("w", () => {
-  if (game && p.y == 6) {
+  if (game && p && p.y == 6) {
     jump = 3;
     playTune(tune`150: g4`);
   }
 });
 
 onInput("i", () => {
-  if (game && p.y == 6) {
+  if (game && p && p.y == 6) {
     jump = 3;
     playTune(tune`150: g4`);
   }
 });
 
 onInput("j", () => {
-  getAll(s).forEach(a => a.remove());
-  getAll(c).forEach(a => a.remove());
-  p.x = 1;
-  p.y = 6;
+  clearAllItems();
+  if (p) {
+    p.x = 1;
+    p.y = 6;
+  }
   score = 0;
   coins = 0;
   jump = 0;
@@ -129,8 +140,7 @@ onInput("j", () => {
 });
 
 setInterval(() => {
-  if (!game) return;
-
+  if (!game || !p) return;
   time++;
   score++;
 
@@ -144,10 +154,13 @@ setInterval(() => {
   if (time % 8 == 0) addSprite(9, 6, s);
   if (time % 11 == 0) addSprite(9, 4, c);
 
-  getAll(s).forEach(a => {
+  const spikes = getAll(s) || [];
+  for (const a of [...spikes]) {
+    if (!a) continue;
     a.x--;
-
-    if (a.x == p.x && a.y == p.y) {
+    if (a.x < 0) {
+      a.remove();
+    } else if (a.x == p.x && a.y == p.y) {
       if (coins >= 5) {
         coins -= 5;
         a.remove();
@@ -155,26 +168,23 @@ setInterval(() => {
         game = false;
       }
     }
+  }
 
-    if (a.x < 0) a.remove();
-  });
-
-  getAll(c).forEach(a => {
+  const allCoins = getAll(c) || [];
+  for (const a of [...allCoins]) {
+    if (!a) continue;
     a.x--;
-
-    if (a.x == p.x && a.y == p.y) {
+    if (a.x < 0) {
+      a.remove();
+    } else if (a.x == p.x && a.y == p.y) {
       coins++;
       playTune(tune`150: c5`);
       a.remove();
     }
-
-    if (a.x < 0) a.remove();
-  });
+  }
 
   clearText();
-  addText("SCORE: " + score, {x:1, y:1});
-  addText("COINS: " + coins, {x:1, y:3});
-
-  if (!game) addText("OVER! PRESS J", {x:1, y:5});
-
+  addText("SCORE: " + score, { x: 1, y: 1 });
+  addText("COINS: " + coins, { x: 1, y: 3 });
+  if (!game) addText("OVER! PRESS J", { x: 1, y: 5 });
 }, 300);
