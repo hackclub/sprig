@@ -1,5 +1,5 @@
 /*
-@title: PROJECT ZERO
+@title: Project 26
 @author: sifat
 @description: Find energy and escape the robot lab!
 @tags: ['adventure', 'puzzle']
