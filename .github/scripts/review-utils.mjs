@@ -524,7 +524,7 @@ export function cleanGameTitle(rawTitle) {
 	return title.trim();
 }
 
-export function inferSubmissionMetadata({ content, filename, pullRequest, existingMetadata } = {}) {
+export function inferSubmissionMetadata({ content, filename, pullRequest, existingMetadata, isUpdate = false } = {}) {
 	// 1. Title
 	let title = "";
 	if (existingMetadata?.title && !/^getting(_|\s)started$/i.test(existingMetadata.title.trim()) && !/^template$/i.test(existingMetadata.title.trim()) && !/^my game$/i.test(existingMetadata.title.trim())) {
@@ -620,7 +620,7 @@ export function inferSubmissionMetadata({ content, filename, pullRequest, existi
 	let addedOn = "";
 	if (existingMetadata?.addedOn && /^\d{4}-\d{2}-\d{2}$/.test(existingMetadata.addedOn)) {
 		const parsed = new Date(`${existingMetadata.addedOn}T00:00:00Z`);
-		if (!Number.isNaN(parsed.getTime()) && Math.abs(Date.now() - parsed.getTime()) <= 183 * 86_400_000) {
+		if (!Number.isNaN(parsed.getTime()) && (isUpdate || Math.abs(Date.now() - parsed.getTime()) <= 183 * 86_400_000)) {
 			addedOn = existingMetadata.addedOn;
 		}
 	}
@@ -631,7 +631,13 @@ export function inferSubmissionMetadata({ content, filename, pullRequest, existi
 	return { title, author, description, tags, addedOn };
 }
 
-export function checkMetadataDate(addedOn, add) {
+// An update edits a game that is already in the gallery, so its @addedOn is the original publish date.
+export function isGameUpdate(file) {
+	if (file?.status === "modified") return true;
+	return file?.status === "renamed" && /^games\/[^/]+\.js$/i.test(file.previousFilename ?? "");
+}
+
+export function checkMetadataDate(addedOn, add, { isUpdate = false } = {}) {
 	const validFormat = /^\d{4}-\d{2}-\d{2}$/.test(addedOn);
 	const parsedDate = validFormat ? new Date(`${addedOn}T00:00:00Z`) : null;
 	const isRealDate = Boolean(
@@ -640,10 +646,12 @@ export function checkMetadataDate(addedOn, add) {
 		!Number.isNaN(parsedDate.getTime()) &&
 		parsedDate.toISOString().slice(0, 10) === addedOn
 	);
-	const now = new Date();
-	const tooOld = isRealDate ? Math.abs(now.getTime() - parsedDate.getTime()) > 183 * 86_400_000 : true;
+	const ageMs = isRealDate ? Date.now() - parsedDate.getTime() : 0;
+	const maxMs = 183 * 86_400_000;
+	// Updates keep their original date, however old. Dates far in the future are still rejected.
+	const tooOld = isRealDate && (isUpdate ? -ageMs > maxMs : Math.abs(ageMs) > maxMs);
 	const ok = isRealDate && !tooOld;
-	let detail = "Date looks current.";
+	let detail = isUpdate ? "Date is valid (game update keeps its original date)." : "Date looks current.";
 	if (!ok) {
 		if (isRealDate && tooOld) {
 			detail = "Set `@addedOn:` to a recent date in `YYYY-MM-DD` format (must be within the last 6 months).";
@@ -677,7 +685,7 @@ export function buildMetadataSnippet({ title, author, description, tags, addedOn
 */`;
 }
 
-export function validateMetadataHeader(content, filename) {
+export function validateMetadataHeader(content, filename, { isUpdate = false } = {}) {
 	const checks = [];
 	const values = {
 		title: getMetadataValue(content, "title"),
@@ -728,7 +736,7 @@ export function validateMetadataHeader(content, filename) {
 	}
 
 	if (values.addedOn) {
-		checkMetadataDate(values.addedOn, (name, ok, detail) => checks.push({ name, ok, detail }));
+		checkMetadataDate(values.addedOn, (name, ok, detail) => checks.push({ name, ok, detail }), { isUpdate });
 	}
 
 	const titleLooksLikeTemplate = /^getting(_|\s)started$/i.test(values.title?.trim()) || /^template$/i.test(values.title?.trim()) || /^my game$/i.test(values.title?.trim());
