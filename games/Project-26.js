@@ -1,3 +1,4 @@
+
 /*
 @title: Project 26
 @author: sifat
@@ -25,6 +26,7 @@ let shield = false
 let bossOff = false
 let gameOver = false
 let gameWin = false
+
 let faceX = 1
 let faceY = 0
 
@@ -174,7 +176,7 @@ setLegend(
 ................`]
 )
 
-setSolids([p, w])
+setSolids([w])
 
 const levels = [
   map`
@@ -226,10 +228,37 @@ w.........dw
 wwwwwwwwwwww`
 ]
 
-function showStatus() {
+function player() {
+  return getFirst(p)
+}
+
+function find(x, y, type) {
+  let things = getTile(x, y)
+
+  for (let i = 0; i < things.length; i++) {
+    if (things[i].type == type) {
+      return things[i]
+    }
+  }
+
+  return null
+}
+
+function take(x, y, type) {
+  let thing = find(x, y, type)
+
+  if (thing != null) {
+    thing.remove()
+    return true
+  }
+
+  return false
+}
+
+function showText() {
   clearText()
 
-  addText("PROJECT ZERO", {
+  addText("PROJECT 26", {
     x: 1,
     y: 0,
     color: color`6`
@@ -248,34 +277,7 @@ function showStatus() {
   })
 }
 
-function getPlayer() {
-  return getFirst(p)
-}
-
-function findThing(x, y, type) {
-  let list = getTile(x, y)
-
-  for (let i = 0; i < list.length; i++) {
-    if (list[i].type == type) {
-      return list[i]
-    }
-  }
-
-  return null
-}
-
-function removeThing(x, y, type) {
-  let thing = findThing(x, y, type)
-
-  if (thing != null) {
-    thing.remove()
-    return true
-  }
-
-  return false
-}
-
-function loadLevel() {
+function startLevel() {
   setMap(levels[level])
 
   energy = 0
@@ -284,13 +286,13 @@ function loadLevel() {
   bossOff = false
   shield = false
 
-  showStatus()
+  showText()
 }
 
-function finishGame() {
+function endGame() {
   clearText()
 
-  if (gameWin) {
+  if (gameWin == true) {
     addText("YOU WIN!", {
       x: 4,
       y: 4,
@@ -317,8 +319,8 @@ function finishGame() {
   })
 }
 
-function damage() {
-  if (shield) {
+function hurt() {
+  if (shield == true) {
     shield = false
   } else {
     hp = hp - 1
@@ -326,42 +328,42 @@ function damage() {
 
   if (hp <= 0) {
     gameOver = true
-    finishGame()
+    endGame()
   } else {
-    showStatus()
+    showText()
   }
 }
 
-function collectItems() {
-  let pl = getPlayer()
+function collect() {
+  let pl = player()
 
   if (pl == null) {
     return
   }
 
-  if (removeThing(pl.x, pl.y, c)) {
+  if (take(pl.x, pl.y, c)) {
     energy = energy + 1
     score = score + 20
   }
 
-  if (removeThing(pl.x, pl.y, k)) {
+  if (take(pl.x, pl.y, k)) {
     hasKey = true
     score = score + 10
   }
 
-  showStatus()
+  showText()
 }
 
-function canMove(x, y) {
-  if (findThing(x, y, w) != null) {
+function canGo(x, y) {
+  if (find(x, y, w) != null) {
     return false
   }
 
-  if (findThing(x, y, e) != null) {
+  if (find(x, y, e) != null) {
     return false
   }
 
-  if (findThing(x, y, b) != null) {
+  if (find(x, y, b) != null) {
     return false
   }
 
@@ -373,7 +375,7 @@ function movePlayer(dx, dy) {
     return
   }
 
-  let pl = getPlayer()
+  let pl = player()
 
   if (pl == null) {
     return
@@ -382,50 +384,51 @@ function movePlayer(dx, dy) {
   faceX = dx
   faceY = dy
 
-  let nx = pl.x + dx
-  let ny = pl.y + dy
+  let x = pl.x + dx
+  let y = pl.y + dy
 
-  if (canMove(nx, ny)) {
-    pl.x = nx
-    pl.y = ny
+  if (canGo(x, y)) {
+    pl.x = x
+    pl.y = y
   }
 
-  collectItems()
-  enemyMove()
+  collect()
+  moveEnemy()
   checkDoor()
 }
 
-function enemyMove() {
+function moveEnemy() {
   let enemies = getAll(e)
-  let pl = getPlayer()
+  let pl = player()
 
   if (pl == null) {
     return
   }
 
   for (let i = 0; i < enemies.length; i++) {
-    if (gameOver) {
-      return
-    }
+    let enemy = enemies[i]
 
-    let en = enemies[i]
-    let dx = pl.x - en.x
-    let dy = pl.y - en.y
+    let dx = pl.x - enemy.x
+    let dy = pl.y - enemy.y
 
     if (Math.abs(dx) + Math.abs(dy) == 1) {
-      damage()
+      hurt()
     } else if (Math.abs(dx) > Math.abs(dy)) {
-      if (dx > 0 && canMove(en.x + 1, en.y)) {
-        en.x = en.x + 1
-      } else if (dx < 0 && canMove(en.x - 1, en.y)) {
-        en.x = en.x - 1
+      if (dx > 0 && canGo(enemy.x + 1, enemy.y)) {
+        enemy.x = enemy.x + 1
+      } else if (dx < 0 && canGo(enemy.x - 1, enemy.y)) {
+        enemy.x = enemy.x - 1
       }
     } else {
-      if (dy > 0 && canMove(en.x, en.y + 1)) {
-        en.y = en.y + 1
-      } else if (dy < 0 && canMove(en.x, en.y - 1)) {
-        en.y = en.y - 1
+      if (dy > 0 && canGo(enemy.x, enemy.y + 1)) {
+        enemy.y = enemy.y + 1
+      } else if (dy < 0 && canGo(enemy.x, enemy.y - 1)) {
+        enemy.y = enemy.y - 1
       }
+    }
+
+    if (gameOver) {
+      return
     }
   }
 }
@@ -435,7 +438,7 @@ function pulse() {
     return
   }
 
-  let pl = getPlayer()
+  let pl = player()
 
   if (pl == null) {
     return
@@ -444,11 +447,11 @@ function pulse() {
   let x = pl.x + faceX
   let y = pl.y + faceY
 
-  if (removeThing(x, y, e)) {
+  if (take(x, y, e)) {
     score = score + 30
   }
 
-  showStatus()
+  showText()
 }
 
 function hack() {
@@ -456,24 +459,23 @@ function hack() {
     return
   }
 
-  let pl = getPlayer()
+  let pl = player()
 
   if (pl == null) {
     return
   }
 
-  let terminal = findThing(
-    pl.x + faceX,
-    pl.y + faceY,
-    t
-  )
+  let x = pl.x + faceX
+  let y = pl.y + faceY
+
+  let terminal = find(x, y, t)
 
   if (terminal != null) {
     if (energy >= 1) {
       terminal.remove()
       hacked = true
       score = score + 50
-      showStatus()
+      showText()
     } else {
       clearText()
       addText("NEED ENERGY!", {
@@ -487,51 +489,49 @@ function hack() {
   }
 
   if (level == 3) {
-    let boss = findThing(
-      pl.x + faceX,
-      pl.y + faceY,
-      b
-    )
+    let boss = find(x, y, b)
 
-    if (boss != null && energy >= 2) {
-      boss.remove()
-      bossOff = true
-      score = score + 100
-      showStatus()
-    } else {
-      clearText()
-      addText("NEED 2 ENERGY!", {
-        x: 1,
-        y: 5,
-        color: color`3`
-      })
+    if (boss != null) {
+      if (energy >= 2) {
+        boss.remove()
+        bossOff = true
+        score = score + 100
+        showText()
+      } else {
+        clearText()
+        addText("NEED 2 ENERGY!", {
+          x: 1,
+          y: 5,
+          color: color`3`
+        })
+      }
     }
   }
 }
 
 function checkDoor() {
-  let pl = getPlayer()
+  let pl = player()
 
   if (pl == null) {
     return
   }
 
-  let door = findThing(pl.x, pl.y, d)
+  let door = find(pl.x, pl.y, d)
 
   if (door == null) {
     return
   }
 
   if (level < 3) {
-    if (hasKey && hacked && energy >= 1) {
+    if (hasKey == true && hacked == true && energy >= 1) {
       level = level + 1
       score = score + 100
-      loadLevel()
+      startLevel()
     }
   } else {
-    if (bossOff) {
+    if (bossOff == true) {
       gameWin = true
-      finishGame()
+      endGame()
     }
   }
 }
@@ -566,7 +566,7 @@ function restart() {
   faceX = 1
   faceY = 0
 
-  loadLevel()
+  startLevel()
 }
 
 onInput("w", () => {
@@ -606,3 +606,4 @@ onInput("l", () => {
 })
 
 restart()
+	
