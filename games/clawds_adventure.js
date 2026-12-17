@@ -1,7 +1,7 @@
 /*
 @title: Clawd's Adventure
 @description: Guide Clawd through 3 puzzle levels, push crates, collect all coins, and reach the exit!
-@author: KeoganDev555
+@author: Keogan555dev
 @tags: ['puzzle', 'adventure', 'clawd']
 @addedOn: 2026-12-09
 */
