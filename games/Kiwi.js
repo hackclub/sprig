@@ -184,31 +184,20 @@ for (let i = 0; i < 2; i++) {
   a5Row[random] = "u";
 }
 
-
+function createLevel(row) {
+  return map`
+${row.join("")}
+......
+p.....`;
+}
 let level = 0
 const levels = [
-  map`
-${firstRow.join("")}
-......
-p.....`,
-  map`
-${a2Row.join("")}
-......
-p.....`,
-  map`
-${a3Row.join("")}
-......
-p.....`,
-  map`
-${a4Row.join("")}
-......
-p.....`,
-  map`
-${a5Row.join("")}
-......
-p.....`,
-  map`d`
-]
+  createLevel(firstRow),
+  createLevel(a2Row),
+  createLevel(a3Row),
+  createLevel(a4Row),
+  createLevel(a5Row)
+];
 
 setMap(levels[level])
 
@@ -235,7 +224,6 @@ onInput("i", () => {
   if (level === 0)
   {
     let uselevel = false
-    let newlevel = levels[0]
     
     if (!a1solved1)
     {
@@ -247,10 +235,7 @@ onInput("i", () => {
       }
 
       if (uselevel)
-        setMap(map`
-${firstRow.join("")}
-......
-p.....`);
+        setMap(createLevel(firstRow));
     }
     if (!a1solved2)
     {
@@ -262,10 +247,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-  ${firstRow.join("")}
-  ......
-  p.....`);
+        setMap(createLevel(firstRow));
       }
 
     if (a1solved1 && a1solved2)
@@ -277,7 +259,6 @@ p.....`);
   else if (level === 1)
   {
     let uselevel = false
-    let newlevel = levels[1]
     
     if (!a2solved1)
     {
@@ -289,10 +270,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-${a2Row.join("")}
-......
-p.....`);
+        setMap(createLevel(a2Row));
     }
     if (!a2solved2)
     {
@@ -304,10 +282,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-  ${a2Row.join("")}
-  ......
-  p.....`);
+        setMap(createLevel(a2Row));
       }
 
     if (a2solved1 && a2solved2)
@@ -319,7 +294,6 @@ p.....`);
   else if (level === 2)
   {
     let uselevel = false
-    let newlevel = levels[2]
     
     if (!a3solved1)
     {
@@ -331,10 +305,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-${a3Row.join("")}
-......
-p.....`);
+        setMap(createLevel(a3Row));
     }
     if (!a3solved2)
     {
@@ -346,10 +317,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-  ${a3Row.join("")}
-  ......
-  p.....`);
+        setMap(createLevel(a3Row));
       }
 
     if (a3solved1 && a3solved2)
@@ -361,7 +329,6 @@ p.....`);
   else if (level === 3)
   {
     let uselevel = false
-    let newlevel = levels[1]
     
     if (!a4solved1)
     {
@@ -373,10 +340,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-${a4Row.join("")}
-......
-p.....`);
+        setMap(createLevel(a4Row));
     }
     if (!a4solved2)
     {
@@ -388,10 +352,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-  ${a4Row.join("")}
-  ......
-  p.....`);
+        setMap(createLevel(a4Row));
       }
 
     if (a4solved1 && a4solved2)
@@ -403,7 +364,6 @@ p.....`);
   else if (level === 4)
   {
     let uselevel = false
-    let newlevel = levels[1]
     
     if (!a5solved1)
     {
@@ -415,10 +375,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-${a5Row.join("")}
-......
-p.....`);
+        setMap(createLevel(a5Row));
     }
     if (!a5solved2)
     {
@@ -430,10 +387,7 @@ p.....`);
       }
 
       if (uselevel)
-        setMap(map`
-  ${a5Row.join("")}
-  ......
-  p.....`);
+        setMap(createLevel(a5Row));
       }
 
     if (a5solved1 && a5solved2)
