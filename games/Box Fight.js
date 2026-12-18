@@ -3,10 +3,10 @@ First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
 @title: Platformer
-@description: 
-@author: 
-@tags: ['tag1', 'tag2']
-@addedOn: 2025-00-00
+@description: A little game where you fight as boxes. if you hit the other player's trail then you lost the round. rounds go infinitely. use wasd and ijkl to move player 1 and 2. player 1 is red, player 2 is blue.
+@author: JIF
+@tags: ['2 player', 'fighting']
+@addedOn: 2025-12-12
 */
 
 
