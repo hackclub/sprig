@@ -1,10 +1,11 @@
 /*
 @title: cupid
-@description: space arcade shooter in sprig js
 @author: rizz
+@description: space arcade shooter in sprig js
 @tags: ['arcade', 'space']
-@addedOn: 2025-00-00
+@addedOn: 2026-12-19
 */
+
 
 const player = "p"
 const arrow = "a"
