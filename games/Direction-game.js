@@ -1,6 +1,6 @@
 /*
 @title: Direction game
-@description: press wasd to turn and j to go. touch flag to win. dont hit x
+@description: you have w,a,s,d key to turn the player and j to go. touch flag to win.We also add coin , score , key and door system.You need key for open door,Don't hit x
 @author: sifat
 @tags: ['game', 'hard']
 @addedOn: 2026-12-19
@@ -14,6 +14,9 @@ const up = "u"
 const down = "d"
 const left = "l"
 const right = "r"
+const coin = "c"
+const key = "k"
+const door = "o"
 
 setLegend(
   [player, bitmap`
@@ -159,47 +162,125 @@ setLegend(
     ................
     ................
     ................
+  `],
+  [coin, bitmap`
+    ................
+    ................
+    ......888.......
+    .....8...8......
+    .....8...8......
+    ......888.......
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+  `],
+  [key, bitmap`
+    ................
+    .....888........
+    .....8.8........
+    .....888........
+    ......8.........
+    ......88........
+    ......8.........
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+  `],
+  [door, bitmap`
+    2222222222222222
+    2..............2
+    2.....2222.....2
+    2.....2..2.....2
+    2.....2222.....2
+    2..............2
+    2222222222222222
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
   `]
 )
 
 let level = 0
 let go = "r"
+let score = 0
 
 const levels = [
   map`
     wwwwwwwwww
-    w.....f..w
-    w.....u..w
-    w.p...u..w
-    w.....u..w
+    wp...x..fw
+    w.xx.xx..w
+    w..d...u.w
+    w.xx.x.u.w
+    w..r...u.w
+    w....x...w
+    wwwwwwwwww
+  `,
+  map`
+    wwwwwwwwww
+    w.p.xx..fw
+    w.x....x.w
+    w...d..u.w
+    w.x.r..u.w
+    w......l.w
+    w..r.....w
+    wwwwwwwwww
+  `,
+  map`
+    wwwwwwwwww
+    wp..w...fw
+    w.x.w.xx.w
+    w...d....w
+    w.xxx.w..w
+    w.....w..w
     w.r...u..w
-    w........w
-    wwwwwwwwww
-  `,
-  map`
-    wwwwwwwwww
-    w.p...d..w
-    w.xx.....w
-    w.....r.fw
-    w.u......w
-    w.l...u..w
-    w........w
-    wwwwwwwwww
-  `,
-  map`
-    wwwwwwwwww
-    wp.d..x.fw
-    w.....x.uw
-    w..r..u..w
-    w.x......w
-    w..u..l..w
-    w........w
     wwwwwwwwww
   `
 ]
 
+const map4 = map`
+  wwwwwwwwww
+  wp......kw
+  w.xx.wx..w
+  w..c.w.d.w
+  wwwwww...w
+  wf.o...l.w
+  w..w.....w
+  wwwwwwwwww
+`
+
+const map5 = map`
+  wwwwwwwwww
+  wp..w...cw
+  w.d.w.xx.w
+  w........w
+  w.x.wwww.w
+  w.k....o.w
+  w...x..f.w
+  wwwwwwwwww
+`
+
 setMap(levels[level])
-setSolids([player, wall])
+setSolids([player, wall, door])
+addText("score:" + score, { x: 1, y: 0, color: color`0` })
 
 onInput("w", () => {
   go = "u"
@@ -218,7 +299,7 @@ onInput("d", () => {
 })
 
 onInput("j", () => {
-  if (level >= 3) return
+  if (level >= 5) return
 
   if (go == "u") {
     getFirst(player).y -= 1
@@ -232,10 +313,6 @@ onInput("j", () => {
   if (go == "r") {
     getFirst(player).x += 1
   }
-})
-
-afterInput(() => {
-  if (level >= 3) return
 
   if (tilesWith(player, up).length > 0) {
     go = "u"
@@ -250,19 +327,54 @@ afterInput(() => {
     go = "r"
   }
 
+  if (tilesWith(player, coin).length > 0) {
+    getFirst(coin).remove()
+    score += 10
+    clearText()
+    addText("score:" + score, { x: 1, y: 0, color: color`0` })
+  }
+
+  if (tilesWith(player, key).length > 0) {
+    getFirst(key).remove()
+    getFirst(door).remove()
+  }
+
   if (tilesWith(player, bad).length > 0) {
-    setMap(levels[level])
+    if (level < 3) {
+      setMap(levels[level])
+    }
+    if (level == 3) {
+      setMap(map4)
+    }
+    if (level == 4) {
+      setMap(map5)
+    }
     go = "r"
     return
   }
 
   if (tilesWith(player, flag).length > 0) {
-    level += 1
-    go = "r"
-    if (level < 3) {
-      setMap(levels[level])
-    } else {
-      addText("you win", { x: 2, y: 3, color: color`3` })
+    if (getAll(coin).length == 0) {
+      level += 1
+      score += 10
+      go = "r"
+      clearText()
+      if (level < 3) {
+        setMap(levels[level])
+        addText("score:" + score, { x: 1, y: 0, color: color`0` })
+      }
+      if (level == 3) {
+        setMap(map4)
+        addText("score:" + score, { x: 1, y: 0, color: color`0` })
+      }
+      if (level == 4) {
+        setMap(map5)
+        addText("score:" + score, { x: 1, y: 0, color: color`0` })
+      }
+      if (level == 5) {
+        addText("you win", { x: 2, y: 3, color: color`3` })
+        addText("score:" + score, { x: 2, y: 5, color: color`8` })
+      }
     }
   }
 })
