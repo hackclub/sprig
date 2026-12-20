@@ -1,6 +1,9 @@
 /*
 @title: Flappy Bird+ (Sprig)
 @author: Xayden
+@description: This game mimics the main gameplay loop of flappy bird but aslo adds coins that can be collected for extra points.
+@tags: ['classic', 'endless']
+@addedOn: 2026-12-19
 */
 
 const BIRD = "b"
