@@ -11,7 +11,9 @@ https://sprig.hackclub.com/gallery/getting_started
 
 const player = "p"
 const blocks = "b"
+const blockd = "q"
 const win = "w"
+const changeint = 10000
 
 setLegend(
   [ player, bitmap`
@@ -48,6 +50,23 @@ setLegend(
 5555555555555555
 5555555555555555
 5555555555555555` ],
+[ blockd, bitmap`
+0000000000000000
+0000000000000000
+03....33......30
+0.3..3333....3.0
+0.333...33.33..0
+0..3.....333...0
+0.3333...33....0
+0.3...3.33.33..0
+03.....33...3.30
+0333.33.3...3330
+0..333...3..3330
+0..333...333...0
+033...3..33....0
+03.....333.3...0
+03.....33...3330
+0000000000000000` ],
   [ win, bitmap`
 4444444444444444
 ................
@@ -67,7 +86,7 @@ setLegend(
 ................` ],
 )
 
-setSolids([player, blocks])
+setSolids([player, blocks, blockd])
 
 
 let level = 0
@@ -76,7 +95,7 @@ const levels = [
 ..........
 .w........
 .b........
-.bbb..bb..
+.bqq..bb..
 ..........
 .bbbb.....
 ..........
@@ -86,8 +105,8 @@ bbbbbbbbbb`,
   map`
 ..........
 ..........
-....bw....
-...bbbb...
+....qw....
+...qqqq...
 .....b....
 bbb..bbbb.
 .....b....
@@ -96,7 +115,7 @@ bbb..bbbb.
 bbbbbbbbbb`,
   map`
 ..........
-..p...bb..
+..p...qq..
 bbbb...b..
 ...b...b..
 ...b...b..
@@ -107,67 +126,147 @@ bbbb...b..
 ...b...bbb`
 ]
 
-onInput("d", () => {
-  const p = getFirst(player)
 
-  if (p && getTile(p.x + 1, p.y).length === 0) {
-    p.x += 1
+let blinkVisible = true
+let blinkSpots = []
+let jumpRemaining = 0
+let gameWon = false
+
+function loadLevel() {
+  setMap(levels[level])
+  blinkSpots = getAll(blockd).map(s => ({
+    x: s.x,
+    y: s.y
+  }))
+  blinkVisible = true
+  jumpRemaining = 0
+  gameWon = false
+  clearText()
+}
+
+function isSolid(x, y) {
+  if (x < 0 || x >= width() || y < 0 || y >= height()) {
+    return true
   }
-})
+
+  return getTile(x, y).some(s =>
+    s.type === blocks || s.type === blockd
+  )
+}
+
+function toggleBlinkBlocks() {
+  if (gameWon) return
+
+  blinkVisible = !blinkVisible
+
+  if (!blinkVisible) {
+    for (const s of getAll(blockd)) {
+      s.remove()
+    }
+  } else {
+    const p = getFirst(player)
+
+    for (const spot of blinkSpots) {
+      if (p && p.x === spot.x && p.y === spot.y) {
+        continue
+      }
+
+      addSprite(spot.x, spot.y, blockd)
+    }
+  }
+}
+
+function checkWin() {
+  if (gameWon) return
+
+  if (tilesWith(win, player).length > 0) {
+    if (level + 1 < levels.length) {
+      level++
+      loadLevel()
+    } else {
+      gameWon = true
+      addText("You win!", {
+        y: 4,
+        color: color`3`
+      })
+    }
+  }
+}
 
 onInput("a", () => {
+  if (gameWon) return
   const p = getFirst(player)
 
-  if (p && getTile(p.x - 1, p.y).length === 0) {
+  if (p && !isSolid(p.x - 1, p.y)) {
     p.x -= 1
   }
 })
 
-onInput("w", () => {
+onInput("d", () => {
+  if (gameWon) return
   const p = getFirst(player)
-  const isGrounded = p && (p.y + 1 >= height() || getTile(p.x, p.y + 1).length > 0)
-  
-  if (p && isGrounded) {
-    let jumpHeight = 3
-    if (p.y - 1 < 0 || getTile(p.x, p.y - 1).length > 0) jumpHeight = 0
-    else if (p.y - 2 < 0 || getTile(p.x, p.y - 2).length > 0) jumpHeight = 1
-    else if (p.y - 3 < 0 || getTile(p.x, p.y - 3).length > 0) jumpHeight = 2
-    
-    if (jumpHeight > 0) {
-      p.y -= jumpHeight
-    }
+
+  if (p && !isSolid(p.x + 1, p.y)) {
+    p.x += 1
   }
 })
 
-afterInput(() => {
-
-  const targetNumber = tilesWith(win).length;
-  
-  const numberCovered = tilesWith(win, player).length;
-
-  if (numberCovered === targetNumber) {
-
-    level = level + 1;
-
-    const currentLevel = levels[level];
-
-    if (currentLevel !== undefined) {
-      setMap(currentLevel);
-    } else {
-      addText("you win!", { y: 4, color: color`3` });
-    }
-  }
-});
-
-setInterval(() => {
+onInput("w", () => {
+  if (gameWon) return
   const p = getFirst(player)
-  if (p && getTile(p.x, p.y + 1).length === 0) {
-    p.y += 1
-  }
-}, 300)
 
-setMap(levels[level])
+  if (p && jumpRemaining === 0 &&
+      isSolid(p.x, p.y + 1)) {
+    jumpRemaining = 3
+  }
+})
 
 onInput("s", () => {
+  if (gameWon) return
+  const p = getFirst(player)
+
+  jumpRemaining = 0
+
+  if (p && !isSolid(p.x, p.y + 1)) {
+    p.y += 1
+  }
+})
+
+onInput("i", () => {
+  loadLevel()
+})
+
+afterInput(() => {
+  checkWin()
+})
+
+setInterval(() => {
+  if (gameWon) return
+
+  const p = getFirst(player)
+  if (!p) return
+
+  if (jumpRemaining > 0) {
+    if (!isSolid(p.x, p.y - 1)) {
+      p.y -= 1
+      jumpRemaining--
+    } else {
+      jumpRemaining = 0
+    }
+  } else {
+    if (!isSolid(p.x, p.y + 1)) {
+      p.y += 1
+    }
+  }
+
+  checkWin()
+}, 180)
+
+setInterval(() => {
+  toggleBlinkBlocks()
+}, changeint)
+
+loadLevel()
+
   getFirst(player).y += 1
 })
