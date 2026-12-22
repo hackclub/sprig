@@ -3,10 +3,10 @@ First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
 @title: Meltdown
-@description: strategy game
-@author:Aryan jha
+@description: Navigate through obstacles and avoid lava to reach the exit
+@author: Aryan jha
 @tags: ['puzzle', 'strategy']
-@addedOn: 2025-00-00
+@addedOn: 2026-12-13
 */
 
 const player = "p";
@@ -143,7 +143,30 @@ wfwwfwwfw
 wfwfffffw
 wfwfwfwww
 wfffwffew
-wwwwwwwww`
+wwwwwwwww`,
+  map`
+wwwwwwwwww
+wpwffffwww
+wfwfwwffew
+wfwffffwww
+wffffffwww
+wwwwwwwwww`,
+  map`
+wwwwwwwww
+wffffffew
+wffwwwwww
+wwffffffw
+wffpwwwfw
+wfffffffw
+wwwwwwwww`,
+  map`
+wwwwwwwwww
+wpwwwwwfew
+wfwwffwfww
+wfwfffwffw
+wfwfffwwfw
+wffffffffw
+wwwwwwwwww`,
 ];
 function loadlevel() {
   clearText();
