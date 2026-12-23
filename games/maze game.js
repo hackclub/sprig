@@ -1,463 +1,385 @@
-/*
-@title: ducky maze game
-@description: "Ducky Maze Game" challenges players to help Ducky, the duck, navigate through intricate mazes to reach his food while avoiding large spikes. Players must strategically maneuver around lilypads and use teleportation portals to progress through the levels.
-@author: kayla wong
-@tags: []
-@addedOn: 2024-07-22
-First time? Check out the tutorial game:
-https://sprig.hackclub.com/gallery/getting_started
-
-*/
 
 const player = "p"
-const block = "b"
-const lilypad = "l"
-const food = "f"
-const s = "s"
-const t = "t"
-const a = "a"
-const r = "r"
-const avoider = "k"
-const avoider2 = "w"
-const avoider3 = "n"
-const avoider4 = "v"
-const teleport1 = "u"
-const teleport2 = "o"
-const backgroundMusic = tune`
-260.8695652173913,
-260.8695652173913: B4~260.8695652173913 + G4-260.8695652173913,
-260.8695652173913,
-260.8695652173913: B4-260.8695652173913,
-260.8695652173913: D5-260.8695652173913,
-260.8695652173913: C5-260.8695652173913 + A4^260.8695652173913,
-260.8695652173913: B4-260.8695652173913,
-260.8695652173913: A4-260.8695652173913,
-260.8695652173913: B4-260.8695652173913 + G4~260.8695652173913,
-260.8695652173913: D5~260.8695652173913 + B4~260.8695652173913 + G4~260.8695652173913,
-260.8695652173913,
-260.8695652173913: D5~260.8695652173913 + B4~260.8695652173913 + G4~260.8695652173913,
-260.8695652173913,
-260.8695652173913: D5~260.8695652173913 + B4~260.8695652173913 + G4~260.8695652173913,
-260.8695652173913,
-260.8695652173913: D5-260.8695652173913,
-260.8695652173913: C5-260.8695652173913,
-260.8695652173913: B4-260.8695652173913,
-260.8695652173913: C5-260.8695652173913,
-260.8695652173913: B4-260.8695652173913,
-260.8695652173913: A4-260.8695652173913,
-260.8695652173913: A4-260.8695652173913,
-260.8695652173913: A4^260.8695652173913 + C5-260.8695652173913,
-260.8695652173913: B4-260.8695652173913,
-260.8695652173913: A4-260.8695652173913,
-260.8695652173913: G4-260.8695652173913,
-260.8695652173913: G4-260.8695652173913,
-260.8695652173913: G4-260.8695652173913,
-1043.4782608695652`
-const avoiderSound = tune`
-500: G4~500,
-15500`
-const youWinMusic = tune`
-131.00436681222706,
-131.00436681222706: G4-131.00436681222706,
-131.00436681222706: B4-131.00436681222706,
-131.00436681222706: D5-131.00436681222706,
-131.00436681222706,
-131.00436681222706: E5~131.00436681222706 + C5~131.00436681222706 + A4~131.00436681222706,
-131.00436681222706: A4~131.00436681222706 + E5~131.00436681222706 + C5~131.00436681222706,
-131.00436681222706: A4~131.00436681222706 + E5~131.00436681222706 + C5~131.00436681222706,
-131.00436681222706: D5~131.00436681222706 + B4~131.00436681222706 + G4~131.00436681222706,
-131.00436681222706: D5~131.00436681222706 + B4~131.00436681222706 + G4~131.00436681222706,
-131.00436681222706: D5~131.00436681222706 + B4~131.00436681222706 + G4~131.00436681222706,
-2751.0917030567684`
-const teleportSound = tune`
-500: G5~500 + E5~500 + C5~500 + A4~500 + F4~500,
-15500`
+const wall = "w"
+const coin = "c"
+const key = "k"
+const door = "d"
+const enemy = "e"
+const floor = "f"
 
+// SOUNDS
+const moveSound = tune`C4/16`
+const coinSound = tune`E5/8 G5/8`
+const hitSound = tune`C3/8`
+const winSound = tune`C4/8 E4/8 G4/8 C5/4`
+
+// SPRITES
 setLegend(
+  // WHITE PLAYER - COLOR 2
   [player, bitmap`
-........6666666.
-.......666666666
-.......666666666
-.......660666606
-.......660699999
-.......666699999
-66......66666666
-666666666666666.
-6666666666666666
-6666666666666666
-6666666666666666
-6666666666666666
-6666666666666666
-.666666666666666
-..6666666666666.
-....99999999....`],
-  [block, bitmap`
-DDDDDDDD4DD4444D
-D444444444444444
-D42224444444444D
-D42444444444444D
-D4D44444444444DD
-D4244444444244DD
-D44444444244424D
-D44444444444424D
-D4444442444D424D
-444444444D44424D
-D44442444444424D
-D4444444D44D4D4D
-4444444444444D4D
-444444DD22222D4D
-4444DD444444444D
-D4DDDDDDDDDDDDDD`],
-  [lilypad, bitmap`
-...DD....DD.....
-..DDD....DDDD...
-..DDDD..DDDDDDD.
-.DD2DD..DDDDDDDD
-.D22DDD.DDDDDDDD
-DD2DDDDDDDDDDDD4
-DD2DDDDDDDDDDDD4
-DD2DDDDDDDDDDDD4
-DDDDDDDDDDDDDDD4
-DD2DDDDDDDDDDDD4
-DDDDDDDDDDDDDDD4
-DDDDDDDDDDDDDD44
-.DDDDDDDDDDDDD4.
-.DDDDDDDDDDDD44.
-...DDDDDDDD444..
-.....DDDDDD4....`],
-  [food, bitmap`
-5555555555555555
-5555555555555555
-7777777777777777
-7777777777777777
-7777779666777777
-7799979666777766
-7666999996667966
-7666966696667999
-7777766697777777
-7777777777777777
-7227222722272277
-7277272727272727
-7227272727272727
-7277222722272277
-5555555555555555
-5555555555555555`],
-  [s, bitmap`
-...DDDDDDDDDD...
-..DDDDDDDDDDD...
-..DDD.......D...
-..DD............
-..DD............
-..DDD...........
-..DDDDDDDDDD....
-...DDDDDDDDDD...
-..........DDD...
-...........DD...
-...........DD...
-...........DD...
-...........DD...
-...D......DDD...
-...DDDDDDDDDD...
-...DDDDDDDDD....`],
-  [a, bitmap`
-....DDDDDDD.....
-...DDDDDDDDD....
-...DDD...DDD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....
-...DDDDDDDDD....
-...DDDDDDDDD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....
-...DD.....DD....`],
-  [t, bitmap`
-......DD........
-......DD........
-......DD........
-......DD........
-..D...DD....D...
-..DDDDDDDDDDD...
-..DDDDDDDDDDD...
-..D...DD....D...
-..D...DD....D...
-......DD........
-......DD........
-......DD........
-......DD........
-......DD...D....
-......DDDDDD....
-......DDDDDD....`],
-  [r, bitmap`
-...DDDDDDDD.....
-...DDDDDDDDD....
-...DD....DDD....
-...DD.....DD....
-...DD.....DD....
-...DD....DDD....
-...DD...DDDD....
-...DDDDDDDD.....
-...DDDDDDD......
-...DDDDD........
-...DDDDDD.......
-...DD..DDDD.....
-...DD....DDD....
-...DD.....DDDD..
-...DD.......DDD.
-...DD........DD.`],
-  [avoider, bitmap`
-.......4D.......
-.......4D.......
-......44D.......
-......44D.......
-......D4DD......
-.....4244D......
-.....4444DD.....
-....444444D.....
-...44244D4DD....
-...44444444D....
-..444D42444DD...
-..444444444DD...
-.4444444444DDD..
-.4444444444DDDD.
-4444444444DDDDD.
-DDDDDDDDDDDDDDDD`],
-  [avoider2, bitmap`
-D444444444444444
-DD4444444444D44.
-.D4424442444444.
-.DD444444444444.
-..D4444444D444..
-..DD444D444444..
-...D424444444...
-...D44444444D...
-...D444444DD4...
-...DD444444D....
-....DD4444DD....
-.....D4444D.....
-.....DD44DD.....
-......DD4D......
-.......DD.......
-.......DD.......`],
-  [avoider3, bitmap`
-D4..............
-D444............
-D44444..........
-D4D44444........
-D444444444......
-D44444444444....
-D444D24444444...
-D24444444442444.
-D444444444444444
-D4444444D444444D
-D44444D444442DDD
-D4444D44444DDD..
-D4444444DDDD....
-D4DDDDDDDD......
-DDDDDD..........
-DD..............`],
-  [avoider4, bitmap`
-..............4D
-............444D
-..........44444D
-........44444D4D
-......444444444D
-....44424444444D
-...4444444DD444D
-.44424444444442D
-444444444444444D
-DDDDD44D4444444D
-...2D4444D44444D
-....DDDDD4D4444D
-.......DDDDDD44D
-..........DDDD4D
-.............DDD
-...............D`],
-  [teleport1, bitmap`
+................
+......222.......
+.....22222......
+....2222222.....
+....22.22.22....
+....22222222....
+.....222222.....
+......222.......
+....22222222....
+...2222222222...
+...2222222222...
+...2222222222...
+.....22..22.....
+.....22..22.....
+....222..222....
+................`],
+
+  // BROWN WALL - COLOR 9
+  [wall, bitmap`
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999
+9999999999999999`],
+
+  // GREEN ROUND COIN - COLOR 6
+  [coin, bitmap`
+................
+......6666......
 ....66666666....
 ...6666666666...
-..666999999666..
-.66996666669966.
-6669699999969666
-6696996666996966
-6696969999696966
-6696969669696966
-6696969669696966
-6696969999696966
-6696996666996966
-6669699999969666
-.66996666669966.
-..666999999666..
+..666666666666..
+.66666666666666.
+.66666666666666.
+6666666666666666
+6666666666666666
+.66666666666666.
+.66666666666666.
+..666666666666..
 ...6666666666...
-....66666666....`],
-  [teleport2, bitmap`
-....77777777....
-...7777777777...
-..777555555777..
-.77557777775577.
-7775755555575777
-7757557777557577
-7757575555757577
-7757575775757577
-7757575775757577
-7757575555757577
-7757557777557577
-7775755555575777
-.77557777775577.
-..777555555777..
-...7777777777...
-....77777777....`]
-);
+....66666666....
+......6666......
+................`],
 
-setSolids([player, block, lilypad, s, t, a, r])
+  // WHITE KEY - COLOR 2
+  [key, bitmap`
+................
+....2222........
+...222222.......
+..22....22......
+..22....22......
+...222222.......
+....2222........
+......22........
+......22........
+......222222....
+......222222....
+......22........
+......22........
+................
+................
+................`],
 
-let level = 0;
-const levels = [
-  map`
-bbbbbbbbbb
-b........b
-b........b
-b.lstart.b
-b........b
-b........b
-bp......fb
-bbbbbbbbbb`,
-  map`
-bb.bbb..bbb
-bb.bbbb....
-.....bbb.b.
-bb.b...w.b.
-...b.k...bf
-.bbbbbbbbbb
-....w...w..
-......k...p`,
-  map`
-pbbb...bf..
-.b.bbb.bbb.
-.b.....b...
-.bbb.bbb.bb
-.b...bbb.o.
-.b.b.bbbbb.
-.b.b..bbbb.
-..ubb......`,
-  map`
-pllllllll...
-llllllllllll
-llllllllllll
-llllllllll..
-lll.llllll..
-lll.llllll..
-lll.l.l.l..u
-bbbbbbbbbbbb
-...w...w...w
-fk...k...k.o`,
-  map`
-.....w...w...w.
-...k...k...k...
-n.bbbbbbbbbbb.v
-..b..k.w....b..
-.vb.bbbbbbn.bn.
-..bo....fb..b..
-n.bbbbbbbb.vb.v
-...w...w....b..
-.....k...k.ubn.
-bbbbbbbbbbbbb..
-....w...w...w..
-p.k...k...k...k`,
-  map`
-bbpbf.bbbbbb...
-bb.b.ob....b.b.
-bb.bbbbbbb.b.b.
-bbl...w......b.
-bbl.k...k....b.
-bblbbbbbbbb.bb.
-bb.w.w.b....bw.
-.u....bbbbbbb..
-bbbb.b.w...w...
-w..w.b...k...k.
-.....b..bbbbbbb
-.k.k...........`
-];
+  // WHITE EXIT DOOR - COLOR 2
+  [door, bitmap`
+................
+....22222222....
+...2222222222...
+..22..........22
+..22..........22
+..22..222222..22
+..22..222222..22
+..22..222222..22
+..22..222222..22
+..22..222222..22
+..22..222222..22
+..22..222222..22
+..22..222222..22
+..22..........22
+...2222222222...
+................`],
 
-const playback = playTune(backgroundMusic, Infinity);
+  // RED ENEMY - COLOR 3
+  [enemy, bitmap`
+................
+.....333333.....
+....33333333....
+...3333333333...
+..333333333333..
+..33..3333..33..
+..333333333333..
+...3333333333...
+....33333333....
+...3333333333...
+..33........33..
+..33........33..
+...33......33...
+....33....33....
+.....33..33.....
+................`],
 
-let currentLevel = levels[level];
-setMap(currentLevel);
+  // BLACK FLOOR - COLOR 0
+  [floor, bitmap`
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000`]
+)
 
-setPushables({
-  [player]: [lilypad],
-  [lilypad]: [lilypad]
-});
+setBackground(floor)
+setSolids([player, wall])
 
-onInput("w", () => {
-  getFirst(player).y -= 1
-});
-onInput("a", () => {
-  getFirst(player).x -= 1
-});
-onInput("s", () => {
-  getFirst(player).y += 1
-});
-onInput("d", () => {
-  getFirst(player).x += 1
-});
+// MAZE MAP
+const level = map`
+wwwwwwwwww
+wp.c.w.e.w
+w.w.....cw
+w.c.w...cw
+w...w.w..w
+w.c...c..w
+w.w.w...ew
+w.c.c..kdw`
 
-onInput("j", () => {
-  const currentLevel = levels[level];
+let coins = 0
+let hasKey = false
+let lives = 3
+let gameOver = false
+let won = false
 
-  if (currentLevel !== undefined) {
-    clearText("");
-    setMap(currentLevel);
+// HUD - WHITE COLOR 2
+function updateHUD() {
+  clearText()
+
+  addText("DARK MAZE", {
+    x: 1, y: 0, color: color`7`
+  })
+
+  addText("COINS: " + coins + "/8", {
+    x: 1, y: 1, color: color`7`
+  })
+
+  addText("LIVES: " + lives, {
+    x: 1, y: 2, color: color`7`
+  })
+
+  addText("KEY: " + (hasKey ? "YES" : "NO"), {
+    x: 1, y: 3, color: color`7`
+  })
+}
+
+// RESTART
+function restartGame() {
+  coins = 0
+  hasKey = false
+  lives = 3
+  gameOver = false
+  won = false
+
+  setMap(level)
+  updateHUD()
+}
+
+// GAME OVER
+function endGame() {
+  gameOver = true
+  clearText()
+
+  addText("GAME OVER!", {
+    x: 3, y: 3, color: color`2`
+  })
+
+  addText("PRESS I TO RESTART", {
+    x: 1, y: 5, color: color`2`
+  })
+
+  playTune(hitSound)
+}
+
+// MISSION COMPLETE - COLOR 8
+function winGame() {
+  won = true
+  clearText()
+
+  addText("MISSION COMPLETE!", {
+    x: 1, y: 2, color: color`4`
+  })
+
+  addText("YOU ESCAPED!", {
+    x: 2, y: 4, color: color`4`
+  })
+
+  addText("COINS: " + coins + "/8", {
+    x: 2, y: 6, color: color`4`
+  })
+
+  addText("PRESS I TO RESTART", {
+    x: 1, y: 8, color: color`4`
+  })
+
+  playTune(winSound)
+}
+
+// CHECK ENEMY
+function checkEnemy() {
+  const danger = tilesWith(player, enemy)
+
+  if (danger.length > 0) {
+    lives--
+    playTune(hitSound)
+
+    if (lives <= 0) {
+      endGame()
+      return true
+    }
+
+    const p = getFirst(player)
+    p.x = 1
+    p.y = 1
+
+    updateHUD()
+    return true
   }
-});
 
-afterInput(() => {
-  const goalCount = tilesWith(food).length;
-  const actualCount = tilesWith(food, player).length;
-  if (goalCount === actualCount) {
-    level += 1
-    const currentLevel = levels[level];
-    if (currentLevel !== undefined) {
-      setMap(currentLevel);
-    } else {
-      addText("you win!", { y: 12, color: color`5` });
-      playback.end();
-      playTune(youWinMusic);
+  return false
+}
+
+// ENEMY MOVEMENT
+function moveEnemies() {
+  const monsters = getAll(enemy)
+
+  for (const monster of monsters) {
+    const directions = [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0]
+    ]
+
+    const direction =
+      directions[Math.floor(Math.random() * directions.length)]
+
+    const nx = monster.x + direction[0]
+    const ny = monster.y + direction[1]
+
+    const target = getTile(nx, ny)
+
+    const blocked = target.some(sprite =>
+      sprite.type === wall ||
+      sprite.type === enemy ||
+      sprite.type === door ||
+      sprite.type === key ||
+      sprite.type === coin
+    )
+
+    if (!blocked) {
+      monster.x = nx
+      monster.y = ny
     }
   }
-  const avoiderWithPlayer = tilesWith(avoider, player).length;
-  const avoider2WithPlayer = tilesWith(avoider2, player).length;
-  const avoider3WithPlayer = tilesWith(avoider3, player).length;
-  const avoider4WithPlayer = tilesWith(avoider4, player).length;
-  if (avoiderWithPlayer >= 1) {
-    const currentLevel = levels[level];
-    setMap(currentLevel);
-    playTune(avoiderSound);
+}
+
+// PLAYER MOVEMENT
+function movePlayer(dx, dy) {
+  if (gameOver || won) return
+
+  const p = getFirst(player)
+  if (!p) return
+
+  p.x += dx
+  p.y += dy
+
+  playTune(moveSound)
+}
+
+// AFTER INPUT
+afterInput(() => {
+  if (gameOver || won) return
+
+  const p = getFirst(player)
+  if (!p) return
+
+  if (checkEnemy()) return
+
+  // COLLECT COINS
+  const allCoins = getAll(coin)
+
+  for (const item of allCoins) {
+    if (item.x === p.x && item.y === p.y) {
+      item.remove()
+      coins++
+
+      playTune(coinSound)
+      updateHUD()
+    }
   }
-  if (avoider2WithPlayer >= 1) {
-    const currentLevel = levels[level];
-    setMap(currentLevel);
-    playTune(avoiderSound);
+
+  // COLLECT KEY
+  const allKeys = getAll(key)
+
+  for (const item of allKeys) {
+    if (item.x === p.x && item.y === p.y) {
+      if (coins >= 8) {
+        item.remove()
+        hasKey = true
+
+        playTune(coinSound)
+        updateHUD()
+      } else {
+        clearText()
+
+        addText("KEY LOCKED!", {
+          x: 2, y: 5, color: color`2`
+        })
+
+        addText("FIND ALL 8 COINS", {
+          x: 1, y: 7, color: color`2`
+        })
+      }
+    }
   }
-  if (avoider3WithPlayer >= 1) {
-    const currentLevel = levels[level];
-    setMap(currentLevel);
-    playTune(avoiderSound);
+
+  // EXIT DOOR
+  const doors = tilesWith(player, door)
+
+  if (doors.length > 0 && hasKey) {
+    winGame()
+    return
   }
-  if (avoider4WithPlayer >= 1) {
-    const currentLevel = levels[level];
-    setMap(currentLevel);
-    playTune(avoiderSound);
-  }
-  const teleportEnter = tilesWith(teleport1, player).length;
-  if (teleportEnter == 1) {
-    playTune(teleportSound);
-    getFirst(player).x = getFirst(teleport2).x;
-    getFirst(player).y = getFirst(teleport2).y;
-  }
-});
+
+  moveEnemies()
+  checkEnemy()
+})
+
+// CONTROLS
+onInput("w", () => movePlayer(0, -1))
+onInput("s", () => movePlayer(0, 1))
+onInput("a", () => movePlayer(-1, 0))
+onInput("d", () => movePlayer(1, 0))
+
+// RESTART
+onInput("i", () => restartGame())
+
+restartGame()
