@@ -2,14 +2,14 @@
 First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
-@title: Cat and a guy named Matt.
+@title: Cat-and-a-guy-named-Matt.
 @description: You are a cat and a guy named matt throws you treats(so rude...) you have to catch the treats because you are hungry! 
 @author: mertsahiny
 @tags: ['rhythm', 'sprig']
 @addedOn: 2026-12-23
 */
 var loopId = null;
-const MAX_MISSES = 999;
+const MAX_MISSES = 25;
 const NOTE = "n";
 const TARGET = "t";
 const HIT_FLASH = "f";
@@ -274,7 +274,7 @@ function render () {
   addText(`CMB:${combo}`, {x: 1, y: 1, color: color`3` });
 
   if(gameOver) {
-    addText("HUNGRY! J=RETRY", {x: 1, y: 11, color: color`7`});
+    addText("MORE! J=RETRY", {x: 1, y: 11, color: color`7`});
   } else {
     addText(judgment, { x: 1, y: 11, color: color`1`});
   }
