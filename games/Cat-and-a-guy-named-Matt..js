@@ -3,13 +3,13 @@ First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
 @title: Cat and a guy named Matt.
-@description: 
-@author: 
-@tags: ['tag1', 'tag2']
-@addedOn: 2025-00-00
+@description: You are a cat and a guy named matt throws you treats(so rude...) you have to catch the treats because you are hungry! 
+@author: mertsahiny
+@tags: ['rhythm', 'sprig']
+@addedOn: 2026-12-23
 */
 var loopId = null;
-const MAX_MISSES = 10;
+const MAX_MISSES = 999;
 const NOTE = "n";
 const TARGET = "t";
 const HIT_FLASH = "f";
@@ -74,11 +74,11 @@ setLegend(
 2222222222222222
 2222222222222222
 2222222222222222
-2222222222222222
-2222222222222222
-2222222222222222
-2222222222222222
-2222222222222222
+0.02222222222222
+.....22222222222
+00.0.22222222222
+00..222222222222
+...2222222222222
 2222222222222222
 2222222222222222
 2222222222222222
@@ -102,7 +102,17 @@ wwwwwwwwww`;
 const sfxHit = tune`120: c6~16`;
 const sfxGood = tune`120: g5~16`;
 const sfxMiss = tune`120: c3~16`;
-const bgMusic = tune`120: c4~4 e4~4 g4~4 e4~4 a3~4 c4~4 e4~4 c4~4 f3~4 a3~4 c4~4 a3~4 g3~4 b3~4 d4~4 b3~4`;
+const bgMusic = tune`
+120: undefined~120 + C5~120,
+1080,
+120: C5~120,
+120: C5~120,
+960,
+120: C5~120,
+960,
+120: C5~120,
+120: C5~120,
+120`;
 var musicPlayback = null;
 
 const BPM = 120;
@@ -131,10 +141,12 @@ let combo = 0;
 let judgment = "READY";
 let flashUntil = 0;
 let gameOver = "false";
+let failed = false
 let loopID = null;
 let misses = 0;
 
 function resetGame () {
+  failed = false;
   setMap(level);
   clearText();
   notes = CHART_BEATS.map((beat) => ({
@@ -212,6 +224,7 @@ for (const note of notes) {
     playTune(sfxMiss);
 
     if (misses >= MAX_MISSES) {
+      failed = true;
       gameOver = true;
       clearInterval(loopId);
       if (musicPlayback) musicPlayback.end();
@@ -229,7 +242,7 @@ for (const note of notes) {
 }
 function render () {
   if (gameOver) {
-    const endMsg = misses >= MAX_MISSES ? "SO HUNGRY! J=RETRY" : "FULL! J=RETRY"
+    const endMsg = failed ? "SO HUNGRY! J=RETRY" : "FULL! J=RETRY"
     addText(endMsg, { x: 1, y: 11, color: color `7`});
   } else {
     addText(judgment, { x: 1, y: 11, color: color `1`});
