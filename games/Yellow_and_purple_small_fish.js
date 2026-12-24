@@ -2,11 +2,11 @@
 First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
-@title: Yellow & purple small fish
+@title: Yellow_and_purple_small_fish
 @description: "baby watch it burn send death to isolation", try to get all the yellow and purple xiao fish~~~
 @author: Thia.Z
 @tags: ['maze game', 'collect']
-@addedOn: 2026.12.24
+@addedOn: 2026-12-24
 */
 
 const player = "p"
