@@ -11,6 +11,9 @@ import SearchBox from '../../components/search-box'
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, runScopeHandlers } from '@codemirror/view'
 import { cursorInfo, theme } from '../state'
 import { sprigCompletions, sprigHover } from './completions'
+import { foldMarker, suggestionIcon } from './icons'
+import { indentGuides } from './indent-guides'
+import { signatureHelp } from './signature-help'
 import { keepReplacedFolds } from './folds'
 import { sprigKeymap } from './keymap'
 import { sprigLint } from './lint'
@@ -39,7 +42,7 @@ export const initialExtensions = (onDocChange: () => void, onRunShortcut: () => 
 	highlightActiveLineGutter(),
 	highlightSpecialChars(),
 	yCollab ? [] : history(),
-	foldGutter(),
+	foldGutter({ markerDOM: foldMarker }),
 	keepReplacedFolds,
 	drawSelection(),
 	dropCursor(),
@@ -48,9 +51,11 @@ export const initialExtensions = (onDocChange: () => void, onRunShortcut: () => 
 	indentOnInput(),
 	bracketMatching(),
 	closeBrackets(),
-	autocompletion(),
+	autocompletion({ icons: false, addToOptions: [{ render: suggestionIcon, position: 20 }] }),
 	sprigCompletions,
 	sprigHover,
+	signatureHelp,
+	indentGuides,
 	rectangularSelection(),
 	crosshairCursor(),
 	highlightActiveLine(),

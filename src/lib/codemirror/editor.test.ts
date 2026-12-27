@@ -11,8 +11,10 @@ import { completeSprig } from './completions'
 import { keepReplacedFolds } from './folds'
 import { formatCode, whitespaceChanges } from './format'
 import { createEditorState } from './init'
+import { guideCount } from './indent-guides'
 import { inputKeyDiagnostics, runtimeDiagnostics, runtimeErrorField, setRuntimeErrors, syntaxDiagnostic } from './lint'
 import { mapTemplateRange } from './open-template'
+import { activeCall, signatureParameters } from './signature-help'
 import { sprigApiByName } from './sprig-api'
 import { templateRanges } from './widgets'
 
@@ -167,4 +169,33 @@ describe('templates', () => {
 		const deleted = state.update({ changes: { from: second.from - 7, to: second.to + 1 } })
 		expect(mapTemplateRange(second, deleted.changes, deleted.newDoc)).toBeNull()
 	})
+})
+
+describe('signature help', () => {
+	const callAt = (code: string) => {
+		const pos = code.indexOf('|')
+		const state = jsState(code.replace('|', ''))
+		const call = activeCall(state.update({ selection: { anchor: pos } }).state)
+		return call && [call.entry.name, call.index]
+	}
+
+	test('splits parameters without breaking up objects', () => {
+		expect(signatureParameters('addText(text, { x, y, color })')).toEqual(['text', '{ x, y, color }'])
+		expect(signatureParameters('width()')).toEqual([])
+	})
+
+	test('knows which parameter the cursor is at', () => {
+		expect(callAt('addSprite(|)')).toEqual(['addSprite', 0])
+		expect(callAt('addSprite(1, 2, |)')).toEqual(['addSprite', 2])
+		expect(callAt('addText("a", { x: 1, | })')).toEqual(['addText', 1])
+	})
+
+	test('ignores other functions, callback bodies and places outside the call', () => {
+		for (const code of ['foo(|)', 'addSprite(1)|', '|addSprite(1)', 'onInput("w", () => { | })']) expect(callAt(code), code).toBeNull()
+	})
+})
+
+test('indent guides carry on through blank lines', () => {
+	const state = jsState('a(() => {\n  b()\n\n    c()\n})\n')
+	expect([1, 2, 3, 4, 5, 6].map(line => guideCount(state, line))).toEqual([0, 1, 2, 2, 0, 0])
 })

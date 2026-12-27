@@ -229,57 +229,64 @@
 }
 
 /* nav theme picker */
-.themePicker {
-	background: white;
-	color: black;
+.actionIcon {
+	position: relative;
+}
+
+.themePicker,
+.navPopup {
 	z-index: 9;
 	position: absolute;
-	top: 30px;
-	right: 20vw;
-	padding: 8px;
-	box-shadow: 0 4px 8px 0 #0000005e;
-	min-width: 120px;
+	padding: 5px;
+	font-size: 0.9rem;
+	color: var(--fg-widget);
+	background: var(--bg-widget);
+	border: 1px solid var(--border-widget);
+	border-radius: 7px;
+	box-shadow: 0 4px 16px #0000003d;
 }
 
-.themePicker li {
-	list-style-type: none;
+.container .themePicker {
+	top: calc(100% + 12px);
+	right: 0;
+	height: auto;
+	flex-direction: column;
+	align-items: stretch;
 }
 
-.themePicker button {
-	width: 100%;
+.container .themePicker button {
+	width: 150px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
 	font: inherit;
 	color: inherit;
-	background: none;
-	border: none;
-	cursor: pointer;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	text-transform: capitalize;
-	text-align: start;
-	margin: 2px;
-	padding: 4px 8px;
+	border-radius: 4px;
 }
 
-.themePicker button:hover,
-.themePicker button:focus-visible,
-.themePicker button[aria-pressed='true'] {
+.container .themePicker button:hover,
+.container .themePicker button:focus-visible {
+	background: var(--hover);
+}
+
+.container .themePicker button[aria-pressed='true'] {
+	color: var(--fg-on-accent);
 	background: var(--accent);
-	color: white;
+}
+
+.swatch {
+	width: 18px;
+	height: 18px;
+	border: 2px solid;
+	border-radius: 50%;
 }
 
 /* Nav popup */
 .navPopup {
-	background: var(--accent-dark);
-	color: #ffffff;
-	z-index: 9;
-	position: absolute;
-	top: 48px;
+	top: 52px;
 	left: 8px;
-	padding: 8px 0;
-	box-shadow: 0 4px 8px 0 #0000005e;
-	min-width: 160px;
+	min-width: 210px;
 }
 
 .playPopup {
@@ -453,15 +460,32 @@
 	flex-direction: column;
 }
 
-.navPopup a {
-	color: var(--fg-muted-on-accent);
-	display: block;
-	padding: 8px 16px;
-	user-select: none;
+.navPopup .divider {
+	height: 1px;
+	margin: 5px;
+	background: var(--border-widget);
 }
 
-.navPopup a:hover {
+.navPopup a {
+	display: block;
+	padding: 6px 10px;
 	color: inherit;
+	border-radius: 4px;
+	user-select: none;
+	cursor: pointer;
+}
+
+.navPopup a:hover,
+.navPopup a:focus-visible {
+	color: var(--fg-on-accent);
+	background: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.themePicker,
+	.navPopup {
+		animation: widget-in 120ms ease-out;
+	}
 }
 
 /* responsive design */

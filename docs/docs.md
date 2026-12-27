@@ -6,7 +6,7 @@ It was made by Hack Club, a global community of teen coders who
 believe people learn best by making things they care about 
 and sharing them with others. You can watch [this video](https://www.youtube.com/watch?v=ZOPYB6dw4Os) for an introduction to Sprig website.
 
-Run games by hitting the `Run` button or pressing `Shift+Enter`. Press `F1` in the code to see every keyboard shortcut.
+Run games by hitting the `Run` button or pressing `Shift+Enter`. Press `F1` to search everything the editor can do.
 
 ## Getting Help
 

@@ -3,7 +3,7 @@
 	flex: none;
 	width: 100%;
 	justify-content: space-between;
-	padding: 4px 8px 12px;
+	padding: 0 14px 14px;
 }
 
 .pad {
@@ -16,7 +16,7 @@
 .key {
 	font: bold 0.9rem var(--font-code);
 	color: #ffffff;
-	background: var(--accent);
+	background: #111111;
 	border: none;
 	border-radius: 6px;
 	touch-action: none;
@@ -24,7 +24,7 @@
 }
 
 .key:active {
-	background: var(--accent-dark);
+	background: #444444;
 }
 
 @media (max-width: 760px) {

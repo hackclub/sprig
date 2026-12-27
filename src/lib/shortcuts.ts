@@ -48,7 +48,7 @@ export const shortcutGroups: { title: string, shortcuts: Shortcut[] }[] = [
 		title: 'Keyboard access',
 		shortcuts: [
 			{ keys: 'Esc then Tab', label: 'Leave the code editor' },
-			{ keys: 'F1', label: 'Show these shortcuts' }
+			{ keys: 'F1', label: 'Search every command' }
 		]
 	}
 ]

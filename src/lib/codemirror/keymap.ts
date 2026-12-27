@@ -5,10 +5,9 @@ import { lintKeymap, previousDiagnostic } from '@codemirror/lint'
 import { gotoLine, openSearchPanel, searchKeymap } from '@codemirror/search'
 import type { Command, KeyBinding } from '@codemirror/view'
 import { yUndoManagerKeymap } from 'y-codemirror.next'
-import { showShortcuts } from '../state'
 import { formatDocument } from './format'
 
-const openReplacePanel: Command = view => {
+export const openReplacePanel: Command = view => {
 	openSearchPanel(view)
 	setTimeout(() => view.dom.querySelector<HTMLInputElement>('[name=replace]')?.select())
 	return true
@@ -23,7 +22,6 @@ export const sprigKeymap = (onRun: () => void, collaborative: boolean): KeyBindi
 		{ key: 'Ctrl-h', mac: 'Mod-Alt-f', run: openReplacePanel, preventDefault: true },
 		{ key: 'Shift-Alt-f', run: view => { void formatDocument(view); return true }, preventDefault: true },
 		{ key: 'Shift-F8', run: previousDiagnostic, preventDefault: true },
-		{ key: 'F1', run: () => (showShortcuts.value = true), preventDefault: true },
 		{ key: 'Tab', run: acceptCompletion },
 		...closeBracketsKeymap,
 		...defaultKeymap.filter(({ key }) => !['Enter', 'Mod-Enter'].includes(key!)),

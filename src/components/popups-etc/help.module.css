@@ -10,68 +10,98 @@
 
 .tabs {
 	flex: none;
+	width: 100%;
+	height: 36px;
 	display: flex;
-	flex-direction: row;
-	max-width: 100%;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 6px;
+	border-bottom: 1px solid var(--border-panel);
 }
 
 .tabList {
+	height: 100%;
 	display: flex;
 	min-width: 0;
 	overflow-x: auto;
+	scrollbar-width: none;
 }
 
 .tab {
 	flex: none;
+	padding: 0 10px;
 	font: inherit;
-	font-size: 0.9rem;
-	background: var(--accent);
-	color: #ffffff;
-	padding: 8px 12px;
-	border: solid var(--accent-dark);
-	border-width: 0 1px 0 0;
+	font-size: 0.82rem;
+	color: var(--fg-panel);
+	background: none;
+	border: none;
 	white-space: nowrap;
 	user-select: none;
-	cursor: var(--cursor-interactive);
+	cursor: pointer;
+	opacity: 0.75;
+	box-shadow: inset 0 -2px transparent;
+	transition: opacity 100ms, box-shadow 150ms;
+}
+
+.tab.selected {
+	opacity: 1;
+	box-shadow: inset 0 -2px var(--accent);
+}
+
+.tab:not(:disabled):hover {
+	opacity: 1;
 }
 
 .tab:disabled {
-	opacity: 0.6;
+	opacity: 0.45;
 	cursor: not-allowed;
 }
 
-.tab.selected,
-.tab:not(:disabled):hover {
-	background: var(--accent-dark);
+.tab:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
 }
 
-.tab:focus-visible {
-	outline: 2px solid var(--fg-switch-high);
-	outline-offset: -3px;
+.toggle {
+	flex: none;
+	display: flex;
+	padding: 6px;
+	color: var(--fg-panel);
+	background: none;
+	border: none;
+	border-radius: 5px;
+	cursor: pointer;
+	transition: background 100ms;
+}
+
+.toggle:hover,
+.toggle:focus-visible {
+	background: var(--hover);
+}
+
+.toggle svg {
+	display: block;
+	width: 16px;
+	height: 16px;
 }
 
 .chatContent {
 	background: var(--bg-surface);
-	border: 2px solid var(--accent);
 	padding: 10px;
 	width: 100%;
 	overflow-y: scroll;
 	height: 100%;
-	box-shadow: 0 0 20px 0 #00000038;
 	display: flex;
 	flex-direction: column-reverse;
 }
 
 .content {
-	color: var(--fg-panel);
-	background: var(--bg-panel);
-	border: 2px solid var(--accent);
-	padding: 10px;
+	flex: 1;
+	min-height: 0;
 	width: 100%;
-	overflow-y: scroll;
-	height: 100%;
-	box-shadow: 0 0 20px 0 #00000038;
-	display: inline-block;
+	padding: 10px 14px;
+	overflow-y: auto;
+	color: var(--fg-panel);
 }
 
 .content strong {

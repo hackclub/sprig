@@ -131,14 +131,25 @@ export const narrowPane = signal<'code' | 'game'>('code')
 export const openEditor = signal<OpenEditor | null>(null)
 export const bitmaps = signal<[string, string][]>([])
 export const editSessionLength = signal<Date>(new Date());
-export const showKeyBinding = signal(false);
 export const showSaveConflictModal = signal<boolean>(false);
 export const continueSaving = signal<boolean>(true);
 export const showShortcuts = signal<boolean>(false);
+export const showCommands = signal<boolean>(false);
+export const gameRunning = signal<boolean>(false);
 export const LAST_SAVED_SESSION_ID = 'lastSavedSessionId';
 
 export type ThemeType = "dark" | "light" | "busker";
+export type ThemePreference = ThemeType | "system";
+export const themeNames: Record<ThemePreference, string> = {
+	system: "System",
+	light: "Light",
+	dark: "Dark",
+	busker: "Busker"
+};
+/** The theme on screen, which is never "system" */
 export const theme = signal<ThemeType>("dark");
+/** What was picked in the theme menu */
+export const themePreference = signal<ThemePreference>("light");
 type Theme = {
 	navbarIcon: string,
 	accent: string,
@@ -182,12 +193,27 @@ export const themes: Partial<Record<ThemeType, Theme>> = {
 	}
 };
 
-export const switchTheme = (themeType: ThemeType) => {
+export const resolveTheme = (preference: string, systemIsDark: boolean): ThemeType => {
+	if (preference === "system") return systemIsDark ? "dark" : "light";
+	return preference in themes ? preference as ThemeType : "light";
+};
+
+let systemTheme: MediaQueryList | undefined;
+
+export const switchTheme = (preference: ThemePreference) => {
+	if (!systemTheme) {
+		systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+		systemTheme.addEventListener("change", () => {
+			if (themePreference.value === "system") switchTheme("system");
+		});
+	}
+	const themeType = resolveTheme(preference, systemTheme.matches);
+	themePreference.value = preference in themeNames ? preference : themeType;
 	theme.value = themeType;
 	document.documentElement.dataset.theme = themeType;
 
 	// store the new theme value in local storage
-	localStorage.setItem("theme", themeType);
+	localStorage.setItem("theme", themePreference.value);
 
 	const themeValue = themes[themeType];
 	// set the document values

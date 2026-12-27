@@ -7,8 +7,6 @@
 	font-family: var(--font-code);
 	font-size: 0.85rem;
 	color: var(--fg-panel);
-	background: var(--bg-panel);
-	border: 2px solid var(--accent);
 }
 
 .toolbar {
@@ -20,7 +18,7 @@
 	padding: 4px 8px;
 	font-family: var(--font-text);
 	font-size: 0.8rem;
-	border-bottom: 1px solid #7d7d7d42;
+	border-bottom: 1px solid var(--border-panel);
 }
 
 .toolbar button,
@@ -64,7 +62,7 @@
 	align-items: baseline;
 	gap: 8px;
 	padding: 4px 8px;
-	border-bottom: 1px solid #7d7d7d42;
+	border-bottom: 1px solid var(--border-panel);
 }
 
 .list .error {

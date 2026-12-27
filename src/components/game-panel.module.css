@@ -1,0 +1,159 @@
+.panel {
+	flex: 0 1 auto;
+	min-height: 0;
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+.panel.fill {
+	flex: 1 1 0;
+}
+
+.header {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	height: 36px;
+	padding: 0 6px 0 12px;
+	color: var(--fg-panel);
+	border-bottom: 1px solid var(--border-panel);
+	user-select: none;
+}
+
+.header h2 {
+	margin: 0 8px;
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: inherit;
+}
+
+.state {
+	flex: 1;
+	font-size: 0.8rem;
+	opacity: 0.75;
+}
+
+.light {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--line-number);
+	transition: background 150ms, box-shadow 150ms;
+}
+
+.light.on {
+	background: #2fb344;
+	box-shadow: 0 0 6px #2fb344;
+}
+
+.header button {
+	display: flex;
+	padding: 6px;
+	color: inherit;
+	background: none;
+	border: none;
+	border-radius: 5px;
+	cursor: pointer;
+	transition: background 100ms;
+}
+
+.header button:hover:not(:disabled),
+.header button:focus-visible {
+	background: var(--hover);
+}
+
+.header button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.header svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+}
+
+/* The circuit board of the handheld, with its screen in the middle */
+.device {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: url('/pcb.svg') center / cover, var(--accent-dark);
+}
+
+/* The screen is as big as fits while keeping its 5:4 shape */
+.screenArea {
+	container-type: size;
+	flex: 0 1 auto;
+	min-height: 0;
+	aspect-ratio: 5 / 4;
+	padding: 14px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.fill .screenArea {
+	flex: 1 1 0;
+	aspect-ratio: auto;
+}
+
+.screen {
+	position: relative;
+	width: min(100cqw, 125cqh);
+	aspect-ratio: 5 / 4;
+	background: #000000;
+	border-radius: 6px;
+	box-shadow: 0 0 0 5px #111111, 0 4px 14px 4px #00000066;
+}
+
+.screen:focus-within {
+	box-shadow: 0 0 0 5px #111111, 0 0 0 7px #ffffff, 0 4px 14px 4px #00000066;
+}
+
+.idle {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	font: inherit;
+	font-size: 0.85rem;
+	color: #c8c8c8;
+	background: #000000;
+	border: none;
+	border-radius: inherit;
+	outline: none;
+	cursor: pointer;
+}
+
+.idle strong {
+	font-size: 1rem;
+	color: #ffffff;
+}
+
+.idle svg {
+	width: 34px;
+	height: 34px;
+	color: #ffffff;
+	transition: transform 150ms;
+}
+
+.idle:hover svg {
+	transform: scale(1.12);
+}
+
+@media (max-width: 760px) {
+	.screenArea,
+	.fill .screenArea {
+		flex: 0 1 auto;
+		aspect-ratio: 5 / 4;
+		max-height: 45vh;
+	}
+}

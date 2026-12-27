@@ -10,7 +10,7 @@ import {
 	isNewSaveStrat,
 	gamePlayerRef, type GithubState,
 } from "../lib/state";
-import type { RoomState, ThemeType } from "../lib/state";
+import type { RoomState, ThemePreference } from "../lib/state";
 import Button from "./design-system/button";
 import Textarea from "./design-system/textarea";
 import SavePrompt from "./popups-etc/save-prompt";
@@ -24,21 +24,19 @@ import { PersistenceStateKind } from "../lib/state";
 
 import {
 	IoChevronDown,
-	IoLogoGithub,
 	IoPlay,
 	IoSaveOutline,
 	IoShareOutline,
 	IoShuffle,
 	IoWarning,
 } from "react-icons/io5";
-import { FaBrush } from "react-icons/fa";
 import { usePopupCloseClick } from "../lib/utils/popup-close-click";
 import { upload, uploadState } from "../lib/upload";
-import { VscLoading } from "react-icons/vsc";
+import { VscColorMode, VscLoading } from "react-icons/vsc";
 import { defaultExampleCode } from "../lib/examples";
 import { formatDocument } from "../lib/codemirror/format";
 import { foldAllTemplateLiterals, onRun} from "./big-interactive-pages/editor";
-import { showKeyBinding, showShortcuts } from '../lib/state';
+import { showCommands, themeNames, themePreference } from '../lib/state';
 import { validateGitHubToken, forkRepository, createBranch, createCommit, fetchLatestCommitSha, createTreeAndCommit, createPullRequest, fetchForkedRepository, updateBranch, createBlobForImage, findGamePullRequest, recordGamePullRequest, fetchCommitTreeSha, updatePullRequest, EDITOR_BRANCH_PREFIX, delay } from "../lib/game-saving/github";
 
 const saveName = throttle(500, async (gameId: string, newName: string) => {
@@ -996,16 +994,6 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					</li>
 				</ul>
 
-				<li class={`${styles.actionIcon} ${styles.desktop}`}>
-					<a
-						href="https://github.com/hackclub/sprig/"
-						target="_blank"
-						aria-label="Sprig on GitHub"
-					>
-						<IoLogoGithub />
-					</a>
-				</li>
-
 				<li class={styles.actionIcon}>
 					<button
 						type="button"
@@ -1015,8 +1003,33 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							(showThemePicker.value = !showThemePicker.value)
 						}
 					>
-						<FaBrush />
+						<VscColorMode />
 					</button>
+					{showThemePicker.value && (
+						<ul class={styles.themePicker}>
+							{(Object.keys(themeNames) as ThemePreference[]).map((name) => {
+								const swatch = name === "system" ? undefined : themes[name];
+								return (
+									<li key={name}>
+										<button
+											type="button"
+											aria-pressed={themePreference.value === name}
+											onClick={() => switchTheme(name)}
+										>
+											<span
+												class={styles.swatch}
+												style={{
+													background: swatch?.background ?? "linear-gradient(135deg, #fafed7 50%, #2f2f2f 50%)",
+													borderColor: swatch?.accent ?? "#078969",
+												}}
+											/>
+											{themeNames[name]}
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					)}
 				</li>
 
 				<li class={styles.desktop}>
@@ -1343,36 +1356,6 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				/>
 			)}
 
-			{showThemePicker.value && (
-				<ul class={styles.themePicker}>
-					{Object.keys(themes).map((themeKey) => {
-						const themeValue = themes[themeKey as ThemeType];
-						return (
-							<li key={themeKey}>
-							<button
-								type="button"
-								aria-pressed={theme.value === themeKey}
-								onClick={() => switchTheme(themeKey as ThemeType)}
-							>
-								<span
-									style={{
-										display: "inline-block",
-										backgroundColor: themeValue?.background,
-										border: "solid 2px",
-										borderColor: themeValue?.accent,
-										width: "25px",
-										height: "25px",
-										borderRadius: "50%",
-									}}
-								></span>
-								{themeKey}
-							</button>
-							</li>
-						);
-					})}
-				</ul>
-			)}
-
 			{showStuckPopup.value && (
 				<div class={styles.stuckPopup}>
 					<form
@@ -1547,6 +1530,9 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						<li>
 							<a href="/get">Get a Sprig</a>
 						</li>
+					</ul>
+					<div class={styles.divider} />
+					<ul>
 						<li>
 							<a
 								href="javascript:void(0);"
@@ -1556,8 +1542,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 									if (codeMirror.value) void formatDocument(codeMirror.value);
 								}}
 							>
-								{" "}
-								Prettify code{" "}
+								Format code
 							</a>
 						</li>
 						<li>
@@ -1565,32 +1550,21 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								href="javascript:void(0);"
 								role="button"
 								onClick={() => {
-									showKeyBinding.value = true;
+									showCommands.value = true;
 									showNavPopup.value = false;
 								}}
 							>
-								Rebinding key
-							</a>
-						</li>
-						<li>
-							<a
-								href="javascript:void(0);"
-								role="button"
-								onClick={() => {
-									showShortcuts.value = true;
-									showNavPopup.value = false;
-								}}
-							>
-								Keyboard shortcuts
+								All commands
 							</a>
 						</li>
 						<li>
 							<a href="javascript:void(0)"
 							role="button"
-							onClick={
-								foldAllTemplateLiterals
-							}>
-								Collapse all bitmaps
+							onClick={() => {
+								showNavPopup.value = false;
+								foldAllTemplateLiterals();
+							}}>
+								Fold sprites and maps
 							</a>
 						</li>
 					</ul>
@@ -1628,6 +1602,9 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							>
 								Download
 							</a>
+						</li>
+						<li>
+							<a href="https://github.com/hackclub/sprig/" target="_blank">Sprig on GitHub</a>
 						</li>
 						{canDelete(props.persistenceState) ? (
 							<li>

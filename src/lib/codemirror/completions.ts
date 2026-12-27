@@ -14,7 +14,7 @@ const apiCompletions: Completion[] = sprigApi.map(entry => snippetCompletion(ent
 	label: entry.name,
 	detail: entry.signature.slice(entry.name.length),
 	info: entry.description,
-	type: entry.kind === 'function' ? 'function' : 'keyword',
+	type: entry.kind,
 	boost: 2
 }))
 
@@ -77,9 +77,15 @@ export const completeSprig = (context: CompletionContext): CompletionResult | nu
 	return { from: word?.from ?? context.pos, options: apiCompletions, validFor: /^[\w$]*$/ }
 }
 
+const completeGlobals = scopeCompletionSource(globals)
+
 export const sprigCompletions = [
 	javascriptLanguage.data.of({ autocomplete: completeSprig }),
-	javascriptLanguage.data.of({ autocomplete: scopeCompletionSource(globals) })
+	javascriptLanguage.data.of({ autocomplete: async (context: CompletionContext) => {
+		const result = await completeGlobals(context)
+		// Keywords first, so typing "cons" offers const before console
+		return result && { ...result, options: result.options.map(option => ({ ...option, boost: -1 })) }
+	} })
 ]
 
 export const sprigHover = hoverTooltip((view, pos, side) => {

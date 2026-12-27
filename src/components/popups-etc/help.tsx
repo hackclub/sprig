@@ -1,6 +1,7 @@
 import {useEffect, useRef} from "preact/hooks";
-import {type Signal, useSignal} from "@preact/signals";
+import {signal, type Signal, useSignal} from "@preact/signals";
 import {IoCaretBack, IoCaretForward} from "react-icons/io5";
+import {VscChevronDown, VscChevronUp} from "react-icons/vsc";
 import styles from "./help.module.css";
 import {compiledContent} from "../../../docs/docs.md";
 import {codeMirror, isNewSaveStrat, type PersistenceState} from "../../lib/state";
@@ -18,7 +19,9 @@ interface HelpProps {
 	hidden: Signal<boolean>;
 	showingTutorialWarning?: Signal<boolean>;
 }
-const helpHtml = compiledContent();
+// Rendering the promise itself shows "[object Promise]"
+const helpHtml = signal("");
+void compiledContent().then((html) => (helpHtml.value = html));
 
 type Tab = "tutorial" | "toolkit" | "chat" | "log";
 
@@ -118,11 +121,13 @@ export default function Help(props: HelpProps) {
 				</div>
 				<button
 					type="button"
-					class={styles.tab}
+					class={styles.toggle}
+					aria-label={props.hidden.value ? "Show panel" : "Hide panel"}
+					title={props.hidden.value ? "Show panel" : "Hide panel"}
 					aria-expanded={!props.hidden.value}
 					onClick={() => (props.hidden.value = !props.hidden.value)}
 				>
-					{props.hidden.value ? "Show" : "Hide"}
+					{props.hidden.value ? <VscChevronUp /> : <VscChevronDown />}
 				</button>
 			</div>
 			{!props.hidden.value && (<>
@@ -212,7 +217,7 @@ export default function Help(props: HelpProps) {
 				class={styles.content}
 				style={{ display: tab.value === "toolkit" ? "block" : "none" }}
 				ref={toolkitContentRef}
-				dangerouslySetInnerHTML={{ __html: helpHtml }}
+				dangerouslySetInnerHTML={{ __html: helpHtml.value }}
 				onScroll={(e) => {
 					if (tab.value === "toolkit") toolkitScroll.current = e.currentTarget.scrollTop;
 				}}

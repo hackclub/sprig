@@ -2,13 +2,10 @@
 	flex: none;
 	display: flex;
 	align-items: stretch;
-	height: 26px;
-	font-size: 0.8rem;
-	background: var(--bg-panel);
-	color: var(--fg-panel);
-	border: 2px solid var(--accent);
-	border-top-width: 1px;
-	border-bottom: none;
+	height: 24px;
+	font-size: 0.78rem;
+	background: var(--accent-dark);
+	color: var(--fg-on-accent);
 	user-select: none;
 }
 
@@ -30,7 +27,7 @@ button.item:not(:disabled) {
 
 button.item:not(:disabled):hover,
 button.item:focus-visible {
-	background: #7d7d7d42;
+	background: #ffffff2e;
 	outline: none;
 }
 
@@ -46,14 +43,6 @@ button.item:focus-visible {
 .summary {
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-
-.error {
-	color: var(--error-panel);
-}
-
-.warning {
-	color: var(--warning-panel);
 }
 
 @media (max-width: 760px) {

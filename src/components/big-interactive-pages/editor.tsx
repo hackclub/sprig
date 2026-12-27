@@ -1,19 +1,14 @@
 import styles from "./editor.module.css";
 import CodeMirror from "../codemirror";
 import Navbar from "../navbar-editor";
-import {
-	IoClose,
-	IoStopCircleOutline,
-	IoVolumeHighOutline,
-	IoVolumeMuteOutline,
-} from "react-icons/io5";
+import { IoClose } from "react-icons/io5";
 import {
 	type Signal,
 	useSignal,
 	useSignalEffect,
 } from "@preact/signals";
 import { useEffect, useRef, useState} from "preact/hooks";
-import { codeMirror, errorLog, gamePlayerRef, narrowPane, isNewSaveStrat, muted, type PersistenceState, type RoomState, cleanupRef, reviewState } from "../../lib/state";
+import { codeMirror, errorLog, gamePlayerRef, gameRunning, narrowPane, isNewSaveStrat, showCommands, type PersistenceState, type RoomState, cleanupRef, reviewState } from "../../lib/state";
 import EditorModal from "../popups-etc/editor-modal";
 import DraftWarningModal from "../popups-etc/draft-warning";
 import { debounce } from "throttle-debounce";
@@ -21,7 +16,9 @@ import Help from "../popups-etc/help";
 import ShortcutsDialog from "../popups-etc/shortcuts-dialog";
 import SplitHandle from "../design-system/split-handle";
 import EditorStatus from "../editor-status";
-import TouchControls from "../touch-controls";
+import EditorTabs from "../editor-tabs";
+import GamePanel from "../game-panel";
+import CommandPalette from "../popups-etc/command-palette";
 import { appendError, clearLogs } from "../../lib/console-log";
 import { foldAllTemplates } from "../../lib/codemirror/folds";
 import { goToLine } from "../../lib/codemirror/navigate";
@@ -29,13 +26,12 @@ import { defaultExampleCode } from "../../lib/examples";
 import MigrateToast from "../popups-etc/migrate-toast";
 import { nanoid } from "nanoid";
 import TutorialWarningModal from "../popups-etc/tutorial-warning";
-import { editSessionLength, switchTheme, type ThemeType, continueSaving, LAST_SAVED_SESSION_ID, showSaveConflictModal } from '../../lib/state'
+import { editSessionLength, switchTheme, type ThemePreference, continueSaving, LAST_SAVED_SESSION_ID, showSaveConflictModal } from '../../lib/state'
 import SessionConflictWarningModal from '../popups-etc/session-conflict-warning-modal'
 import {eotMessage, versionState} from "../../lib/upload";
 import VersionWarningModal from "../popups-etc/version-warning";
 import OutOfSpaceModal from "../popups-etc/out-of-space";
 import RoomPasswordPopup from "../popups-etc/room-password";
-import KeyBindingsModal from '../popups-etc/KeyBindingsModal'
 import { PersistenceStateKind } from "../../lib/state";
 import SandboxedGameFrame from "./sandboxed-game-frame";
 
@@ -51,6 +47,7 @@ export const onRun = async () => {
 	narrowPane.value = 'game';
 	const code = codeMirror.value?.state.doc.toString() ?? "";
 	gamePlayerRef.value.run(code);
+	gameRunning.value = true;
 
 	gamePlayerRef.value.focus();
 	if (screenShakeSignal) {
@@ -303,11 +300,10 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 
 		try {
 			const themeStr = localStorage.getItem("theme") ?? "light"
-			let theme : ThemeType = themeStr as ThemeType
-			switchTheme(theme)
+			switchTheme(themeStr as ThemePreference)
 		} catch (e) {
 			console.log('Weird theme error (unknown theme?): ' + e)
-			switchTheme("light" as ThemeType)
+			switchTheme("light")
 		}
 
 	}, []);
@@ -322,6 +318,9 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
 				e.preventDefault();
 				onRun();
+			} else if (e.key === 'F1' || ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p')) {
+				e.preventDefault();
+				showCommands.value = true;
 			} else if (e.key === 'Escape' && document.activeElement instanceof HTMLIFrameElement) {
 				codeMirror.value?.focus();
 			}
@@ -334,6 +333,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 
 	const onStop = async () => {
 		if (cleanupRef.value) cleanupRef.value?.();
+		gameRunning.value = false;
 	};
 
 	// Warn before leave
@@ -457,6 +457,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 
 			<div class={styles.pageMain} data-pane={narrowPane.value}>
 				<div className={styles.codeContainer}>
+					<EditorTabs persistenceState={persistenceState} />
 					<CodeMirror
 						persistenceState={persistenceState}
 						roomState={roomState}
@@ -512,7 +513,6 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 							))}
 						</div>
 					)}
-					<EditorStatus />
 				</div>
 
 				<SplitHandle
@@ -534,11 +534,14 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 					ref={outputArea}
 					style={{ '--output-width': `${outputAreaSize.value}px` }}
 				>
-					<div class={styles.screenArea} data-fill={helpHidden.value || helpAreaSize.value !== null}>
+					<GamePanel
+						fill={helpHidden.value || helpAreaSize.value !== null}
+						shaking={screenShake.value > 0}
+						onRun={onRun}
+						onStop={onStop}
+					>
 						<SandboxedGameFrame
-							class={`${styles.screen} ${
-								screenShake.value > 0 ? "shake" : ""
-							}`}
+							class={styles.screen}
 							title="Game"
 							onController={(controller) => {
 								gamePlayerRef.value = controller;
@@ -548,38 +551,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								errorLog.value = appendError(errorLog.value, error);
 							}}
 						/>
-					</div>
-						<div class={styles.screenControls}>
-							<button
-								type="button"
-								className={styles.mute}
-								onClick={() => (muted.value = !muted.value)}
-							>
-								{muted.value ? (
-									<>
-										<IoVolumeMuteOutline />{" "}
-										<span>Unmute</span>
-									</>
-								) : (
-									<>
-										<IoVolumeHighOutline />{" "}
-										<span>Mute</span>
-									</>
-								)}
-							</button>
-							<button
-								type="button"
-								className={styles.stop}
-								onClick={onStop}
-							>
-								<IoStopCircleOutline />
-								<span>Stop</span>
-							</button>
-							<div class={styles.screenSize}>
-								(Sprig screen is 1/8" / 160&times;128 px)
-							</div>
-						</div>
-					<TouchControls />
+					</GamePanel>
 					<div class={styles.helpHandle} hidden={helpHidden.value}>
 						<SplitHandle
 							orientation="horizontal"
@@ -634,6 +606,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 				</div>
 			</div>
 
+			<EditorStatus />
 			<EditorModal />
 			{persistenceState.value.kind === PersistenceStateKind.IN_MEMORY &&
 				persistenceState.value.showInitialWarning && (
@@ -656,8 +629,12 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			)}
 			<MigrateToast persistenceState={persistenceState} />
 			<SessionConflictWarningModal sessionId={sessionId} gameId={gameId} />
-			<KeyBindingsModal />
 			<ShortcutsDialog />
+			<CommandPalette commands={[
+				{ label: 'Run game', keys: 'Shift+Enter', run: onRun },
+				{ label: 'Stop game', run: onStop },
+				{ label: 'Show or hide the help panel', run: () => { helpHidden.value = !helpHidden.value } },
+			]} />
 		</div>
 	));
 }

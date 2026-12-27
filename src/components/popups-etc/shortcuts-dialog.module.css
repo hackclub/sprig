@@ -2,9 +2,11 @@
 	width: min(860px, calc(100vw - 32px));
 	max-height: calc(100vh - 32px);
 	padding: 0;
-	border: 2px solid var(--accent);
-	background: var(--bg-panel);
-	color: var(--fg-panel);
+	border: 1px solid var(--border-widget);
+	border-radius: 8px;
+	background: var(--bg-widget);
+	color: var(--fg-widget);
+	box-shadow: 0 8px 28px #00000059;
 }
 
 .dialog::backdrop {
@@ -50,7 +52,7 @@
 .groups h3 {
 	margin: 0 0 6px;
 	font-size: 0.9rem;
-	color: var(--accent);
+	color: inherit;
 }
 
 .groups dl {
@@ -75,6 +77,12 @@
 	font-size: 0.8rem;
 	white-space: nowrap;
 	padding: 2px 6px;
-	background: #7d7d7d2e;
+	background: var(--hover);
 	border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.dialog {
+		animation: widget-in 120ms ease-out;
+	}
 }
