@@ -1,3 +1,10 @@
+/*
+@title: SUPERPOSITION
+@author: adityarai0133-rajput
+@description: Flip gravity and shift your mass at the same time in this 9-level quantum puzzle-platformer.
+@tags: ['puzzle', 'platformer', 'music']
+@addedOn: 2026-12-27
+*/
 let p = "p", b = "b", w = "w", e = "e", l = "l", s = "s", g = "g";
 let big = false, grav = 1, lvl = 0;
 
