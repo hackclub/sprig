@@ -8,6 +8,18 @@ import generateMetadata from "./src/integrations/generate-metadata"
 import vercel from "@astrojs/vercel"
 const gameFiles = fs.readdirSync("games").filter(f => f.endsWith(".js")).map(game => `./games/${game}`);
 
+// Astro deletes stylesheets no page links to, and misses the ones that only an import() loads,
+// like those of the code editors. It does keep the files a script uses, so list them there.
+const keepLazyStyles = {
+	name: 'keep-lazy-styles',
+	generateBundle(_, bundle) {
+		for (const chunk of Object.values(bundle)) {
+			if (chunk.type !== 'chunk' || !chunk.isDynamicEntry) continue
+			for (const file of chunk.viteMetadata?.importedCss ?? []) chunk.viteMetadata.importedAssets.add(file)
+		}
+	}
+}
+
 export default defineConfig({
 	site: 'https://sprig.hackclub.com',
 	devToolbar: { enabled: false },
@@ -54,7 +66,7 @@ export default defineConfig({
 		optimizeDeps: {
 			exclude: ['https']
 		},
-		plugins: [],
+		plugins: [ keepLazyStyles ],
 		ssr: {
 			// If an import is broken in the Vercel deployment, adding it here might fix it!
 			noExternal: [ 'tinykeys', 'react-icons' ]

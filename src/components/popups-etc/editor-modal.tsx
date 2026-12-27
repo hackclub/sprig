@@ -3,10 +3,9 @@ import { useEffect, useRef } from 'preact/hooks'
 import { IoClose } from 'react-icons/io5'
 import { tinykeys } from 'tinykeys'
 import { usePopupCloseClick } from '../../lib/utils/popup-close-click'
-import { bitmaps, codeMirror, editors, gamePlayerRef, openEditor } from '../../lib/state'
+import { bitmaps, codeEditor, editors, gamePlayerRef, openEditor } from '../../lib/state'
 import styles from './editor-modal.module.css'
 import { extractLegendBitmaps } from '../../lib/engine/legend-extractor'
-import { templateEdit } from '../../lib/codemirror/open-template'
 
 export default function EditorModal() {
 	const Content = openEditor.value ? editors[openEditor.value.kind].modalContent : () => null
@@ -24,16 +23,12 @@ export default function EditorModal() {
 		// This is probably bad practice
 		const _openEditor = openEditor.peek() // Gotta peek to avoid cycles
 		const _text = text.value // But we want to sub to this
-		if (!codeMirror.value || !_openEditor) return
+		if (!codeEditor.value || !_openEditor) return
 
 		const { from, to } = _openEditor.editRange
-		if (codeMirror.value.state.sliceDoc(from, to) === _text) return
+		if (codeEditor.value.getCode().slice(from, to) === _text) return
 
-		codeMirror.value.dispatch({
-			changes: { from, to, insert: _text },
-			annotations: templateEdit.of(true),
-			userEvent: 'input.template'
-		})
+		codeEditor.value.replaceTemplate({ from, to }, _text)
 
 		openEditor.value = {
 			..._openEditor,
@@ -45,7 +40,7 @@ export default function EditorModal() {
 	// The legend may have changed along with the code
 	useEffect(() => {
 		if (openEditor.value?.kind !== 'map' || !openEditor.value.revision) return
-		const code = codeMirror.value?.state.doc.toString() ?? ''
+		const code = codeEditor.value?.getCode() ?? ''
 		const extracted = extractLegendBitmaps(code)
 		if (extracted.length > 0) bitmaps.value = extracted
 		gamePlayerRef.value?.extractBitmaps(code)
@@ -55,7 +50,7 @@ export default function EditorModal() {
 	useEffect(() => {
 		if (!isOpen) return undefined
 		dialog.current?.focus()
-		return () => codeMirror.value?.focus()
+		return () => codeEditor.value?.focus()
 	}, [isOpen])
 
 	usePopupCloseClick(styles.content!, () => openEditor.value = null, !!openEditor.value)

@@ -1,12 +1,19 @@
 import { useSignal } from '@preact/signals'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
-import { type Command, editorCommands, filterCommands } from '../../lib/commands'
+import type { EditorView } from '@codemirror/view'
+import { type Command, editorCommands, filterCommands } from '../../lib/codemirror/commands'
+import type { PageCommand } from '../../lib/editor/code-editor'
 import { formatKeys } from '../../lib/shortcuts'
-import { codeMirror, showCommands } from '../../lib/state'
+import { showCommands } from '../../lib/state'
 import { modIcon } from '../../lib/utils/events'
 import styles from './command-palette.module.css'
 
-function Palette({ commands }: { commands: Command[] }) {
+interface PaletteProps {
+	view: EditorView
+	commands: PageCommand[]
+}
+
+function Palette({ view, commands }: PaletteProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const query = useSignal('')
 	const selected = useSignal(0)
@@ -33,8 +40,6 @@ function Palette({ commands }: { commands: Command[] }) {
 			aria-label='Commands'
 			onClose={() => {
 				showCommands.value = false
-				const view = codeMirror.value
-				if (!view) return
 				// Focus first, since some commands move it somewhere else
 				view.focus()
 				chosen.current?.run(view)
@@ -84,6 +89,6 @@ function Palette({ commands }: { commands: Command[] }) {
 	)
 }
 
-export default function CommandPalette(props: { commands: Command[] }) {
+export default function CommandPalette(props: PaletteProps) {
 	return showCommands.value ? <Palette {...props} /> : null
 }

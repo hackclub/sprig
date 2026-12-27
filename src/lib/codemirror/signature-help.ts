@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { type EditorState, Prec, StateEffect, StateField, type Transaction } from '@codemirror/state'
 import { keymap, showTooltip, type Tooltip } from '@codemirror/view'
-import { type SprigApiEntry, sprigApiByName } from './sprig-api'
+import { type SprigApiEntry, sprigApiByName } from '../editor/sprig-api'
 
 interface ActiveCall {
 	entry: SprigApiEntry

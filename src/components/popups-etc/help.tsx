@@ -4,7 +4,7 @@ import {IoCaretBack, IoCaretForward} from "react-icons/io5";
 import {VscChevronDown, VscChevronUp} from "react-icons/vsc";
 import styles from "./help.module.css";
 import {compiledContent} from "../../../docs/docs.md";
-import {codeMirror, isNewSaveStrat, type PersistenceState} from "../../lib/state";
+import {codeEditor, isNewSaveStrat, type PersistenceState} from "../../lib/state";
 import Button from "../design-system/button";
 import {saveGame, startSavingGame} from "../big-interactive-pages/editor";
 import ChatComponent from "./chat-component";
@@ -55,7 +55,7 @@ export default function Help(props: HelpProps) {
 			else
 				saveGame(
 					props.persistenceState,
-					codeMirror.value!.state.doc.toString(),
+					codeEditor.value!.getCode(),
 					props.sessionId
 				);
 		} else if (props.persistenceState?.value.kind == PersistenceStateKind.SHARED) {

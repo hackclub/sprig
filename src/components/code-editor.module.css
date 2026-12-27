@@ -1,0 +1,39 @@
+.container {
+	position: relative;
+}
+
+.loading {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	padding: 4px 0 0 64px;
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: 14px;
+	line-height: 21px;
+	color: var(--line-number);
+	background: var(--bg-editor);
+}
+
+.failed {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 20px;
+	text-align: center;
+	color: var(--fg-editor);
+}
+
+.failed button {
+	padding: 8px 14px;
+	font: inherit;
+	color: var(--fg-on-accent);
+	background: var(--accent);
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}

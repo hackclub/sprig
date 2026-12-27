@@ -1,8 +1,8 @@
-import { bitmaps, codeMirror, editors, gamePlayerRef, openEditor, type EditorKind } from '../../lib/state'
+import { parser } from '@lezer/javascript'
+import { findTemplates, openTemplate } from '../../lib/editor/templates'
+import { codeEditor, editors, type EditorKind } from '../../lib/state'
 import BitmapPreview from '../design-system/bitmap-preview'
 import styles from './open-button.module.css'
-import { extractLegendBitmaps } from '../../lib/engine/legend-extractor'
-import { templateRanges } from '../../lib/codemirror/widgets'
 
 interface OpenButtonProps {
 	kind: EditorKind
@@ -18,28 +18,9 @@ export default function OpenButton(props: OpenButtonProps) {
 			type='button'
 			aria-label={`Edit ${label}`}
 			onClick={() => {
-				if (!codeMirror.value) return
-				const { state } = codeMirror.value
-				const pos = props.getPos()
-				const template = templateRanges(state).find(({ nameFrom }) => nameFrom === pos)
-				if (!template) return
-
-				if (editors[props.kind].needsBitmaps) {
-					const code = codeMirror.value?.state.doc.toString() ?? ''
-					const extracted = extractLegendBitmaps(code)
-					if (extracted.length > 0) {
-						bitmaps.value = extracted
-					}
-					if (gamePlayerRef.value) {
-						gamePlayerRef.value.extractBitmaps(code)
-					}
-				}
-
-				openEditor.value = {
-					kind: props.kind,
-					text: state.sliceDoc(template.from, template.to),
-					editRange: { from: template.from, to: template.to },
-				}
+				const code = codeEditor.value?.getCode() ?? ''
+				const template = findTemplates(parser.parse(code), (from, to) => code.slice(from, to)).find(({ nameFrom }) => nameFrom === props.getPos())
+				if (template) openTemplate(code, template)
 			}}
 		>
 			<span class={styles.label}>{label}</span>

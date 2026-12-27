@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
-import { goToLine } from '../lib/codemirror/navigate'
 import { clearLogs, logInfo } from '../lib/console-log'
+import { codeEditor } from '../lib/state'
 import styles from './game-console.module.css'
 
 export default function GameConsole() {
@@ -32,7 +32,7 @@ export default function GameConsole() {
 						<li key={i} class={isErr ? styles.error : ''}>
 							{count && <span class={styles.count} title={`Logged ${count} times in a row`}>{count}</span>}
 							<span class={styles.message}>{args.length === 0 ? '(empty)' : args.join(' ')}</span>
-							{line ? <button type='button' title='Go to this line' onClick={() => goToLine(line)}>{line}:{column}</button> : null}
+							{line ? <button type='button' title='Go to this line' onClick={() => codeEditor.value?.goToLine(line)}>{line}:{column}</button> : null}
 						</li>
 					))}
 				</ul>}

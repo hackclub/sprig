@@ -1,6 +1,7 @@
 import { foldedRanges, foldEffect, forceParsing } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
+import { isFoldable } from '../editor/templates'
 import { templateRanges } from './widgets'
 
 /**
@@ -23,7 +24,7 @@ export const keepReplacedFolds = EditorState.transactionExtender.of(transaction 
 export const foldAllTemplates = (view: EditorView): void => {
 	forceParsing(view, view.state.doc.length, 500)
 	const effects = templateRanges(view.state)
-		.filter(({ kind, from, to }) => kind !== 'palette' && from !== to)
+		.filter(isFoldable)
 		.map(({ from, to }) => foldEffect.of({ from, to }))
 	if (effects.length) view.dispatch({ effects })
 }

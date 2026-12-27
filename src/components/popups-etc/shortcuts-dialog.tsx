@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { IoClose } from 'react-icons/io5'
-import { formatKeys, shortcutGroups } from '../../lib/shortcuts'
-import { codeMirror, showShortcuts } from '../../lib/state'
+import { editorEngine } from '../../lib/editor/code-editor'
+import { formatKeys, shortcutsFor } from '../../lib/shortcuts'
+import { codeEditor, showShortcuts } from '../../lib/state'
 import { modIcon } from '../../lib/utils/events'
 import styles from './shortcuts-dialog.module.css'
 
@@ -22,7 +23,7 @@ export default function ShortcutsDialog() {
 			aria-labelledby='shortcuts-title'
 			onClose={() => {
 				showShortcuts.value = false
-				codeMirror.value?.focus()
+				codeEditor.value?.focus()
 			}}
 			onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}
 		>
@@ -32,7 +33,7 @@ export default function ShortcutsDialog() {
 					<button type='button' class={styles.close} aria-label='Close' onClick={() => dialog.current?.close()}><IoClose /></button>
 				</header>
 				<div class={styles.groups}>
-					{shortcutGroups.map(({ title, shortcuts }) => (
+					{shortcutsFor(editorEngine.value).map(({ title, shortcuts }) => (
 						<section key={title}>
 							<h3>{title}</h3>
 							<dl>

@@ -2,10 +2,9 @@ import { type Diagnostic, forEachDiagnostic, linter, lintGutter, setDiagnosticsE
 import { syntaxTree } from '@codemirror/language'
 import { type EditorState, StateEffect, StateField, type Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { VALID_INPUTS } from '../../../engine/src/api'
+import { inputKeyProblems } from '../editor/input-keys'
 import type { SyntaxProblem } from '../engine/syntax-check'
 import { type NormalizedError, type Problem, problems } from '../state'
-import { inputKeyArgument } from './completions'
 
 export const setRuntimeErrors = StateEffect.define<NormalizedError[]>()
 
@@ -32,24 +31,9 @@ export const syntaxDiagnostic = (doc: Text, problem: SyntaxProblem): Diagnostic 
 	return { from, to, severity: 'error', source: 'syntax', message: problem.message }
 }
 
-export const inputKeyDiagnostics = (state: EditorState): Diagnostic[] => {
-	const diagnostics: Diagnostic[] = []
-	syntaxTree(state).iterate({
-		enter(node) {
-			if (node.name !== 'String' || !inputKeyArgument(node.node, state)) return
-			const key = state.sliceDoc(node.from + 1, node.to - 1)
-			if ((VALID_INPUTS as readonly string[]).includes(key)) return
-			diagnostics.push({
-				from: node.from,
-				to: node.to,
-				severity: 'warning',
-				source: 'sprig',
-				message: `Sprig has no "${key}" button. Use one of: ${VALID_INPUTS.join(', ')}.`
-			})
-		}
-	})
-	return diagnostics
-}
+export const inputKeyDiagnostics = (state: EditorState): Diagnostic[] =>
+	inputKeyProblems(syntaxTree(state), (from, to) => state.sliceDoc(from, to))
+		.map(problem => ({ ...problem, severity: 'warning', source: 'sprig' }))
 
 // Kept in the document so squiggles follow their code while you fix it
 export const runtimeErrorField = StateField.define<Diagnostic[]>({

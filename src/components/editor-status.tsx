@@ -1,7 +1,6 @@
-import { nextDiagnostic } from '@codemirror/lint'
 import { FaRegKeyboard } from 'react-icons/fa'
 import { VscError, VscPass, VscWarning } from 'react-icons/vsc'
-import { codeMirror, cursorInfo, problems, showCommands } from '../lib/state'
+import { codeEditor, cursorInfo, problems } from '../lib/state'
 import styles from './editor-status.module.css'
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -20,11 +19,7 @@ export default function EditorStatus() {
 				class={`${styles.item} ${styles.problems}`}
 				disabled={!first}
 				title={first ? `${first.message} (go to problem: F8)` : undefined}
-				onClick={() => {
-					if (!codeMirror.value) return
-					nextDiagnostic(codeMirror.value)
-					codeMirror.value.focus()
-				}}
+				onClick={() => codeEditor.value?.goToNextProblem()}
 			>
 				{errors ? <VscError /> : warnings ? <VscWarning /> : <VscPass />}
 				<span class={styles.summary}>{first ? `${summary}: line ${first.line}, ${first.message}` : 'No problems'}</span>
@@ -34,7 +29,7 @@ export default function EditorStatus() {
 				Ln {line}, Col {column}
 				{cursors > 1 ? ` (${cursors} cursors)` : selected ? ` (${selected} selected)` : ''}
 			</div>
-			<button type='button' class={styles.item} onClick={() => (showCommands.value = true)} title='All commands (F1)'>
+			<button type='button' class={styles.item} onClick={() => codeEditor.value?.showCommands()} title='All commands (F1)'>
 				<FaRegKeyboard />
 				<span class={styles.wide}>Commands</span>
 			</button>

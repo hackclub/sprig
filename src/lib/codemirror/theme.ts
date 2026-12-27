@@ -2,30 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { type Extension, Compartment } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { darkColors, lightColors, type SyntaxColors } from '../editor/colors'
 import type { ThemeType } from '../state'
-
-interface SyntaxColors {
-	keyword: string
-	control: string
-	string: string
-	regexp: string
-	number: string
-	comment: string
-	function: string
-	variable: string
-	type: string
-	invalid: string
-}
-
-// The colors of VS Code's Light Modern and Dark Modern themes
-const lightColors: SyntaxColors = {
-	keyword: '#0000ff', control: '#af00db', string: '#a31515', regexp: '#811f3f', number: '#098658',
-	comment: '#008000', function: '#795e26', variable: '#001080', type: '#267f99', invalid: '#cd3131'
-}
-const darkColors: SyntaxColors = {
-	keyword: '#569cd6', control: '#c586c0', string: '#ce9178', regexp: '#d16969', number: '#b5cea8',
-	comment: '#6a9955', function: '#dcdcaa', variable: '#9cdcfe', type: '#4ec9b0', invalid: '#f44747'
-}
 
 const highlighting = (colors: SyntaxColors) => syntaxHighlighting(HighlightStyle.define([
 	{ tag: [tags.keyword, tags.bool, tags.null, tags.self, tags.atom, tags.function(tags.punctuation)], color: colors.keyword },

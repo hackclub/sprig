@@ -1,5 +1,5 @@
 import styles from "./editor.module.css";
-import CodeMirror from "../codemirror";
+import CodeEditorPane from "../code-editor";
 import Navbar from "../navbar-editor";
 import { IoClose } from "react-icons/io5";
 import {
@@ -8,7 +8,7 @@ import {
 	useSignalEffect,
 } from "@preact/signals";
 import { useEffect, useRef, useState} from "preact/hooks";
-import { codeMirror, errorLog, gamePlayerRef, gameRunning, narrowPane, isNewSaveStrat, showCommands, type PersistenceState, type RoomState, cleanupRef, reviewState } from "../../lib/state";
+import { codeEditor, errorLog, gamePlayerRef, gameRunning, narrowPane, isNewSaveStrat, type PersistenceState, type RoomState, cleanupRef, reviewState } from "../../lib/state";
 import EditorModal from "../popups-etc/editor-modal";
 import DraftWarningModal from "../popups-etc/draft-warning";
 import { debounce } from "throttle-debounce";
@@ -18,10 +18,8 @@ import SplitHandle from "../design-system/split-handle";
 import EditorStatus from "../editor-status";
 import EditorTabs from "../editor-tabs";
 import GamePanel from "../game-panel";
-import CommandPalette from "../popups-etc/command-palette";
 import { appendError, clearLogs } from "../../lib/console-log";
-import { foldAllTemplates } from "../../lib/codemirror/folds";
-import { goToLine } from "../../lib/codemirror/navigate";
+import { sharedCommands, switchEngineCommand } from "../../lib/page-commands";
 import { defaultExampleCode } from "../../lib/examples";
 import MigrateToast from "../popups-etc/migrate-toast";
 import { nanoid } from "nanoid";
@@ -38,14 +36,14 @@ import SandboxedGameFrame from "./sandboxed-game-frame";
 let screenShakeSignal: Signal<number> | null = null;
 
 export const onRun = async () => {
-	foldAllTemplateLiterals();
+	codeEditor.value?.foldTemplates();
 	if (!gamePlayerRef.value) return;
 
 	if (cleanupRef.value) cleanupRef.value();
 	errorLog.value = [];
 	clearLogs();
 	narrowPane.value = 'game';
-	const code = codeMirror.value?.state.doc.toString() ?? "";
+	const code = codeEditor.value?.getCode() ?? "";
 	gamePlayerRef.value.run(code);
 	gameRunning.value = true;
 
@@ -87,10 +85,6 @@ const minScreenAreaHeight = 120;
 
 const savePaneSize = (name: string, size: number | null) => {
 	document.cookie = `${name}=${size ?? ""};path=/;max-age=${size === null ? 0 : 60 * 60 * 24 * 365}`;
-};
-
-export const foldAllTemplateLiterals = () => {
-	if (codeMirror.value) foldAllTemplates(codeMirror.value);
 };
 
 const shouldShowConflict = (persistenceState: Signal<PersistenceState>, sessionId: string) => {
@@ -234,7 +228,7 @@ const exitTutorial = (persistenceState: Signal<PersistenceState>, sessionId: str
 		if(isNewSaveStrat.value)
 			startSavingGame(persistenceState, undefined);
 		else
-        	saveGame(persistenceState, codeMirror.value!.state.doc.toString(), sessionId);
+        	saveGame(persistenceState, codeEditor.value!.getCode(), sessionId);
 
 	} else {
 		if (persistenceState.value.kind == PersistenceStateKind.SHARED)
@@ -320,9 +314,9 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 				onRun();
 			} else if (e.key === 'F1' || ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p')) {
 				e.preventDefault();
-				showCommands.value = true;
+				codeEditor.value?.showCommands();
 			} else if (e.key === 'Escape' && document.activeElement instanceof HTMLIFrameElement) {
-				codeMirror.value?.focus();
+				codeEditor.value?.focus();
 			}
 		};
 		window.addEventListener('keydown', onKeyDown);
@@ -335,6 +329,14 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 		if (cleanupRef.value) cleanupRef.value?.();
 		gameRunning.value = false;
 	};
+
+	const commands = [
+		{ label: "Run game", keys: "Shift+Enter", run: onRun },
+		{ label: "Stop game", run: onStop },
+		{ label: "Show or hide the help panel", run: () => { helpHidden.value = !helpHidden.value; } },
+		...sharedCommands,
+		switchEngineCommand(),
+	];
 
 	// Warn before leave
 	useSignalEffect(() => {
@@ -371,7 +373,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 					event.preventDefault();
 					if (!continueSaving.value) {
 						continueSaving.value = true;
-						saveGame(persistenceState, codeMirror.value!.state.doc.toString(), sessionId);
+						saveGame(persistenceState, codeEditor.value!.getCode(), sessionId);
 					}
 				}
 			};
@@ -424,20 +426,15 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 	}, [initialCode]);
 
 	// Use the review state
+	const shownReviewCode = useRef<string>();
 	useEffect(() => {
-		if (reviewState.value.isReviewMode && reviewState.value.reviewCode) {
-			// Set the code in the editor
-			if (codeMirror.value) {
-				codeMirror.value.dispatch({
-					changes: {
-						from: 0,
-						to: codeMirror.value.state.doc.length,
-						insert: reviewState.value.reviewCode
-					}
-				});
-			}
+		const { isReviewMode, reviewCode } = reviewState.value;
+		// Only once, so switching to the other editor keeps any changes
+		if (isReviewMode && reviewCode && codeEditor.value && shownReviewCode.current !== reviewCode) {
+			shownReviewCode.current = reviewCode;
+			codeEditor.value.setCode(reviewCode);
 		}
-	}, [reviewState.value.isReviewMode, reviewState.value.reviewCode]);
+	}, [reviewState.value.isReviewMode, reviewState.value.reviewCode, codeEditor.value]);
 
 	return (
 		roomState != undefined && persistenceState.value.kind === PersistenceStateKind.COLLAB && typeof persistenceState.value.game === 'string' 
@@ -458,17 +455,18 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			<div class={styles.pageMain} data-pane={narrowPane.value}>
 				<div className={styles.codeContainer}>
 					<EditorTabs persistenceState={persistenceState} />
-					<CodeMirror
+					<CodeEditorPane
 						persistenceState={persistenceState}
 						roomState={roomState}
 						class={styles.code}
 						initialCode={initialCode}
-						onEditorView={(editor) => {
-							codeMirror.value = editor;
-							setTimeout(() => foldAllTemplateLiterals(), 100); // Fold after the document is parsed (gross)
+						commands={commands}
+						onReady={(editor) => {
+							codeEditor.value = editor;
+							setTimeout(() => editor.foldTemplates(), 100); // Fold after the document is parsed (gross)
 						}}
-						onRunShortcut={onRun}
-						onCodeChange={() => {
+						onRun={onRun}
+						onChange={() => {
 							// Everything that shows the save state renders again when it changes, so
 							// leave it alone while it is already up to date
 							const state = persistenceState.value;
@@ -477,7 +475,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								if (!state.stale || state.cloudSaveState !== "SAVING")
 									persistenceState.value = { ...state, stale: true, cloudSaveState: "SAVING" };
 								if (!isNewSaveStrat.value)
-									saveGame(persistenceState, codeMirror.value!.state.doc.toString(), sessionId);
+									saveGame(persistenceState, codeEditor.value!.getCode(), sessionId);
 							} else if (!state.stale) {
 								persistenceState.value = { ...state, stale: true };
 							}
@@ -485,7 +483,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 							if (persistenceState.value.kind === PersistenceStateKind.IN_MEMORY) {
 								localStorage.setItem(
 									"sprigMemory",
-									codeMirror.value!.state.doc.toString()
+									codeEditor.value!.getCode()
 								);
 							}
 						}}
@@ -505,7 +503,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								<div key={`${i}-${error.description}`}>
 									{error.description}
 									{error.line ? (
-										<button type="button" class={styles.errorLine} onClick={() => goToLine(error.line!)}>
+										<button type="button" class={styles.errorLine} onClick={() => codeEditor.value?.goToLine(error.line!)}>
 											Go to line {error.line}
 										</button>
 									) : null}
@@ -630,11 +628,6 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			<MigrateToast persistenceState={persistenceState} />
 			<SessionConflictWarningModal sessionId={sessionId} gameId={gameId} />
 			<ShortcutsDialog />
-			<CommandPalette commands={[
-				{ label: 'Run game', keys: 'Shift+Enter', run: onRun },
-				{ label: 'Stop game', run: onStop },
-				{ label: 'Show or hide the help panel', run: () => { helpHidden.value = !helpHidden.value } },
-			]} />
 		</div>
 	));
 }

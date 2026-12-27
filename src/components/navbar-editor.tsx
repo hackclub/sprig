@@ -1,6 +1,6 @@
 import { type Signal, useSignal, useSignalEffect } from "@preact/signals";
 import {
-	codeMirror,
+	codeEditor,
 	type PersistenceState,
 	errorLog,
 	editSessionLength,
@@ -34,9 +34,9 @@ import { usePopupCloseClick } from "../lib/utils/popup-close-click";
 import { upload, uploadState } from "../lib/upload";
 import { VscColorMode, VscLoading } from "react-icons/vsc";
 import { defaultExampleCode } from "../lib/examples";
-import { formatDocument } from "../lib/codemirror/format";
-import { foldAllTemplateLiterals, onRun} from "./big-interactive-pages/editor";
-import { showCommands, themeNames, themePreference } from '../lib/state';
+import { chooseEngine, editorEngine, engineNames, otherEngine } from "../lib/editor/code-editor";
+import { onRun } from "./big-interactive-pages/editor";
+import { themeNames, themePreference } from '../lib/state';
 import { validateGitHubToken, forkRepository, createBranch, createCommit, fetchLatestCommitSha, createTreeAndCommit, createPullRequest, fetchForkedRepository, updateBranch, createBlobForImage, findGamePullRequest, recordGamePullRequest, fetchCommitTreeSha, updatePullRequest, EDITOR_BRANCH_PREFIX, delay } from "../lib/game-saving/github";
 
 const saveName = throttle(500, async (gameId: string, newName: string) => {
@@ -488,7 +488,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			const gameTitle = gameTitleElement.value.trim();
 			const authorName = authorNameElement.value.trim();
 			const gameDescription = gameDescriptionElement.value.trim();
-			const gameCode = codeMirror.value?.state.doc.toString() ?? "";
+			const gameCode = codeEditor.value?.getCode() ?? "";
 			const gameControlsDescription = gameControlsDescriptionElement.value;
 
 			clearError("gameDescription");
@@ -1311,7 +1311,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 									}
 									spinnyIcon={uploadState.value === "LOADING"}
 									loading={uploadState.value === "LOADING"}
-									onClick={() => upload(codeMirror.value?.state.doc.toString() ?? "",
+									onClick={() => upload(codeEditor.value?.getCode() ?? "",
 										props.persistenceState.value.kind == "PERSISTED"
 											&& props.persistenceState.value.game != "LOADING"
 											? props.persistenceState.value.game.name
@@ -1368,8 +1368,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							// 'from' and 'to' represent the index of character where the selection is started to where it's ended
 							// if 'from' and 'to' are equal, then it's the cursor position
 							// from && to being -1 means the cursor is not in the editor
-							const selectionRange = codeMirror.value?.state
-								.selection.ranges[0] ?? { from: -1, to: -1 };
+							const selectionRange = codeEditor.value?.getSelection() ?? { from: -1, to: -1 };
 
 							// Store a copy of the user's code, currently active errors and the length of their editing session
 							// along with their description of the issue
@@ -1380,7 +1379,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								}),
 								email: props.persistenceState.value.session
 									?.user.email,
-								code: codeMirror.value?.state.doc.toString(),
+								code: codeEditor.value?.getCode(),
 								error: errorLog.value,
 								sessionLength:
 									(new Date().getTime() -
@@ -1490,14 +1489,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											if (resetState.value === "idle") {
 												resetState.value = "confirm";
 											} else {
-												codeMirror.value?.dispatch({
-													changes: {
-														from: 0,
-														to: codeMirror.value
-															.state.doc.length,
-														insert: defaultExampleCode,
-													},
-												});
+												codeEditor.value?.setCode(defaultExampleCode);
 												resetState.value = "idle";
 											}
 										}}
@@ -1539,7 +1531,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								role="button"
 								onClick={() => {
 									showNavPopup.value = false;
-									if (codeMirror.value) void formatDocument(codeMirror.value);
+									void codeEditor.value?.format();
 								}}
 							>
 								Format code
@@ -1550,8 +1542,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								href="javascript:void(0);"
 								role="button"
 								onClick={() => {
-									showCommands.value = true;
 									showNavPopup.value = false;
+									codeEditor.value?.showCommands();
 								}}
 							>
 								All commands
@@ -1562,9 +1554,21 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							role="button"
 							onClick={() => {
 								showNavPopup.value = false;
-								foldAllTemplateLiterals();
+								codeEditor.value?.foldTemplates();
 							}}>
 								Fold sprites and maps
+							</a>
+						</li>
+						<li>
+							<a
+								href="javascript:void(0);"
+								role="button"
+								onClick={() => {
+									showNavPopup.value = false;
+									chooseEngine(otherEngine(editorEngine.value));
+								}}
+							>
+								Use the {engineNames[otherEngine(editorEngine.value)]}
 							</a>
 						</li>
 					</ul>
@@ -1588,7 +1592,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											? props.persistenceState.value.name
 											: "sprig-game";
 									const code =
-										codeMirror.value?.state.doc.toString() ??
+										codeEditor.value?.getCode() ??
 										"";
 									const url = URL.createObjectURL(
 										new Blob([code], {

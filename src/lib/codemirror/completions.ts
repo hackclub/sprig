@@ -1,11 +1,11 @@
 import { type Completion, type CompletionContext, type CompletionResult, snippetCompletion } from '@codemirror/autocomplete'
 import { javascriptLanguage, scopeCompletionSource } from '@codemirror/lang-javascript'
 import { syntaxTree } from '@codemirror/language'
-import type { EditorState } from '@codemirror/state'
 import { hoverTooltip } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { VALID_INPUTS } from '../../../engine/src/api'
-import { sprigApi, sprigApiByName, spriteProperties } from './sprig-api'
+import { inputKeyArgument } from '../editor/input-keys'
+import { sprigApi, sprigApiByName, spriteProperties } from '../editor/sprig-api'
 
 const globals = { Array, Boolean, Date, JSON, Math, Number, Object, String, console }
 const spriteLists = ['getAll', 'getTile', 'tilesWith', 'getGrid']
@@ -36,13 +36,6 @@ const noCompletion = new Set([
 	'VariableDefinition', 'PropertyDefinition', 'Label'
 ])
 
-/** The string node if it is the first argument of onInput(...) */
-export const inputKeyArgument = (node: SyntaxNode, state: EditorState): SyntaxNode | null => {
-	if (node.name !== 'String' || node.parent?.name !== 'ArgList' || node.prevSibling?.name !== '(') return null
-	const callee = node.parent.prevSibling
-	return callee && state.sliceDoc(callee.from, callee.to) === 'onInput' ? node : null
-}
-
 const completeProperty = (node: SyntaxNode, context: CompletionContext, from: number): CompletionResult | null => {
 	const member = node.name === 'MemberExpression' ? node : node.parent
 	const receiver = member?.name === 'MemberExpression' ? member.firstChild : null
@@ -61,7 +54,7 @@ export const completeSprig = (context: CompletionContext): CompletionResult | nu
 	const node = syntaxTree(context.state).resolveInner(context.pos, -1)
 
 	if (node.name === 'String') {
-		return inputKeyArgument(node, context.state) && {
+		return inputKeyArgument(node, (from, to) => context.state.sliceDoc(from, to)) && {
 			from: node.from + 1,
 			options: VALID_INPUTS.map(label => ({ label, type: 'constant' })),
 			validFor: /^\w?$/
