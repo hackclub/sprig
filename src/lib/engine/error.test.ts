@@ -259,3 +259,20 @@ test('URI Error (line 1)', () => {
         raw: payload.error
     })
 })
+
+test('Safari only has the position on the error itself', () => {
+    const error = Object.assign(new TypeError("null is not an object (evaluating 'null.foo')"), { line: 5, column: 5 })
+    error.stack = 'f@\nanonymous@\n@https://sprig.hackclub.com/_astro/index.js:1:20'
+
+    const { line, column, description } = normalizeGameError({ kind: 'runtime', error })
+
+    expect([line, column]).toEqual([3, 5])
+    expect(description).toContain('at eval (index.ts:3:5)')
+})
+
+test('Safari errors from Sprig itself get no line', () => {
+    const error = Object.assign(new Error('Unknown sprite'), { line: 40, column: 9, sourceURL: 'https://sprig.hackclub.com/_astro/index.js' })
+    error.stack = 'addSprite@https://sprig.hackclub.com/_astro/index.js:40:9\nanonymous@'
+
+    expect(normalizeGameError({ kind: 'runtime', error }).line).toBeNull()
+})
