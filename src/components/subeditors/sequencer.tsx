@@ -2,7 +2,7 @@ import styles from './sequencer.module.css'
 import type { EditorProps } from '../../lib/state'
 import { type Signal, useSignal, useSignalEffect, signal } from '@preact/signals'
 import { IoPause, IoPlay, IoStop } from 'react-icons/io5'
-import { cellsToTune, getBPM, height, tuneToCells, beats, type Cells, yNoteMap, playNote, play, cellsEq } from './sequencer-utils'
+import { cellsToTune, getBPM, height, tuneToCells, beats, type Cells, maxBPM, minBPM, parseBPM, yNoteMap, playNote, play, cellsEq } from './sequencer-utils'
 import { instruments , type InstrumentType, reverseInstrumentKey } from '../../../engine/src/api'
 import { textToTune, tuneToText } from '../../../engine/src/base'
 import { leftDown, rightDown } from '../../lib/utils/events'
@@ -131,10 +131,15 @@ export default function SequencerEditor(props: EditorProps) {
 	const bpm = useSignal(120)
 	const cells = useSignal<Cells>({})
 	const lastDraw = useSignal<[number, number] | null>(null)
+	// What is typed in the tempo box, which can be empty or invalid while the tune keeps its last tempo
+	const bpmDraft = useSignal<string | null>(null)
 
 	// Prevent right click context menu
-	const preventContextMenu = (event: MouseEvent) => { event.preventDefault(); }
-	window.addEventListener('contextmenu', preventContextMenu)
+	useEffect(() => {
+		const preventContextMenu = (event: MouseEvent) => { event.preventDefault(); }
+		window.addEventListener('contextmenu', preventContextMenu)
+		return () => window.removeEventListener('contextmenu', preventContextMenu)
+	}, [])
 
 	/**
 	 * Clear the sequencer editor.
@@ -169,7 +174,6 @@ export default function SequencerEditor(props: EditorProps) {
 
 	// On Unmount
 	useEffect(() => () => {
-		window.removeEventListener('contextmenu', preventContextMenu) // Remove context name block
 		stop.value?.() // Stop music
 	}, []) // Stop on unmount
 
@@ -204,6 +208,7 @@ export default function SequencerEditor(props: EditorProps) {
 
 					<Button
 						icon={IoStop}
+						label='Stop'
 						onClick={() => {
 							stop.value?.()
 							stop.value = null
@@ -225,16 +230,26 @@ export default function SequencerEditor(props: EditorProps) {
 					<div class={styles.label}>Speed (BPM):</div>
 					<input
 						type='range'
-						min='1'
-						max='800'
+						aria-label='Speed (BPM)'
+						min={minBPM}
+						max={maxBPM}
 						value={bpm.value / 2}
 						onInput={event => bpm.value = parseInt(event.currentTarget.value) * 2}
 						class={styles.slider}
 					/>
 					<input
 						type='number'
-						value={bpm.value / 2}
-						onInput={event => bpm.value = parseInt(event.currentTarget.value) * 2}
+						aria-label='Speed (BPM)'
+						aria-invalid={bpmDraft.value !== null && parseBPM(bpmDraft.value) === null}
+						min={minBPM}
+						max={maxBPM}
+						value={bpmDraft.value ?? bpm.value / 2}
+						onInput={event => {
+							bpmDraft.value = event.currentTarget.value
+							const typed = parseBPM(event.currentTarget.value)
+							if (typed !== null) bpm.value = typed * 2
+						}}
+						onBlur={() => bpmDraft.value = null}
 						class={styles.number}
 					/>
 				</div>

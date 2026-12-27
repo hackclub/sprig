@@ -114,6 +114,10 @@
 	padding: 4px 6px;
 }
 
+.bpm .number[aria-invalid='true'] {
+	box-shadow: 0 0 0 2px var(--error);
+}
+
 .instruments {
 	flex: 1;
 	justify-content: flex-end;
@@ -127,4 +131,22 @@
 
 .instruments .active {
 	box-shadow: 0 0 0 2px inset var(--fg-muted);
+}
+
+@media (max-width: 760px) {
+	.toolbox {
+		flex-wrap: wrap;
+		gap: 12px;
+		padding: 12px;
+	}
+
+	.bpm .slider {
+		width: 120px;
+	}
+
+	.instruments,
+	.instruments .buttons {
+		flex-wrap: wrap;
+		justify-content: flex-start;
+	}
 }
