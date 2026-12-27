@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
 import type { JSX } from 'preact'
-import { bitmaps, muted, type NormalizedError } from '../../lib/state'
+import { bitmaps, gameRunning, muted, type NormalizedError } from '../../lib/state'
 import { SandboxedGameController, type SandboxedGameControllerHandle } from '../../lib/engine/sandbox-controller'
 import { queueLog } from '../../lib/console-log'
 
@@ -28,6 +28,9 @@ export default function SandboxedGameFrame(props: SandboxedGameFrameProps) {
 			},
 			onBitmaps: (_bitmaps) => {
 				bitmaps.value = _bitmaps
+			},
+			onReload: () => {
+				gameRunning.value = false
 			},
 		})
 		props.onController?.(controller.current)
