@@ -23,7 +23,7 @@ import { defaultExampleCode } from "../../lib/examples";
 import MigrateToast from "../popups-etc/migrate-toast";
 import { nanoid } from "nanoid";
 import TutorialWarningModal from "../popups-etc/tutorial-warning";
-import { editSessionLength, switchTheme, type ThemePreference, continueSaving, LAST_SAVED_SESSION_ID, showSaveConflictModal } from '../../lib/state'
+import { editSessionLength, restoreTheme, continueSaving, LAST_SAVED_SESSION_ID, showSaveConflictModal } from '../../lib/state'
 import SessionConflictWarningModal from '../popups-etc/session-conflict-warning-modal'
 import {eotMessage, versionState} from "../../lib/upload";
 import VersionWarningModal from "../popups-etc/version-warning";
@@ -291,13 +291,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 		// re-intialize the value of the editing session length to since the editor was opened
 		editSessionLength.value = new Date();
 
-		try {
-			const themeStr = localStorage.getItem("theme") ?? "light"
-			switchTheme(themeStr as ThemePreference)
-		} catch (e) {
-			console.log('Weird theme error (unknown theme?): ' + e)
-			switchTheme("light")
-		}
+		restoreTheme()
 
 	}, []);
 

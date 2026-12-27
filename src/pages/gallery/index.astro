@@ -22,11 +22,8 @@ const tags = [
 		<StandardHead title="Gallery" />
 
 		<script>
-			import { theme, switchTheme } from "../../lib/state";
-			const currentTheme = localStorage.getItem("theme") ?? localStorage.getItem("isDark") ?? "light"
-			theme.value = currentTheme;	
-			
-			switchTheme(theme.value);
+			import { restoreTheme } from "../../lib/state";
+			restoreTheme();
 		</script>
 	</head>
 	<body>

@@ -148,7 +148,7 @@ export const themeNames: Record<ThemePreference, string> = {
 /** The theme on screen, which is never "system" */
 export const theme = signal<ThemeType>("dark");
 /** What was picked in the theme menu */
-export const themePreference = signal<ThemePreference>("light");
+export const themePreference = signal<ThemePreference>("system");
 type Theme = {
 	navbarIcon: string,
 	accent: string,
@@ -212,7 +212,7 @@ export const switchTheme = (preference: ThemePreference) => {
 	document.documentElement.dataset.theme = themeType;
 
 	// store the new theme value in local storage
-	localStorage.setItem("theme", themePreference.value);
+	try { localStorage.setItem("theme", themePreference.value) } catch {}
 
 	const themeValue = themes[themeType];
 	// set the document values
@@ -232,6 +232,14 @@ export const switchTheme = (preference: ThemePreference) => {
 		copyContainer.style.color = themeValue?.copyContainerText ?? '';
 	}
 }
+
+/** Goes back to the theme picked last time, or follows the device if none was. */
+export const restoreTheme = () => {
+	let stored: string | null = null
+	try { stored = localStorage.getItem("theme") } catch {}
+	switchTheme((stored ?? "system") as ThemePreference)
+}
+
 export const isNewSaveStrat = signal<boolean>(false)
 export const screenRef = signal<HTMLCanvasElement | null>(null);
 export const gamePlayerRef = signal<SandboxedGameControllerHandle | null>(null);

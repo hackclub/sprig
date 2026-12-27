@@ -46,12 +46,8 @@ const hearted = isLoggedIn && await findDocument('upvotes', [
 <head>
 	<StandardHead title={(name ?? filename) || 'Untitled'} />
 	<script>
-		import {theme, switchTheme} from "../../../lib/state";
-		import type {ThemeType} from "../../../lib/state";
-		const currentTheme = localStorage.getItem("theme") ?? localStorage.getItem("isDark") ?? "light"
-		theme.value = currentTheme as ThemeType;
-
-		switchTheme(theme.value);
+		import { restoreTheme } from "../../../lib/state";
+		restoreTheme();
 	</script>
 </head>
 <body style="display: flex; flex-direction: column">
