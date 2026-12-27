@@ -1,7 +1,7 @@
 import { editor, type IDisposable, MarkerSeverity } from 'monaco-editor/editor'
 import { inputKeyProblems } from '../editor/input-keys'
 import { errorLog, type NormalizedError, problems } from '../state'
-import { type NameProblem, isUsefulProblem } from './name-problems'
+import { hasOpenTemplate, isSyntaxProblem, isUsefulProblem, type NameProblem } from './name-problems'
 import { parseModel } from './parse'
 import { languageService } from './worker'
 
@@ -32,13 +32,25 @@ const syntaxMarkers = async (model: editor.ITextModel): Promise<editor.IMarkerDa
 	}]
 }
 
-const nameMarkers = async (model: editor.ITextModel): Promise<editor.IMarkerData[]> => {
+/** Babel stops at the first mistake, so with broken code TypeScript finds the others */
+const typescriptMarkers = async (model: editor.ITextModel, syntax: editor.IMarkerData[]): Promise<editor.IMarkerData[]> => {
 	const service = await languageService(model.uri)
 	if (model.isDisposed()) return []
-	const found: NameProblem[] = await service.getSemanticDiagnostics(model.uri.toString())
+	const uri = model.uri.toString()
+	const [broken, names]: [NameProblem[], NameProblem[]] = await Promise.all([
+		syntax.length ? service.getSyntacticDiagnostics(uri) : [],
+		service.getSemanticDiagnostics(uri)
+	])
 	if (model.isDisposed()) return []
-	return found.filter(isUsefulProblem).map(({ start = 0, length = 1, messageText }) =>
-		markerAt(model, start, start + length, MarkerSeverity.Warning, typeof messageText === 'string' ? messageText : messageText.messageText))
+	const toMarkers = (found: NameProblem[], severity: MarkerSeverity) => found.map(({ start = 0, length = 1, messageText }) =>
+		markerAt(model, start, start + length, severity, typeof messageText === 'string' ? messageText : messageText.messageText))
+	// One mistake can cause several complaints on its line. The first is the one that matters.
+	const onNewLines = (markers: editor.IMarkerData[], earlier: editor.IMarkerData[]) =>
+		markers.filter(marker => !earlier.some(({ startLineNumber }) => startLineNumber === marker.startLineNumber))
+
+	const moreSyntax = toMarkers(broken.filter(isSyntaxProblem), MarkerSeverity.Error)
+		.filter((marker, i, all) => onNewLines([marker], [...syntax, ...all.slice(0, i)]).length)
+	return [...moreSyntax, ...onNewLines(toMarkers(names.filter(isUsefulProblem), MarkerSeverity.Warning), [...syntax, ...moreSyntax])]
 }
 
 const runtimeMarkers = (model: editor.ITextModel, errors: NormalizedError[]): editor.IMarkerData[] => errors.flatMap(({ line, description }) =>
@@ -61,16 +73,16 @@ export const showProblems = (model: editor.ITextModel): IDisposable => {
 		const isCurrent = () => !model.isDisposed() && model.getVersionId() === version
 		const syntax = await syntaxMarkers(model)
 		if (!isCurrent()) return
-		if (syntax.length) return editor.setModelMarkers(model, 'sprig', syntax)
+		if (syntax.length && hasOpenTemplate(model.getValue())) return editor.setModelMarkers(model, 'sprig', syntax)
 
 		const { tree, read } = parseModel(model)
 		const keys = inputKeyProblems(tree, read).map(({ from, to, message }) => markerAt(model, from, to, MarkerSeverity.Warning, message))
-		editor.setModelMarkers(model, 'sprig', keys)
-		const names = await nameMarkers(model).catch(error => {
-			console.error('Could not check names', error)
+		editor.setModelMarkers(model, 'sprig', [...syntax, ...keys])
+		const others = await typescriptMarkers(model, syntax).catch(error => {
+			console.error('Could not check the code with TypeScript', error)
 			return []
 		})
-		if (isCurrent()) editor.setModelMarkers(model, 'sprig', [...keys, ...names])
+		if (isCurrent()) editor.setModelMarkers(model, 'sprig', [...syntax, ...keys, ...others])
 	}
 	const lintSoon = () => {
 		clearTimeout(timeout)
