@@ -16,7 +16,6 @@ import Help from "../popups-etc/help";
 import ShortcutsDialog from "../popups-etc/shortcuts-dialog";
 import SplitHandle from "../design-system/split-handle";
 import EditorStatus from "../editor-status";
-import EditorTabs from "../editor-tabs";
 import GamePanel from "../game-panel";
 import { appendError, clearLogs } from "../../lib/console-log";
 import { sharedCommands, switchEngineCommand } from "../../lib/page-commands";
@@ -454,7 +453,6 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 
 			<div class={styles.pageMain} data-pane={narrowPane.value}>
 				<div className={styles.codeContainer}>
-					<EditorTabs persistenceState={persistenceState} />
 					<CodeEditorPane
 						persistenceState={persistenceState}
 						roomState={roomState}

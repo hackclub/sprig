@@ -20,7 +20,6 @@ export default function GamePanel({ fill, shaking, onRun, onStop, children }: Ga
 	return (
 		<section class={`${styles.panel} ${fill ? styles.fill : ''}`} aria-label='Game'>
 			<header class={styles.header} title='The screen on a real Sprig is 160×128 pixels'>
-				<span class={`${styles.light} ${running ? styles.on : ''}`} />
 				<h2>Sprig</h2>
 				<span class={styles.state}>{running ? 'Running' : 'Stopped'}</span>
 				<button type='button' onClick={onRun} aria-label={running ? 'Restart' : 'Start'} title={`${running ? 'Restart' : 'Start'} (Shift+Enter)`}>
