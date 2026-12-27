@@ -12,6 +12,8 @@ export default defineConfig({
 	site: 'https://sprig.hackclub.com',
 	devToolbar: { enabled: false },
 	integrations: [
+		// This points react at preact/compat. Don't also map react in tsconfig.json: Astro
+		// turns those paths into aliases that win over this one, and icons render blank.
 		preact({ compat: true }),
 		svelte(),
 		generateMetadata()
@@ -55,7 +57,7 @@ export default defineConfig({
 		plugins: [],
 		ssr: {
 			// If an import is broken in the Vercel deployment, adding it here might fix it!
-			noExternal: [ 'tinykeys' ]
+			noExternal: [ 'tinykeys', 'react-icons' ]
 		}
 	},
 	markdown: {
