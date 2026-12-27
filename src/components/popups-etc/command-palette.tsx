@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import { type Command, editorCommands, filterCommands } from '../../lib/commands'
 import { formatKeys } from '../../lib/shortcuts'
 import { codeMirror, showCommands } from '../../lib/state'
@@ -14,7 +14,8 @@ function Palette({ commands }: { commands: Command[] }) {
 	const mac = modIcon() === '⌘'
 	const matches = filterCommands([...commands, ...editorCommands], query.value)
 
-	useEffect(() => dialog.current?.showModal(), [])
+	// A plain effect would run after the next paint, and lose anything typed before then
+	useLayoutEffect(() => dialog.current?.showModal(), [])
 	useEffect(() => {
 		dialog.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
 	}, [selected.value])
