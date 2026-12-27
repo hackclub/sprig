@@ -1,11 +1,11 @@
-import { createEditorState, initialExtensions, diagnosticsFromErrorLog } from '../lib/codemirror/init'
+import { createEditorState } from '../lib/codemirror/init'
+import { setRuntimeErrors } from '../lib/codemirror/lint'
+import { themeCompartment, themeExtension } from '../lib/codemirror/theme'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { type Extension, StateEffect } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
 import styles from './codemirror.module.css'
-import { oneDark } from '@codemirror/theme-one-dark'
 import { EditorView } from '@codemirror/view'
 import { theme, errorLog, type PersistenceState, isNewSaveStrat, type RoomState, type RoomParticipant, ConnectionStatus } from '../lib/state'
-import { type Diagnostic, setDiagnosticsEffect } from '@codemirror/lint'
 import { type Signal, useSignal, useSignalEffect } from '@preact/signals'
 import type { Awareness } from 'y-protocols/awareness'
 import { WebrtcProvider } from 'y-webrtc'
@@ -64,24 +64,6 @@ export default function CodeMirror(props: CodeMirrorProps) {
 	const onRunShortcutRef = useRef(props.onRunShortcut)
 	useEffect(() => { onRunShortcutRef.current = props.onRunShortcut }, [props.onRunShortcut])
 
-	let lastCode: string | undefined = props.initialCode ?? ''
-	// serves to restore config before dark mode was added
-	const restoreInitialConfig = () => initialExtensions(() => {
-		if (editorRef?.state.doc.toString() === lastCode) return
-		lastCode = editorRef?.state.doc.toString()
-		onCodeChangeRef.current?.()
-	}, () => onRunShortcutRef.current?.(), yCollabSignal.value as Extension);
-
-	const setEditorTheme = () => {
-		if (theme.value === "dark") {
-			editorRef?.dispatch({
-				effects: StateEffect.appendConfig.of(oneDark)
-			});
-		} else editorRef?.dispatch({
-			effects: StateEffect.reconfigure.of(restoreInitialConfig())
-		});
-	};
-
 	useSignalEffect(() => {
 		if(!isNewSaveStrat.value) return
 		if(yProviderAwarenessSignal.value === undefined) return;
@@ -110,19 +92,15 @@ export default function CodeMirror(props: CodeMirrorProps) {
 		if (!parent.current) throw new Error('Oh golly! The editor parent ref is null')
 		if(!isNewSaveStrat.value){
 			const editor = new EditorView({
-				state: createEditorState(props.initialCode ? props.initialCode : '', () => {
-					if (editor.state.doc.toString() === lastCode) return
-					lastCode = editor.state.doc.toString()
-					onCodeChangeRef.current?.()
-				}, () => onRunShortcutRef.current?.()),
+				state: createEditorState(props.initialCode ?? '', () => onCodeChangeRef.current?.(), () => onRunShortcutRef.current?.()),
 				parent: parent.current,
 			})
 			setEditorRef(editor);
 			props.onEditorView?.(editor)
-			return
+			return () => editor.destroy()
 		}
-		if(!props.roomState) return
-		if(!props.persistenceState) return
+		if(!props.roomState) return undefined
+		if(!props.persistenceState) return undefined
 		try{
 			if(yDoc !== undefined){
 				yDoc.destroy();
@@ -162,24 +140,17 @@ export default function CodeMirror(props: CodeMirrorProps) {
 			
 			waitInitialUpdate(initialUpdate).then(() => {
 				if (ytext.toString() === "") {
-					ytext.insert(0, lastCode ?? "");
+					ytext.insert(0, props.initialCode ?? "");
 				}
-				if(editorRef === undefined) {
-					if (!parent.current)
-						throw new Error("Oh golly! The editor parent ref is null");
-					const editor = new EditorView({
-						state: createEditorState(ytext.toString(), () => {
-							if (editor.state.doc.toString() === lastCode) return
-							lastCode = editor.state.doc.toString()
-							onCodeChangeRef.current?.()
-						}, () => onRunShortcutRef.current?.(), yCollabSignal.peek() as Extension),
-						parent: parent.current,
-					})
-					setEditorRef(editor);
-					props.onEditorView?.(editor)
-				} else editorRef.dispatch({
-					effects: StateEffect.reconfigure.of(restoreInitialConfig())
+				yUndoManager.clear() // Otherwise undo can remove the initial code
+				if (!parent.current)
+					throw new Error("Oh golly! The editor parent ref is null");
+				const editor = new EditorView({
+					state: createEditorState(ytext.toString(), () => onCodeChangeRef.current?.(), () => onRunShortcutRef.current?.(), yCollabSignal.peek() as Extension),
+					parent: parent.current,
 				})
+				setEditorRef(editor);
+				props.onEditorView?.(editor)
 				if(props.roomState)
 					props.roomState.value = { ...props.roomState?.value, connectionStatus: ConnectionStatus.CONNECTED };
 		});
@@ -228,19 +199,16 @@ export default function CodeMirror(props: CodeMirrorProps) {
 		} catch(e){
 			window.location.reload();
 		}
+		return undefined
 	}, [])
 
 	useEffect(() => {
-		setEditorTheme();
+		editorRef?.dispatch({ effects: themeCompartment.reconfigure(themeExtension(theme.value)) })
 	}, [theme.value, editorRef]);
 
 	useEffect(() => {
-		errorLog.subscribe(value => {
-			const diagnostics = diagnosticsFromErrorLog(editorRef as EditorView, value);
-			editorRef?.dispatch({
-				effects: setDiagnosticsEffect.of(diagnostics as Diagnostic[])
-			});
-		});
+		if (!editorRef) return undefined
+		return errorLog.subscribe(value => editorRef.dispatch({ effects: setRuntimeErrors.of(value) }))
 	}, [editorRef]);
 
 	return (

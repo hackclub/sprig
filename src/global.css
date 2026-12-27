@@ -33,6 +33,14 @@ body {
 	--fg-muted: #9d9d9d;
 	--fg-muted-on-accent: #8fcabb;
 	--error: #e03131;
+	/* Panels around the code editor, which follow the theme */
+	--bg-panel: #f8f9fa;
+	--fg-panel: #343a40;
+	--heading-panel: #136853;
+	--code-panel: #e9ecef;
+	--error-panel: #c92a2a;
+	--warning-panel: #8a5a00;
+
 	--accent: #078969;
 	--accent-light: #80c3a0;
 	--accent-dark: #136853;
@@ -41,6 +49,15 @@ body {
 
 	--cursor-interactive: default;
 	--line-height-copy: 1.5;
+}
+
+:root[data-theme='dark'] {
+	--bg-panel: #21252b;
+	--fg-panel: #d7dae0;
+	--heading-panel: #80c3a0;
+	--code-panel: #353b45;
+	--error-panel: #ff8787;
+	--warning-panel: #ffc078;
 }
 
 body {
@@ -100,6 +117,12 @@ a:hover {
 	animation-duration: 0.5s;
 	transform-origin: 50% 50%;
 	animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.shake {
+		animation: none;
+	}
 }
 
 .copy-container {

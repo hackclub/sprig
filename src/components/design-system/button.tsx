@@ -12,6 +12,9 @@ interface ButtonProps {
 	disabled?: boolean
 	spinnyIcon?: boolean
 	loading?: boolean
+	/** Accessible name, for buttons that only show an icon */
+	label?: string
+	title?: string
 	children?: ComponentChild
 	role?: JSX.HTMLAttributes<HTMLButtonElement>['role']
 	onClick?: () => void
@@ -31,6 +34,8 @@ export default function Button(props: ButtonProps) {
 			role={props.role ?? 'button'}
 			type={props.type ?? 'button'}
 			disabled={!!props.disabled || !!props.loading}
+			aria-label={props.label}
+			title={props.title ?? props.label}
 			onClick={() => props.onClick?.()}
 		>
 			{props.icon && props.iconSide !== 'right' && <props.icon />}

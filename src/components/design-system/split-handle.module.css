@@ -1,0 +1,32 @@
+.handle {
+	flex: none;
+	position: relative;
+	touch-action: none;
+	user-select: none;
+	outline: none;
+}
+
+.handle::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	transition: background 0.1s;
+}
+
+.handle:hover::before,
+.handle:focus-visible::before,
+.dragging::before {
+	background: var(--accent-light);
+}
+
+.vertical {
+	width: 8px;
+	height: 100%;
+	cursor: col-resize;
+}
+
+.horizontal {
+	width: 100%;
+	height: 8px;
+	cursor: row-resize;
+}

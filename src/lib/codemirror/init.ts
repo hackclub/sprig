@@ -1,84 +1,56 @@
 import { EditorState } from '@codemirror/state'
-import { getSearchQuery, highlightSelectionMatches, search, searchKeymap, setSearchQuery } from '@codemirror/search'
+import { getSearchQuery, highlightSelectionMatches, search, setSearchQuery } from '@codemirror/search'
 import widgets from './widgets'
 import { effect, signal } from '@preact/signals'
 import { h, render } from 'preact'
-import { bracketMatching, defaultHighlightStyle, foldedRanges, foldEffect, unfoldEffect, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language'
-import { history, defaultKeymap, historyKeymap, indentWithTab, insertNewlineAndIndent } from '@codemirror/commands'
+import { bracketMatching, foldGutter, indentOnInput, indentUnit } from '@codemirror/language'
+import { history } from '@codemirror/commands'
+import { autocompletion, closeBrackets } from '@codemirror/autocomplete'
 import { javascript } from '@codemirror/lang-javascript'
 import SearchBox from '../../components/search-box'
-import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view'
-import { lintGutter } from "@codemirror/lint";
-import type { NormalizedError } from '../state'
-import { codeMirrorEditorText, codeMirror } from '../state'
-import { foldTemplateLiteral } from '../../components/big-interactive-pages/editor'
+import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, runScopeHandlers } from '@codemirror/view'
+import { cursorInfo, theme } from '../state'
+import { sprigCompletions, sprigHover } from './completions'
+import { keepReplacedFolds } from './folds'
+import { sprigKeymap } from './keymap'
+import { sprigLint } from './lint'
+import { trackOpenTemplate } from './open-template'
+import { themeCompartment, themeExtension } from './theme'
 
-export function diagnosticsFromErrorLog(view: EditorView, errorLog: NormalizedError[]) {
-	return errorLog.filter(error => error.line)
-		.map(error => {
-			const targetLine = view.state.doc.line(error.line!);
-			return {
-				from: targetLine.from,
-				to: targetLine.to,
-				severity: "error",
-				message: error.description
-			};
-		});
-}
+const maxCountedMatches = 9999
 
-export const initialExtensions = (onUpdate: any, onRunShortcut: any, yCollab?: any) => ([
-	EditorView.updateListener.of(update => {
-		update.transactions.forEach(transaction => {
-			// if it's a simple fold/unfold command, resolve
-			const isFoldOrUnfoldEffect = transaction.effects.map(stateEffect => {
-				return stateEffect.is(unfoldEffect) || stateEffect.is(foldEffect)
-			});
+const reportCursor = EditorView.updateListener.of(({ state, selectionSet, docChanged }) => {
+	if (!selectionSet && !docChanged) return
+	const { main, ranges } = state.selection
+	const line = state.doc.lineAt(main.head)
+	cursorInfo.value = {
+		line: line.number,
+		column: main.head - line.from + 1,
+		selected: ranges.reduce((total, range) => total + range.to - range.from, 0),
+		cursors: ranges.length
+	}
+})
 
-			if (isFoldOrUnfoldEffect.includes(true)) return;
-
-			const previousFoldedRanges = foldedRanges(transaction.startState);
-			const currentFoldedRanges = foldedRanges(codeMirror.value!.state);
-			function arrayFromFoldRangeIter(foldRanges: any) {
-				const iter = foldRanges.iter();
-				const out: any[] = [];
-				while (iter.value != null) {
-					out.push({ from: iter.from, to: iter.to });
-					iter.next();
-				}
-				return out;
-			}
-
-			const previousFoldRanges = arrayFromFoldRangeIter(previousFoldedRanges);
-			const currentFoldRanges = arrayFromFoldRangeIter(currentFoldedRanges);
-
-			const foldRangeDiffs = [
-				...previousFoldRanges.filter(range => {
-					return !currentFoldRanges.some(oRange => (oRange.from === range.from && oRange.to === range.to))
-				}),
-				...currentFoldRanges.filter(range => {
-					return !previousFoldRanges.some(oRange => (oRange.from === range.from && oRange.to === range.to))
-				}),
-			];
-
-			foldRangeDiffs.forEach(range => foldTemplateLiteral(range.from, range.to));
-
-		});
-
-		const newEditorText = update.state.doc.toString();
-		codeMirrorEditorText.value = newEditorText;
-	}),
-	lintGutter(),
+export const initialExtensions = (onDocChange: () => void, onRunShortcut: () => void, yCollab?: any) => ([
+	themeCompartment.of(themeExtension(theme.peek())),
+	EditorView.contentAttributes.of({ 'aria-label': 'Game code' }),
+	sprigLint,
 	lineNumbers(),
 	highlightActiveLineGutter(),
 	highlightSpecialChars(),
-	history(),
+	yCollab ? [] : history(),
 	foldGutter(),
+	keepReplacedFolds,
 	drawSelection(),
 	dropCursor(),
 	EditorState.allowMultipleSelections.of(true),
+	EditorView.clickAddsSelectionRange.of(event => event.altKey || event.metaKey || event.ctrlKey),
 	indentOnInput(),
-	syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
 	bracketMatching(),
+	closeBrackets(),
+	autocompletion(),
+	sprigCompletions,
+	sprigHover,
 	rectangularSelection(),
 	crosshairCursor(),
 	highlightActiveLine(),
@@ -90,14 +62,29 @@ export const initialExtensions = (onUpdate: any, onRunShortcut: any, yCollab?: a
 			const query = signal(getSearchQuery(view.state))
 			const cursor = signal({ index: 0, count: 0 })
 
-			let _firstUpdate = true
-			effect(() => {
-				const update = view.state.update({ effects: setSearchQuery.of(query.value) })
-				if (_firstUpdate) {
-					_firstUpdate = false
-					return
+			const countMatches = (state: EditorState) => {
+				let [index, count] = [0, 0]
+				if (query.peek().valid) {
+					const { from, to } = state.selection.main
+					const iter = query.peek().getCursor(state)
+					for (let item = iter.next(); !item.done && count < maxCountedMatches; item = iter.next()) {
+						count++
+						if (item.value.from <= from && item.value.to >= to) index = count
+					}
 				}
-				view.dispatch(update)
+				cursor.value = { index, count }
+			}
+			countMatches(view.state)
+
+			// The query can also change from inside an update (e.g. Mod-F with text selected),
+			// where dispatching again would throw
+			const stopSyncing = effect(() => {
+				if (!query.value.eq(getSearchQuery(view.state)))
+					view.dispatch({ effects: setSearchQuery.of(query.value) })
+			})
+
+			dom.addEventListener('keydown', event => {
+				if (runScopeHandlers(view, event, 'search-panel')) event.preventDefault()
 			})
 
 			render(h(SearchBox, {
@@ -109,53 +96,35 @@ export const initialExtensions = (onUpdate: any, onRunShortcut: any, yCollab?: a
 			return {
 				dom,
 				update(update) {
-					query.value = getSearchQuery(update.state)
-
-					let [index, count] = [0, 0]
-					if (query.value.valid) {
-						const iter = query.value.getCursor(update.state)
-						for (let item = iter.next(); !item.done; item = iter.next()) {
-							count++
-							if (item.value.from <= update.state.selection.main.from && item.value.to >= update.state.selection.main.to)
-								index = count
-						}
-					}
-					cursor.value = { index, count }
+					const next = getSearchQuery(update.state)
+					const queryChanged = !next.eq(query.peek())
+					if (queryChanged) query.value = next
+					if (queryChanged || update.docChanged || update.selectionSet || update.transactions.some(tr => tr.effects.some(e => e.is(setSearchQuery))))
+						countMatches(update.state)
 				},
-				unmount() { render(null, dom) }
+				destroy() {
+					stopSyncing()
+					render(null, dom)
+				}
 			}
 		}
 	}),
-	keymap.of([
-		...defaultKeymap.filter(({ key }) => !['Enter', 'Mod-Enter'].includes(key!)),
-		...searchKeymap,
-		...historyKeymap,
-		...foldKeymap,
-		indentWithTab, // TODO: We should put a note about Esc+Tab for accessibility somewhere.
-		{
-			key: 'Mod-Enter',
-			preventDefault: true,
-			run: () => { onRunShortcut(); return true }
-		},
-		{
-			key: 'Enter',
-			run: insertNewlineAndIndent,
-			shift: () => { onRunShortcut(); return true }
-		}
-	]),
+	keymap.of(sprigKeymap(onRunShortcut, !!yCollab)),
 	indentUnit.of('  '),
 	javascript(),
-	EditorView.updateListener.of(onUpdate),
+	EditorView.updateListener.of(update => { if (update.docChanged) onDocChange() }),
+	reportCursor,
+	trackOpenTemplate,
 	widgets,
 	yCollab ? yCollab : []
 ]
 )
 
-export function createEditorState(initialCode: string, onUpdate = () => { }, onRunShortcut = () => { }, yCollab?: any): EditorState {
+export function createEditorState(initialCode: string, onDocChange = () => { }, onRunShortcut = () => { }, yCollab?: any): EditorState {
 	return EditorState.create({
 		doc: initialCode,
 		extensions: [
-			initialExtensions(onUpdate, onRunShortcut, yCollab)
+			initialExtensions(onDocChange, onRunShortcut, yCollab)
 		]
 	})
 }

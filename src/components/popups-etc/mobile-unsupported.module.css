@@ -26,3 +26,9 @@
 	margin: 0;
 	line-height: var(--line-height-copy);
 }
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}

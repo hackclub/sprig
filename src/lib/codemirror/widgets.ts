@@ -5,15 +5,20 @@ import { palette } from '../../../engine/src/base'
 import { type FromTo, getTag, makeWidget } from './util'
 import OpenButton from '../../components/codemirror-widgets/open-button'
 import Swatch from '../../components/codemirror-widgets/swatch'
-import { editorKinds, editors, _foldRanges, _widgets } from '../state'
+import { type EditorKind, editorKinds, editors } from '../state'
 
-const OpenButtonWidget = makeWidget(OpenButton)
+const OpenButtonWidget = makeWidget<{ kind: EditorKind, text: string }>(OpenButton)
 const SwatchWidget = makeWidget(Swatch)
 
-// editor state -> state field value (set of decorations and fold ranges)
+export interface TemplateRange extends FromTo {
+	kind: EditorKind
+	nameFrom: number
+}
+
+// editor state -> state field value (set of decorations and template ranges)
 function makeValue(state: EditorState) {
 	const widgets: Range<Decoration>[] = []
-	const foldRanges: FromTo[] = []
+	const templates: TemplateRange[] = []
 
 	const syntax = syntaxTree(state)
 	syntax.iterate({
@@ -24,8 +29,9 @@ function makeValue(state: EditorState) {
 
 				if (tag.nameFrom === tag.nameTo) continue
 
+				templates.push({ kind, nameFrom: tag.nameFrom, from: tag.textFrom, to: tag.textTo })
 				widgets.push(Decoration.replace({
-					widget: new OpenButtonWidget({ kind, text: tag.text, range: { from: tag.textFrom, to: tag.textTo } })
+					widget: new OpenButtonWidget({ kind, text: tag.text })
 				}).range(tag.nameFrom, tag.nameTo))
 
 				if (kind === 'palette') {
@@ -33,8 +39,6 @@ function makeValue(state: EditorState) {
 					if (color) {
 						widgets.push(Decoration.widget({ widget: new SwatchWidget({ rgba: color[1] }), side: 1 }).range(tag.textFrom))
 					}
-				} else if (tag.textFrom !== tag.textTo) {
-					foldRanges.push({ from: tag.textFrom, to: tag.textTo })
 				}
 
 				break
@@ -42,21 +46,24 @@ function makeValue(state: EditorState) {
 		}
 	})
 
-	_foldRanges.value = foldRanges;
-	_widgets.value = widgets;
 	return {
 		decorations: Decoration.set(widgets),
-		foldRanges
+		templates
 	}
 }
 
-export default StateField.define({
+const templateWidgets = StateField.define({
 	create: (state) => makeValue(state),
-	update: (_, transaction) => makeValue(transaction.state),
+	update: (value, { docChanged, startState, state }) =>
+		docChanged || syntaxTree(startState) !== syntaxTree(state) ? makeValue(state) : value,
 	provide: (field) => [
 		EditorView.decorations.from(field, value => value.decorations),
 		foldService.from(field, value => (_, lineStart, lineEnd) => (
-			value.foldRanges.find(range => range.from >= lineStart && range.from <= lineEnd) ?? null
+			value.templates.find(({ kind, from, to }) => kind !== 'palette' && from !== to && from >= lineStart && from <= lineEnd) ?? null
 		))
 	]
 })
+
+export const templateRanges = (state: EditorState): TemplateRange[] => state.field(templateWidgets, false)?.templates ?? []
+
+export default templateWidgets

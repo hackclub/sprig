@@ -11,6 +11,7 @@
 	justify-content: center;
 	background: var(--bg-overlay);
 	padding: 60px;
+	outline: none;
 }
 
 .container {
@@ -51,5 +52,15 @@
 @media only screen and (max-height: 800px) {
 	.overlay {
 		padding: 30px;
+	}
+}
+
+@media (max-width: 760px) {
+	.overlay {
+		padding: 8px;
+	}
+
+	.content {
+		overflow: auto;
 	}
 }

@@ -151,10 +151,10 @@ isMobile = mobileUserAgent(Astro.request.headers.get('user-agent') ?? '')
 			roomState={roomState}
 			cookies={{
 				outputAreaSize: Astro.cookies.get('outputAreaSize')?.number(),
-				helpAreaSize: Astro.cookies.get('helpAreaSize')?.number(),
+				helpAreaSize: Astro.cookies.get('helpPaneHeight')?.number(),
 				hideHelp: Astro.cookies.get('hideHelp')?.boolean()
 			}}
 		/>
-		{isMobile ? <MobileUnsupported /> : null}
+		{isMobile ? <MobileUnsupported client:load /> : null}
 	</body>
 </html>

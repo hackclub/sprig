@@ -36,10 +36,9 @@ import { usePopupCloseClick } from "../lib/utils/popup-close-click";
 import { upload, uploadState } from "../lib/upload";
 import { VscLoading } from "react-icons/vsc";
 import { defaultExampleCode } from "../lib/examples";
-import beautifier from "js-beautify";
-import { collapseRanges } from "../lib/codemirror/util";
+import { formatDocument } from "../lib/codemirror/format";
 import { foldAllTemplateLiterals, onRun} from "./big-interactive-pages/editor";
-import { showKeyBinding } from '../lib/state';
+import { showKeyBinding, showShortcuts } from '../lib/state';
 import { validateGitHubToken, forkRepository, createBranch, createCommit, fetchLatestCommitSha, createTreeAndCommit, createPullRequest, fetchForkedRepository, updateBranch, createBlobForImage, findGamePullRequest, recordGamePullRequest, fetchCommitTreeSha, updatePullRequest, EDITOR_BRANCH_PREFIX, delay } from "../lib/game-saving/github";
 
 const saveName = throttle(500, async (gameId: string, newName: string) => {
@@ -252,46 +251,6 @@ const constructGithubAuthUrl = (userId: string | null): string => {
 
 	return `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}`;
 };
-
-const prettifyCode = () => {
-	// Check if the codeMirror is ready
-	if (!codeMirror.value) return;
-
-	// Get the code
-	const code = codeMirror.value.state.doc.toString();
-
-	// Set the options for js_beautify
-	const options = {
-		indent_size: 2, // Indent by 2 spaces
-		brace_style: "collapse,preserve-inline" as any, // Collapse braces and preserve inline
-	};
-
-	const { js_beautify } = beautifier;
-	// Format the code
-	const formattedCode = js_beautify(code, options);
-
-	// Create an update transaction with the formatted code
-	const updateTransaction = codeMirror.value.state.update({
-		changes: {
-			from: 0,
-			to: codeMirror.value.state.doc.length,
-			insert: formattedCode,
-		},
-	});
-
-	// Find all the matches of the code, bitmap and tune blocks
-	const matches = [...formattedCode.matchAll(/(map|bitmap|tune)`[\s\S]*?`/g)];
-
-	// Apply the update to the editor
-	codeMirror.value.dispatch(updateTransaction);
-
-	// Collapse the ranges of the matches
-	collapseRanges(
-		codeMirror.value,
-		matches.map((match) => [match.index!, match.index! + 1])
-	);
-};
-
 
 const getGithubStateFromCookie = () => {
 	const username = document.cookie
@@ -957,7 +916,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 	return (
 		<>
-			<nav class={styles.container}>
+			<nav class={`${styles.container} ${styles.editorNav}`}>
 				<ul class={styles.editorStats}>
 					<li
 						class={`${styles.logo} ${
@@ -965,12 +924,16 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						}`}
 					>
 						<button
+							type="button"
+							aria-label="Menu"
+							aria-expanded={showNavPopup.value}
 							onClick={() =>
 								(showNavPopup.value = !showNavPopup.value)
 							}
 						>
 							{/* <SprigIcon /> */}
 							<img
+								alt=""
 								class={styles.dino}
 								src={
 									themes[theme.value]?.navbarIcon ??
@@ -1033,27 +996,30 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					</li>
 				</ul>
 
-				<li class={styles.actionIcon}>
+				<li class={`${styles.actionIcon} ${styles.desktop}`}>
 					<a
 						href="https://github.com/hackclub/sprig/"
 						target="_blank"
+						aria-label="Sprig on GitHub"
 					>
 						<IoLogoGithub />
 					</a>
 				</li>
 
 				<li class={styles.actionIcon}>
-					<a
+					<button
+						type="button"
+						aria-label="Change theme"
+						aria-expanded={showThemePicker.value}
 						onClick={() =>
 							(showThemePicker.value = !showThemePicker.value)
 						}
-						target="_blank"
 					>
 						<FaBrush />
-					</a>
+					</button>
 				</li>
 
-				<li>
+				<li class={styles.desktop}>
 					<Button
 						class={styles.stuckBtn}
 						onClick={() =>
@@ -1307,6 +1273,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						accent
 						icon={IoPlay}
 						onClick={onRun}
+						title="Run (Shift+Enter)"
 					>
 						Run
 					</Button>
@@ -1314,6 +1281,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					<Button
 						accent
 						icon={IoChevronDown}
+						label="More ways to run"
 						onClick={() => (showDropdown.value = !showDropdown.value)}
 					/>
 
@@ -1380,11 +1348,11 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					{Object.keys(themes).map((themeKey) => {
 						const themeValue = themes[themeKey as ThemeType];
 						return (
-							<li
-								onClick={() => {
-									theme.value = themeKey as ThemeType;
-									switchTheme(theme.value);
-								}}
+							<li key={themeKey}>
+							<button
+								type="button"
+								aria-pressed={theme.value === themeKey}
+								onClick={() => switchTheme(themeKey as ThemeType)}
 							>
 								<span
 									style={{
@@ -1398,6 +1366,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 									}}
 								></span>
 								{themeKey}
+							</button>
 							</li>
 						);
 					})}
@@ -1532,7 +1501,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								</li>
 								<li>
 									<a
-										href={"javascript:void"}
+										href="javascript:void(0)"
 										role="button"
 										onClick={() => {
 											if (resetState.value === "idle") {
@@ -1584,7 +1553,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								role="button"
 								onClick={() => {
 									showNavPopup.value = false;
-									prettifyCode();
+									if (codeMirror.value) void formatDocument(codeMirror.value);
 								}}
 							>
 								{" "}
@@ -1604,7 +1573,19 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							</a>
 						</li>
 						<li>
-							<a href={"javascript:void"}
+							<a
+								href="javascript:void(0);"
+								role="button"
+								onClick={() => {
+									showShortcuts.value = true;
+									showNavPopup.value = false;
+								}}
+							>
+								Keyboard shortcuts
+							</a>
+						</li>
+						<li>
+							<a href="javascript:void(0)"
 							role="button"
 							onClick={
 								foldAllTemplateLiterals

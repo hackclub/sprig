@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { bitmaps, muted, type NormalizedError } from '../../lib/state'
 import { SandboxedGameController, type SandboxedGameControllerHandle } from '../../lib/engine/sandbox-controller'
-import { logInfo } from '../popups-etc/help'
+import { queueLog } from '../../lib/console-log'
 
 interface SandboxedGameFrameProps {
 	class?: string
@@ -24,7 +24,7 @@ export default function SandboxedGameFrame(props: SandboxedGameFrameProps) {
 		controller.current = new SandboxedGameController(iframe.current, {
 			onError: props.onError,
 			onConsole: ({ args, nums, isErr }) => {
-				logInfo.value = [...logInfo.value, { args, nums, isErr }]
+				queueLog({ args, nums, isErr })
 			},
 			onBitmaps: (_bitmaps) => {
 				bitmaps.value = _bitmaps

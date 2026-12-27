@@ -20,6 +20,8 @@ function ResizeControls(props: ResizeControlsProps) {
     return (
 		<div class={styles.resizeControls}>
 			<button
+				type='button'
+				aria-label={props.dw ? 'Add column' : 'Add row'}
 				onClick={() => {
 					if (props.dw) grid.forEach(row => row[props.dw > 0 ? 'push' : 'unshift']('.')) // Add a column
 					if (props.dh) grid[props.dh > 0 ? 'push' : 'unshift'](new Array(grid[0]!.length).fill('.')) // Add a row
@@ -30,6 +32,8 @@ function ResizeControls(props: ResizeControlsProps) {
 			</button>
 
 			<button
+				type='button'
+				aria-label={props.dw ? 'Remove column' : 'Remove row'}
 				onClick={() => {
 					if (props.dw) grid.forEach(row => row.splice(props.dw > 0 ? row.length - 1 : 0, 1)) // Remove a column
 					if (props.dh) grid.splice(props.dh > 0 ? grid.length - 1 : 0, 1) // Remove a row
@@ -81,6 +85,9 @@ export default function MapEditor(props: EditorProps) {
 					{bitmaps.value.map(([ key, text ]) => (
 						<button
 							key={key}
+							type='button'
+							aria-label={`Sprite ${key}`}
+							aria-pressed={active.value === key && !erasing.value}
 							class={`${styles.spriteButton} ${active.value === key && !erasing.value ? styles.active : ''}`}
 							style={{ backgroundImage: `url("${transparentBgUrl}")` }}
 							onClick={() => active.value = key}
@@ -89,6 +96,9 @@ export default function MapEditor(props: EditorProps) {
 						</button>
 					))}
 					<button
+						type='button'
+						aria-label='Eraser'
+						aria-pressed={active.value === '.' || erasing.value}
 						class={`${styles.spriteButton} ${active.value === '.' || erasing.value ? styles.active : ''}`}
 						style={{ backgroundImage: `url("${transparentBgUrl}")` }}
 						onClick={() => active.value = '.'}

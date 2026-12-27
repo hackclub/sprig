@@ -1,0 +1,63 @@
+.status {
+	flex: none;
+	display: flex;
+	align-items: stretch;
+	height: 26px;
+	font-size: 0.8rem;
+	background: var(--bg-panel);
+	color: var(--fg-panel);
+	border: 2px solid var(--accent);
+	border-top-width: 1px;
+	border-bottom: none;
+	user-select: none;
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	padding: 0 10px;
+	white-space: nowrap;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: none;
+}
+
+button.item:not(:disabled) {
+	cursor: pointer;
+}
+
+button.item:not(:disabled):hover,
+button.item:focus-visible {
+	background: #7d7d7d42;
+	outline: none;
+}
+
+.problems {
+	flex: 1;
+	min-width: 0;
+}
+
+.problems :global(svg) {
+	flex: none;
+}
+
+.summary {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.error {
+	color: var(--error-panel);
+}
+
+.warning {
+	color: var(--warning-panel);
+}
+
+@media (max-width: 760px) {
+	.wide {
+		display: none;
+	}
+}

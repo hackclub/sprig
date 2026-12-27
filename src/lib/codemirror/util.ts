@@ -1,4 +1,3 @@
-import { foldable, foldEffect } from '@codemirror/language'
 import type { Text } from '@codemirror/state'
 import { EditorView, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef, Tree } from '@lezer/common'
@@ -33,7 +32,11 @@ export interface FromTo {
 	to: number
 }
 
-export const makeWidget = <T extends {}>(Component: ComponentType<T>) => class extends WidgetType {
+export type WidgetProps<T> = T & { getPos: () => number | null }
+
+// Widgets are compared by their props alone. Positions change on every keystroke, so
+// components look theirs up with getPos when needed instead of taking it as a prop.
+export const makeWidget = <T extends {}>(Component: ComponentType<WidgetProps<T>>) => class extends WidgetType {
 	props: T
 
 	constructor(props: T) {
@@ -49,33 +52,17 @@ export const makeWidget = <T extends {}>(Component: ComponentType<T>) => class e
 	}
 	override ignoreEvent() { return true }
 
-	toDOM() {
+	toDOM(view: EditorView) {
 		const container = document.createElement('span')
-		render(h(Component, this.props), container)
+		this.updateDOM(container, view)
 		return container
 	}
-	override updateDOM(container: HTMLElement) {
-		render(h(Component, this.props), container)
+	override updateDOM(container: HTMLElement, view: EditorView) {
+		const getPos = () => container.isConnected ? view.posAtDOM(container) : null
+		render(h(Component, { ...this.props, getPos }), container)
 		return true
 	}
-}
-
-export const collapseRanges = (view: EditorView, ranges: [number, number][]) => {
-	const effects = []
-
-	for (const [ start, end ] of ranges) {
-		for (let pos = start; pos < end;) {
-			const line = view.lineBlockAt(pos)
-			const range = foldable(view.state, line.from, line.to)
-			if (!range) break;
-			
-			effects.push(foldEffect.of(range))
-			pos = view.lineBlockAt(range.to).to + 1
-		}
-	}
-
-	if (effects.length) view.dispatch({ effects })
-	return !!effects.length
+	override destroy(container: HTMLElement) { render(null, container) }
 }
 
 export async function sha256Hash(message: string) {

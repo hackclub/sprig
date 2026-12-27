@@ -137,12 +137,21 @@
 }
 
 .actionIcon a,
+.actionIcon button,
 .plainLink a {
 	display: block;
 	color: var(--fg-muted-on-accent);
 }
 
+.actionIcon button {
+	padding: 0;
+	background: none;
+	border: none;
+	cursor: pointer;
+}
+
 .actionIcon a:hover,
+.actionIcon button:hover,
 .plainLink a:hover {
 	color: inherit;
 }
@@ -234,6 +243,15 @@
 
 .themePicker li {
 	list-style-type: none;
+}
+
+.themePicker button {
+	width: 100%;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: none;
+	cursor: pointer;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -244,7 +262,9 @@
 	padding: 4px 8px;
 }
 
-.themePicker li:hover {
+.themePicker button:hover,
+.themePicker button:focus-visible,
+.themePicker button[aria-pressed='true'] {
 	background: var(--accent);
 	color: white;
 }
@@ -484,4 +504,35 @@
 
 .newPRButton {
 	margin-left: 10px;
+}
+
+@media (max-width: 760px) {
+	.editorNav {
+		flex-flow: row wrap;
+		justify-content: flex-end;
+		gap: 4px 8px;
+		padding: 0 6px 6px;
+	}
+
+	.editorNav .editorStats {
+		flex: 1 1 100%;
+	}
+
+	.editorNav .filename {
+		flex: 1;
+		min-width: 0;
+		text-align: left;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.editorNav .saveState {
+		margin-left: 0;
+	}
+
+	.editorNav .attribution,
+	.editorNav .desktop {
+		display: none;
+	}
 }

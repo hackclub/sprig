@@ -21,20 +21,13 @@ export default function SearchBox({ query, cursor, runCommand }: SearchBoxProps)
 		})
 	}
 
-	const container = useRef<HTMLDivElement>(null)
 	const findInput = useRef<HTMLInputElement>(null)
 	const replaceInput = useRef<HTMLInputElement>(null)
 	
 	useEffect(() => {
 		findInput.current!.focus()
+		findInput.current!.select()
 		const cleanups = [
-			tinykeys(container.current!, {
-				'Escape': () => runCommand(closeSearchPanel),
-				'$mod+F': (event) => {
-					event.preventDefault()
-					findInput.current!.select()
-				}
-			}),
 			tinykeys(findInput.current!, {
 				'Enter': () => runCommand(findNext),
 				'Shift+Enter': () => runCommand(findPrevious)
@@ -48,47 +41,57 @@ export default function SearchBox({ query, cursor, runCommand }: SearchBoxProps)
 	}, [])
 
 	return (
-		<div class={styles.container} ref={container}>
+		<div class={styles.container} role='search'>
 			<div class={styles.row}>
 				<div class={styles.input}>
 					<input
 						type='text'
 						placeholder='Find'
+						aria-label='Find'
 						main-field='true'
 						value={query.value.search}
 						onInput={(event) => update({ search: event.currentTarget.value })}
 						ref={findInput}
-						tabIndex={1}
 					/>
 
 					<div class={styles.icons}>
 						<button
+							type='button'
 							class={query.value.caseSensitive ? styles.active : ''}
+							aria-pressed={query.value.caseSensitive}
 							onClick={() => update({ caseSensitive: !query.value.caseSensitive })}
 							title='Match Case'
-							tabIndex={2}
+							aria-label='Match Case'
 						>
 							<VscCaseSensitive />
 						</button>
 						<button
+							type='button'
 							class={query.value.wholeWord ? styles.active : ''}
+							aria-pressed={query.value.wholeWord}
 							onClick={() => update({ wholeWord: !query.value.wholeWord })}
-							tabIndex={2}
+							title='Match Whole Word'
+							aria-label='Match Whole Word'
 						>
 							<VscWholeWord />
 						</button>
 						<button
+							type='button'
 							class={query.value.regexp ? styles.active : ''}
+							aria-pressed={query.value.regexp}
 							onClick={() => update({ regexp: !query.value.regexp })}
-							tabIndex={2}
+							title='Use Regular Expression'
+							aria-label='Use Regular Expression'
 						>
 							<VscRegex />
 						</button>
 					</div>
 				</div>
 
-				<div class={`${styles.results} ${cursor.value.count === 0 && query.value.valid ? styles.error : ''}`}>
-					{cursor.value.count === 0
+				<div aria-live='polite' class={`${styles.results} ${cursor.value.count === 0 && query.value.valid ? styles.error : ''}`}>
+					{!query.value.search
+						? ''
+						: cursor.value.count === 0
 						? 'No results'
 						: cursor.value.index === 0
 							? `${cursor.value.count} results`
@@ -97,25 +100,28 @@ export default function SearchBox({ query, cursor, runCommand }: SearchBoxProps)
 
 				<div class={styles.icons}>
 					<button
+						type='button'
 						disabled={cursor.value.count === 0}
 						onClick={() => runCommand(findPrevious)}
 						title='Previous Match (⇧Enter)'
-						tabIndex={2}
+						aria-label='Previous Match (⇧Enter)'
 					>
 						<VscArrowUp />
 					</button>
 					<button
+						type='button'
 						disabled={cursor.value.count === 0}
 						onClick={() => runCommand(findNext)}
 						title='Next Match (Enter)'
-						tabIndex={2}
+						aria-label='Next Match (Enter)'
 					>
 						<VscArrowDown />
 					</button>
 					<button
+						type='button'
 						onClick={() => runCommand(closeSearchPanel)}
 						title='Close (Escape)'
-						tabIndex={2}
+						aria-label='Close (Escape)'
 					>
 						<VscClose />
 					</button>
@@ -127,27 +133,30 @@ export default function SearchBox({ query, cursor, runCommand }: SearchBoxProps)
 					<input
 						type='text'
 						placeholder='Replace'
+						aria-label='Replace'
+						name='replace'
 						value={query.value.replace}
 						onInput={(event) => update({ replace: event.currentTarget.value })}
 						ref={replaceInput}
-						tabIndex={1}
 					/>
 				</div>
 
 				<div class={styles.icons}>
 					<button
+						type='button'
 						disabled={!query.value.valid}
 						onClick={() => runCommand(replaceNext)}
 						title='Replace (Enter)'
-						tabIndex={2}
+						aria-label='Replace (Enter)'
 					>
 						<VscReplace />
 					</button>
 					<button
+						type='button'
 						disabled={!query.value.valid}
 						onClick={() => runCommand(replaceAll)}
 						title={`Replace All (${modIcon()}Enter)`}
-						tabIndex={2}
+						aria-label={`Replace All (${modIcon()}Enter)`}
 					>
 						<VscReplaceAll />
 					</button>

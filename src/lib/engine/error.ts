@@ -93,6 +93,7 @@ export const normalizeGameError = (gameError: GameError): NormalizedError => {
 		const stack = (gameError.error.stack ? normalizeStack(gameError.error.stack) : null) ?? []
 
 		let [line, col] = findErrorLineCol(gameError.error.stack, lineOffset)
+		const loc = (gameError.error as { loc?: { line?: number, column?: number } }).loc
 
 		stack.reverse()
 
@@ -134,8 +135,8 @@ export const normalizeGameError = (gameError: GameError): NormalizedError => {
 		return {
 			description: descriptionLines.join('\n'),
 			raw: gameError.error,
-			line: line,
-			column: col
+			line: line ?? loc?.line ?? null,
+			column: col ?? loc?.column ?? null
 		}
 	} else {
 		return { description: `Runtime Error: ${gameError.error}`, raw: gameError.error }

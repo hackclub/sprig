@@ -41,6 +41,7 @@ const isMobile = mobileUserAgent(Astro.request.headers.get('user-agent') ?? '')
 				persistenceState={persistenceState}
 				cookies={{
 					outputAreaSize: Astro.cookies.get('outputAreaSize')?.number(),
+					helpAreaSize: Astro.cookies.get('helpPaneHeight')?.number(),
 					hideHelp: Astro.cookies.get('hideHelp')?.boolean()
 				}}
 			/>

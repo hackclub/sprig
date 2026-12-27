@@ -1,4 +1,5 @@
 .container {
+	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
@@ -8,45 +9,45 @@
 }
 
 .tabs {
+	flex: none;
 	display: flex;
 	flex-direction: row;
+	max-width: 100%;
+}
+
+.tabList {
+	display: flex;
+	min-width: 0;
+	overflow-x: auto;
 }
 
 .tab {
+	flex: none;
+	font: inherit;
+	font-size: 0.9rem;
 	background: var(--accent);
-	width: fit-content;
 	color: #ffffff;
-	padding: 6px 12px;
-	display: flex;
-	flex-direction: row;
-	gap: 4px;
-	align-items: center;
+	padding: 8px 12px;
+	border: solid var(--accent-dark);
+	border-width: 0 1px 0 0;
+	white-space: nowrap;
 	user-select: none;
 	cursor: var(--cursor-interactive);
-	z-index: 1;
-	border: solid var(--accent-dark);
-	border-width: 0;
-	border-right-width: 1px;
-	border-left-width: 1px;
-	height: 100%;
 }
 
-.tab:first-of-type {
-	border-left-width: 0;
+.tab:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
 }
 
-.tab:last-of-type {
-	border-right-width: 0;
-	padding-left: 8px;
-	padding-right: 10px;
-}
-
-.tab.selected {
+.tab.selected,
+.tab:not(:disabled):hover {
 	background: var(--accent-dark);
 }
 
-.tab:hover {
-	background: var(--accent-dark);
+.tab:focus-visible {
+	outline: 2px solid var(--fg-switch-high);
+	outline-offset: -3px;
 }
 
 .chatContent {
@@ -62,7 +63,8 @@
 }
 
 .content {
-	background: var(--bg-surface);
+	color: var(--fg-panel);
+	background: var(--bg-panel);
 	border: 2px solid var(--accent);
 	padding: 10px;
 	width: 100%;
@@ -73,7 +75,7 @@
 }
 
 .content strong {
-	color: #000000;
+	color: inherit;
 }
 
 .content h1 {
@@ -88,7 +90,7 @@
 }
 
 .content h2 {
-	color: var(--accent-dark);
+	color: var(--heading-panel);
 	margin: 0;
 	font-size: 1.75em;
 	margin-top: 40px;
@@ -104,7 +106,7 @@
 .content p,
 .content ul,
 .content pre {
-	color: #495057;
+	color: inherit;
 	margin: 16px 0;
 	line-height: var(--line-height-copy);
 }
@@ -113,8 +115,8 @@
 .content pre {
 	font-family: var(--font-code);
 	font-size: 0.9rem;
-	background: #e9ecef;
-	color: #343a40;
+	background: var(--code-panel);
+	color: inherit;
 }
 
 .content code {
@@ -275,35 +277,5 @@
 	width: fit-content;
 	padding: 10px 14px;
 	margin: 0 5px 0 5px;
-	color: black;
-}
-
-.tooltipContainer {
-	position: relative;
-	display: inline-block;
-}
-
-.tooltipText {
-	display: hidden;
-	width: 200px;
-	background-color: black;
-	color: white;
-	text-align: center;
-	border-radius: 6px;
-	padding: 8px;
-	font-size: 12px;
-	position: absolute;
-	z-index: 30;
-	bottom: 100%;
-	left: 50%;
-	margin-left: -110px;
-	margin-bottom: 2px;
-	opacity: 0;
-	transition: opacity 0.3s;
-	box-shadow: 0 0 10px 0 #00000038;
-}
-
-.tooltipContainer:hover .tooltipText {
-	display: inline;
-	opacity: 1;
+	color: inherit;
 }

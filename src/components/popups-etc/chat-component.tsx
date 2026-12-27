@@ -1,5 +1,5 @@
 import useLocalStorage from "../../lib/hooks/use-local-storage";
-import { codeMirror, errorLog, type PersistenceState } from "../../lib/state";
+import { codeMirror, errorLog, problems, type PersistenceState } from "../../lib/state";
 import Button from "../design-system/button";
 import styles from "./chat-component.module.css";
 import "./chat-syntax.css";
@@ -32,10 +32,10 @@ const ChatComponent = ({ persistenceState }: ChatProps) => {
 ${codeMirror.value?.state.doc.toString()}
 \`\`\`
 
-${errorLog.value.length > 0
+${(errorLog.value[0]?.description ?? problems.value[0]?.message)
 			? `I am facing the following errors:
 \`\`\`
-${errorLog.value[0]?.description}
+${errorLog.value[0]?.description ?? `${problems.value[0]!.message} (line ${problems.value[0]!.line})`}
 \`\`\``
 			: ""
 		}

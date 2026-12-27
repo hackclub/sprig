@@ -103,10 +103,11 @@ function normalizeGitHubRawUrl(value: string | null) {
 			review={review}
 			cookies={{
 				outputAreaSize: Astro.cookies.get('outputAreaSize')?.number(),
+				helpAreaSize: Astro.cookies.get('helpPaneHeight')?.number(),
 				hideHelp: Astro.cookies.get('hideHelp')?.boolean()
 			}}
 		/>
-		{isMobile ? <MobileUnsupported /> : null}
+		{isMobile ? <MobileUnsupported client:load /> : null}
 		<UploadWarningModal client:load showWarning={showUploadWarningModal} />
 	</body>
 </html>

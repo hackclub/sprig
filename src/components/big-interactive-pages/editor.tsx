@@ -9,18 +9,22 @@ import {
 } from "react-icons/io5";
 import {
 	type Signal,
-	useComputed,
 	useSignal,
 	useSignalEffect,
 } from "@preact/signals";
 import { useEffect, useRef, useState} from "preact/hooks";
-import { codeMirror, errorLog, gamePlayerRef, isNewSaveStrat, muted, type PersistenceState, type RoomState, cleanupRef, reviewState } from "../../lib/state";
+import { codeMirror, errorLog, gamePlayerRef, narrowPane, isNewSaveStrat, muted, type PersistenceState, type RoomState, cleanupRef, reviewState } from "../../lib/state";
 import EditorModal from "../popups-etc/editor-modal";
-import { _performSyntaxCheck } from "../../lib/engine";
 import DraftWarningModal from "../popups-etc/draft-warning";
 import { debounce } from "throttle-debounce";
-import Help, { logInfo } from "../popups-etc/help";
-import { collapseRanges } from "../../lib/codemirror/util";
+import Help from "../popups-etc/help";
+import ShortcutsDialog from "../popups-etc/shortcuts-dialog";
+import SplitHandle from "../design-system/split-handle";
+import EditorStatus from "../editor-status";
+import TouchControls from "../touch-controls";
+import { appendError, clearLogs } from "../../lib/console-log";
+import { foldAllTemplates } from "../../lib/codemirror/folds";
+import { goToLine } from "../../lib/codemirror/navigate";
 import { defaultExampleCode } from "../../lib/examples";
 import MigrateToast from "../popups-etc/migrate-toast";
 import { nanoid } from "nanoid";
@@ -37,22 +41,14 @@ import SandboxedGameFrame from "./sandboxed-game-frame";
 
 let screenShakeSignal: Signal<number> | null = null;
 
-const performSyntaxCheck = () => {
-	const code = codeMirror.value?.state.doc.toString() ?? "";
-	const res = _performSyntaxCheck(code);
-	if (res.error) {
-		errorLog.value = [];
-		errorLog.value = [res.error];
-	}
-}
-
 export const onRun = async () => {
 	foldAllTemplateLiterals();
 	if (!gamePlayerRef.value) return;
 
 	if (cleanupRef.value) cleanupRef.value();
 	errorLog.value = [];
-	logInfo.value = [];
+	clearLogs();
+	narrowPane.value = 'game';
 	const code = codeMirror.value?.state.doc.toString() ?? "";
 	gamePlayerRef.value.run(code);
 
@@ -85,36 +81,19 @@ interface EditorProps {
 	};
 }
 
-interface ResizeState {
-	startMousePos: number;
-	startValue: number;
-}
-
 // Output area is the area with the game view and help
 const minOutputAreaWidth = 380;
 const defaultOutputAreaWidth = 400;
-const outputAreaWidthMargin = 130; // The margin between the editor and output area
+const minCodeAreaWidth = 280;
+const minHelpAreaHeight = 80;
+const minScreenAreaHeight = 120;
 
-const minHelpAreaHeight = 32;
-let defaultHelpAreaHeight = 350;
-const helpAreaHeightMargin = 0; // The margin between the screen and help area
-
-export const foldTemplateLiteral = (from: number, to: number) => {
-	if (!codeMirror.value) return;
-	collapseRanges(
-		codeMirror.value,
-		[[from, to]]
-	);
-}
+const savePaneSize = (name: string, size: number | null) => {
+	document.cookie = `${name}=${size ?? ""};path=/;max-age=${size === null ? 0 : 60 * 60 * 24 * 365}`;
+};
 
 export const foldAllTemplateLiterals = () => {
-	if (!codeMirror.value) return;
-	const code = codeMirror.value.state.doc.toString() ?? "";
-	const matches = [...code.matchAll(/(map|bitmap|tune)`[\s\S]*?`/g)];
-	collapseRanges(
-		codeMirror.value,
-		matches.map((match) => [match.index!, match.index! + 1])
-	);
+	if (codeMirror.value) foldAllTemplates(codeMirror.value);
 };
 
 const shouldShowConflict = (persistenceState: Signal<PersistenceState>, sessionId: string) => {
@@ -268,16 +247,7 @@ const exitTutorial = (persistenceState: Signal<PersistenceState>, sessionId: str
 
 export default function Editor({ persistenceState, cookies, roomState, review }: EditorProps) {
 	const outputArea = useRef<HTMLDivElement>(null);
-	const screenContainer = useRef<HTMLDivElement>(null);
-	const screenControls = useRef<HTMLDivElement>(null);
-
 	const [sessionId] = useState(nanoid());
-
-	useEffect(() => {
-		setInterval(() => {
-			performSyntaxCheck();
-		}, 2000);
-	}, []);
 
 	useEffect(() => {
 		const channel = new BroadcastChannel('session_channel');
@@ -304,58 +274,28 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 		};
 	}, []);
 
-	// Resize state storage
 	const outputAreaSize = useSignal(
 		Math.max(
 			minOutputAreaWidth,
-			cookies.outputAreaSize ?? defaultOutputAreaWidth
+			cookies.outputAreaSize || defaultOutputAreaWidth
 		)
 	);
-
-	// this is initially setting the helpAreaSize
-	const helpAreaSize = useSignal(
-		Math.max(
-			minHelpAreaHeight,
-			cookies.helpAreaSize ?? defaultHelpAreaHeight
-		)
-	);
-
-	const canvasScreenSize = useSignal({
-		height: outputArea.current?.clientHeight! - helpAreaSize.value, // - screenControls.current?.clientHeight!,
-		maxHeight: screenContainer.current?.clientHeight
-	});
-
-	// this runs when the screenContainer and the outputArea refs change
+	// null lets the game screen be as big as fits, with help filling the rest
+	const helpAreaSize = useSignal<number | null>(cookies.helpAreaSize || null);
+	const helpHidden = useSignal(false);
+	const helpArea = useRef<HTMLDivElement>(null);
+	const measuredHelpSize = useSignal(cookies.helpAreaSize || minHelpAreaHeight);
 	useEffect(() => {
-		if (!outputArea.current || !screenContainer.current) return;
-		defaultHelpAreaHeight =
-			outputArea.current.clientHeight -
-			screenContainer.current.clientHeight;
-		helpAreaSize.value =
-			outputArea.current.clientHeight -
-			screenContainer.current.clientHeight;
-	}, [outputArea.current, screenContainer.current]);
-
-	useSignalEffect(() => {
-		document.cookie = `outputAreaSize=${
-			outputAreaSize.value
-		};path=/;max-age=${60 * 60 * 24 * 365}`;
-	});
-
-	useSignalEffect(() => {
-		document.cookie = `helpAreaSize=${helpAreaSize.value};path=/;max-age=${
-			60 * 60 * 24 * 365
-		}`;
-	});
+		if (!helpArea.current) return undefined;
+		const observer = new ResizeObserver(() => {
+			measuredHelpSize.value = helpArea.current?.offsetHeight ?? minHelpAreaHeight;
+		});
+		observer.observe(helpArea.current);
+		return () => observer.disconnect();
+	}, []);
 
 	// Exit tutorial warning modal
 	const showingTutorialWarning = useSignal(false);
-
-	// Max width of the output area
-	const maxOutputAreaSize = useSignal(outputAreaSize.value);
-
-	// Max height of help area
-	const maxHelpAreaSize = useSignal(helpAreaSize.value);
 
 	useEffect(() => {
 		// re-intialize the value of the editing session length to since the editor was opened
@@ -370,78 +310,6 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			switchTheme("light" as ThemeType)
 		}
 
-
-		const updateMaxSize = () => {
-			maxOutputAreaSize.value =
-				window.innerWidth - outputAreaWidthMargin - 100;
-			maxHelpAreaSize.value = window.innerHeight - helpAreaHeightMargin;
-		};
-		window.addEventListener("resize", updateMaxSize, { passive: true });
-		updateMaxSize();
-		return () => window.removeEventListener("resize", updateMaxSize);
-	}, []);
-
-	const realOutputAreaSize = useComputed(() =>
-		Math.min(
-			maxOutputAreaSize.value,
-			Math.max(minOutputAreaWidth, outputAreaSize.value)
-		)
-	);
-
-	const realHelpAreaSize = useComputed(() =>
-		Math.min(
-			maxHelpAreaSize.value,
-			Math.max(minHelpAreaHeight, helpAreaSize.value)
-		)
-	);
-
-	// compute the height and max height of the canvas screen
-	function computeCanvasScreenHeights() {
-		// compute the new canvas screen height
-		const canvasScreenHeight = outputArea.current?.clientHeight! - realHelpAreaSize.value - screenControls.current?.clientHeight!;
-
-		// calculate canvas screen max height
-		// the max height is such that (width/height) == 1.25
-		// that is to respect the 1000 / 800 aspect ratio
-		const canvasScreenMaxHeight = outputArea.current?.clientWidth! / 1.25;
-
-		canvasScreenSize.value = {
-			height: canvasScreenHeight,
-			maxHeight: canvasScreenMaxHeight
-		};
-	}
-
-	// Resize bar logic
-	const resizeState = useSignal<ResizeState | null>(null);
-	const horizontalResizeState = useSignal<ResizeState | null>(null);
-	useEffect(() => {
-		const onMouseMove = (event: MouseEvent) => {
-			if (!resizeState.value) return;
-			event.preventDefault();
-			outputAreaSize.value =
-				resizeState.value.startValue +
-				resizeState.value.startMousePos -
-				event.clientX;
-			computeCanvasScreenHeights();
-		};
-		window.addEventListener("mousemove", onMouseMove);
-		return () => window.removeEventListener("mousemove", onMouseMove);
-	}, []);
-
-	// this reacts to change of the helpArea resizes and adjusts things accordingly
-	useEffect(() => {
-		const onMouseMove = (event: MouseEvent) => {
-			if (!horizontalResizeState.value) return;
-			event.preventDefault();
-			helpAreaSize.value =
-				horizontalResizeState.value.startValue +
-				horizontalResizeState.value.startMousePos -
-				event.clientY;
-
-		computeCanvasScreenHeights();
-	};
-		window.addEventListener("mousemove", onMouseMove);
-		return () => window.removeEventListener("mousemove", onMouseMove);
 	}, []);
 
 	useEffect(() => {
@@ -454,6 +322,8 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
 				e.preventDefault();
 				onRun();
+			} else if (e.key === 'Escape' && document.activeElement instanceof HTMLIFrameElement) {
+				codeMirror.value?.focus();
 			}
 		};
 		window.addEventListener('keydown', onKeyDown);
@@ -526,7 +396,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 	else if (review?.code)
 		initialCode = review.code;
 	else if (persistenceState.value.kind === PersistenceStateKind.IN_MEMORY)
-		initialCode = localStorage.getItem("sprigMemory") ?? defaultExampleCode;
+		initialCode = (typeof localStorage === "undefined" ? null : localStorage.getItem("sprigMemory")) ?? defaultExampleCode;
 	else if (isNewSaveStrat.value && persistenceState.value.kind === PersistenceStateKind.COLLAB){
 		if(typeof persistenceState.value.game !== 'string')
 			// @ts-ignore
@@ -580,7 +450,12 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 		<div class={styles.page}>
 			<Navbar persistenceState={persistenceState} roomState={roomState}/>
 
-			<div class={styles.pageMain}>
+			<div class={styles.paneSwitch} role="group" aria-label="Show">
+				<button type="button" aria-pressed={narrowPane.value === 'code'} onClick={() => (narrowPane.value = 'code')}>Code</button>
+				<button type="button" aria-pressed={narrowPane.value === 'game'} onClick={() => (narrowPane.value = 'game')}>Game and help</button>
+			</div>
+
+			<div class={styles.pageMain} data-pane={narrowPane.value}>
 				<div className={styles.codeContainer}>
 					<CodeMirror
 						persistenceState={persistenceState}
@@ -593,18 +468,17 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 						}}
 						onRunShortcut={onRun}
 						onCodeChange={() => {
-							persistenceState.value = {
-								...persistenceState.value,
-								stale: true,
-							};
-							if (persistenceState.value.kind === PersistenceStateKind.PERSISTED || persistenceState.value.kind === PersistenceStateKind.COLLAB) {
-								persistenceState.value = {
-									...persistenceState.value,
-									cloudSaveState: "SAVING",
-								};
-								console.log("SAVING")
-								if(!isNewSaveStrat.value)
+							// Everything that shows the save state renders again when it changes, so
+							// leave it alone while it is already up to date
+							const state = persistenceState.value;
+							const savedToCloud = state.kind === PersistenceStateKind.PERSISTED || state.kind === PersistenceStateKind.COLLAB;
+							if (savedToCloud) {
+								if (!state.stale || state.cloudSaveState !== "SAVING")
+									persistenceState.value = { ...state, stale: true, cloudSaveState: "SAVING" };
+								if (!isNewSaveStrat.value)
 									saveGame(persistenceState, codeMirror.value!.state.doc.toString(), sessionId);
+							} else if (!state.stale) {
+								persistenceState.value = { ...state, stale: true };
 							}
 
 							if (persistenceState.value.kind === PersistenceStateKind.IN_MEMORY) {
@@ -616,8 +490,10 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 						}}
 					/>
 					{errorLog.value.length > 0 && (
-						<div class={styles.errors}>
+						<div class={styles.errors} role="alert">
 							<button
+								type="button"
+								aria-label="Dismiss errors"
 								class={styles.errorClose}
 								onClick={() => (errorLog.value = [])}
 							>
@@ -627,64 +503,55 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 							{errorLog.value.map((error, i) => (
 								<div key={`${i}-${error.description}`}>
 									{error.description}
+									{error.line ? (
+										<button type="button" class={styles.errorLine} onClick={() => goToLine(error.line!)}>
+											Go to line {error.line}
+										</button>
+									) : null}
 								</div>
 							))}
 						</div>
 					)}
+					<EditorStatus />
 				</div>
 
-				<div
-					class={`${styles.resizeBar} ${
-						resizeState.value ? styles.resizing : ""
-					}`}
-					onMouseDown={(event) => {
-						document.documentElement.style.cursor = "col-resize";
-						resizeState.value = {
-							startMousePos: event.clientX,
-							startValue: realOutputAreaSize.value,
-						};
-						window.addEventListener(
-							"mouseup",
-							() => {
-								resizeState.value = null;
-								document.documentElement.style.cursor = "";
-							},
-							{ once: true }
-						);
+				<SplitHandle
+					orientation="vertical"
+					label="Resize code and game"
+					value={outputAreaSize.value}
+					min={minOutputAreaWidth}
+					max={() => Math.max(minOutputAreaWidth, window.innerWidth - minCodeAreaWidth)}
+					onResize={(size) => (outputAreaSize.value = size)}
+					onCommit={(size) => savePaneSize("outputAreaSize", size)}
+					onReset={() => {
+						outputAreaSize.value = defaultOutputAreaWidth;
+						savePaneSize("outputAreaSize", null);
 					}}
 				/>
 
 				<div
 					class={styles.outputArea}
 					ref={outputArea}
-					style={{ width: realOutputAreaSize.value }}
+					style={{ '--output-width': `${outputAreaSize.value}px` }}
 				>
-					<div ref={screenContainer} style={ outputArea.current ? {
-					height: canvasScreenSize.value.height,
-						maxHeight: canvasScreenSize.value.maxHeight,
-					} : {} }>
-						<div class={styles.canvasWrapper}>
-							<SandboxedGameFrame
-								class={`${styles.screen} ${
-									screenShake.value > 0 ? "shake" : ""
-								}`}
-								style={ outputArea.current ? {
-								height: canvasScreenSize.value.height,
-								maxHeight:  canvasScreenSize.value.maxHeight,
-									width: (1.25 * canvasScreenSize.value.height),
-									maxWidth: "100%",
-								}: { } }
-								onController={(controller) => {
-									gamePlayerRef.value = controller;
-								}}
-								onError={(error) => {
-									console.error(error.raw);
-									errorLog.value = [...errorLog.value, error];
-								}}
-							/>
-						</div>
-						<div ref={screenControls} class={styles.screenControls}>
+					<div class={styles.screenArea} data-fill={helpHidden.value || helpAreaSize.value !== null}>
+						<SandboxedGameFrame
+							class={`${styles.screen} ${
+								screenShake.value > 0 ? "shake" : ""
+							}`}
+							title="Game"
+							onController={(controller) => {
+								gamePlayerRef.value = controller;
+							}}
+							onError={(error) => {
+								console.error(error.raw);
+								errorLog.value = appendError(errorLog.value, error);
+							}}
+						/>
+					</div>
+						<div class={styles.screenControls}>
 							<button
+								type="button"
 								className={styles.mute}
 								onClick={() => (muted.value = !muted.value)}
 							>
@@ -701,6 +568,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								)}
 							</button>
 							<button
+								type="button"
 								className={styles.stop}
 								onClick={onStop}
 							>
@@ -711,37 +579,28 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								(Sprig screen is 1/8" / 160&times;128 px)
 							</div>
 						</div>
-					</div>
-					<div class={styles.helpContainer}>
-						<div
-							class={`${styles.horizontalResizeBar} ${
-								horizontalResizeState.value
-									? styles.resizing
-									: ""
-							}`}
-							onMouseDown={(event) => {
-								document.documentElement.style.cursor =
-									"col-resize";
-								horizontalResizeState.value = {
-									startMousePos: event.clientY,
-									startValue: realHelpAreaSize.value,
-								};
-								window.addEventListener(
-									"mouseup",
-									() => {
-										horizontalResizeState.value = null;
-										document.documentElement.style.cursor =
-											"";
-									},
-									{ once: true }
-								);
+					<TouchControls />
+					<div class={styles.helpHandle} hidden={helpHidden.value}>
+						<SplitHandle
+							orientation="horizontal"
+							label="Resize game and help"
+							value={measuredHelpSize.value}
+							min={minHelpAreaHeight}
+							max={() => Math.max(minHelpAreaHeight, (outputArea.current?.clientHeight ?? 0) - minScreenAreaHeight)}
+							onResize={(size) => (helpAreaSize.value = size)}
+							onCommit={(size) => savePaneSize("helpPaneHeight", size)}
+							onReset={() => {
+								helpAreaSize.value = null;
+								savePaneSize("helpPaneHeight", null);
 							}}
 						/>
-						<div
-							class={styles.helpContainer}
-							// style={{ height: realHelpAreaSize.value, maxHeight: outputArea.current?.clientHeight! - (screenControls.current?.clientHeight! + screenContainer.current?.clientHeight!) }}
-							style={{ height: realHelpAreaSize.value, maxHeight: outputArea.current?.clientHeight! - (screenContainer.current?.clientHeight! - screenControls.current?.clientHeight!) }}
-						>
+					</div>
+					<div
+						ref={helpArea}
+						class={styles.helpContainer}
+						data-hidden={helpHidden.value}
+						style={helpAreaSize.value !== null && !helpHidden.value ? { flex: `0 1 ${helpAreaSize.value}px` } : {}}
+					>
 							{!(
 								(persistenceState.value.kind === PersistenceStateKind.SHARED ||
 									persistenceState.value.kind ===
@@ -750,10 +609,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 							) && (
 								<Help
 									sessionId={sessionId}
-									defaultHelpAreaHeight={
-										defaultHelpAreaHeight
-									}
-									helpAreaSize={helpAreaSize}
+									hidden={helpHidden}
 									persistenceState={persistenceState}
 									initialVisible={!cookies.hideHelp}
 								/>
@@ -764,10 +620,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								persistenceState.value.tutorial && (
 									<Help
 										sessionId={sessionId}
-										defaultHelpAreaHeight={
-											defaultHelpAreaHeight
-										}
-										helpAreaSize={helpAreaSize}
+										hidden={helpHidden}
 										tutorialContent={
 											persistenceState.value.tutorial
 										}
@@ -777,7 +630,6 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 										}
 									/>
 								)}
-						</div>
 					</div>
 				</div>
 			</div>
@@ -805,6 +657,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 			<MigrateToast persistenceState={persistenceState} />
 			<SessionConflictWarningModal sessionId={sessionId} gameId={gameId} />
 			<KeyBindingsModal />
+			<ShortcutsDialog />
 		</div>
 	));
 }
