@@ -23,7 +23,7 @@
 }
 
 .header h2 {
-	margin: 0 8px 0 0;
+	margin: 0 8px;
 	font-size: 0.85rem;
 	font-weight: 600;
 	color: inherit;
@@ -33,6 +33,18 @@
 	flex: 1;
 	font-size: 0.8rem;
 	opacity: 0.75;
+}
+
+.light {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--line-number);
+	transition: background 150ms;
+}
+
+.light.on {
+	background: #2fb344;
 }
 
 .header button {
