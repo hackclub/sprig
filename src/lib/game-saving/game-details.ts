@@ -1,0 +1,151 @@
+/** What the comment at the top of every game in the gallery says. The review bot turns down games without it. */
+export interface GameDetails {
+	title: string
+	author: string
+	description: string
+	tags: string[]
+	/** YYYY-MM-DD */
+	addedOn: string
+}
+
+const fields = ['title', 'author', 'description', 'tags', 'addedOn'] as const
+const fieldLine = /^[\s*]*@(title|author|description|tags|addedOn):[ \t]*(.*)$/i
+// From the code new games start with
+const starterLines = new Set(['First time? Check out the tutorial game:', 'https://sprig.hackclub.com/gallery/getting_started'])
+const maxAge = 183 * 86_400_000
+
+export const popularTags = ['puzzle', 'endless', 'retro', 'strategy', 'action', 'multiplayer', 'maze', 'platformer', 'adventure', 'simulation', 'arcade', 'music']
+
+const tagWords: [tag: string, words: RegExp][] = [
+	['puzzle', /\b(puzzles?|sokoban|box(es)?|push(ing)?|slid(e|ing)|logic|minesweeper)\b/i],
+	['maze', /\b(mazes?|labyrinth)\b/i],
+	['platformer', /\b(platformer|jump(s|ing)?)\b/i],
+	['multiplayer', /\b(multiplayer|(2|two)[- ]?players?|versus|1v1|pvp)\b/i],
+	['endless', /\b(endless|infinite|high ?score|dodg(e|ing)|as long as you can)\b/i],
+	['action', /\b(action|fight(ing)?|battle|shoot(er|ing)?|bombs?|enem(y|ies))\b/i],
+	['strategy', /\b(strategy|chess|tactics|tower defen[sc]e|tic[- ]?tac)\b/i],
+	['adventure', /\b(adventure|quest|rpg|dungeon|explor(e|ing))\b/i],
+	['music', /\b(music|rhythm|melody|piano)\b/i],
+	['simulation', /\b(simulat(or|ion)|tycoon|farm(ing)?|gravity)\b/i],
+	['retro', /\b(retro|classic|8[- ]?bit)\b/i]
+]
+
+export const suggestTags = (text: string): string[] =>
+	tagWords.filter(([, words]) => words.test(text)).map(([tag]) => tag).slice(0, 3)
+
+export const cleanTag = (tag: string): string => tag.replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+const isRecentDate = (date: string): boolean => {
+	const time = Date.parse(`${date}T00:00:00Z`)
+	return /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(time || 0).toISOString().slice(0, 10) === date && Math.abs(Date.now() - time) <= maxAge
+}
+
+/** Finds the comment with the details, and splits it into those and everything else it says */
+const findHeader = (code: string) => {
+	for (const comment of code.matchAll(/\/\*([^]*?)\*\//g)) {
+		const values: Partial<Record<string, string>> = {}
+		const rest: string[] = []
+		let current: string | undefined
+		for (const line of comment[1]!.split(/\r?\n/)) {
+			const [, name, value] = line.match(fieldLine) ?? []
+			const text = line.replace(/^\s*\*+ ?/, '').trimEnd()
+			if (name) {
+				current = fields.find(field => field.toLowerCase() === name.toLowerCase())!
+				values[current] ??= value!.trim()
+			} else if (current === 'description' && text.trim() && !text.trim().startsWith('@')) values.description = `${values.description} ${text.trim()}`.trim()
+			else {
+				current = undefined
+				if (!starterLines.has(text.trim())) rest.push(text)
+			}
+		}
+		if (Object.keys(values).length) return { from: comment.index, to: comment.index + comment[0].length, values, rest: rest.join('\n').trim() }
+	}
+	return null
+}
+
+/** The details already in the code. Leaves out what's only there as an example. */
+export const readDetails = (code: string): Partial<GameDetails> => {
+	const values = findHeader(code)?.values
+	if (!values) return {}
+	const title = values.title ?? ''
+	if (/^getting[_ ]started$/i.test(title)) return {}
+	const tags = [...(values.tags ?? '').matchAll(/'([^']*)'|"([^"]*)"/g)]
+		.map(match => cleanTag(match[1] ?? match[2]!))
+		.filter(tag => tag && !['tag1', 'tag2', 'example', 'another-example'].includes(tag))
+	return {
+		...title && !/^(template|my game)$/i.test(title) ? { title } : {},
+		...values.author && !/^my name$|leo,\s*edits/i.test(values.author) ? { author: values.author } : {},
+		...values.description && !/short description about the game/i.test(values.description) ? { description: values.description } : {},
+		...tags.length ? { tags } : {},
+		...isRecentDate(values.addedOn ?? '') ? { addedOn: values.addedOn! } : {}
+	}
+}
+
+// One line each, and nothing that could end the comment
+const oneLine = (text: string) => text.replaceAll('*/', '').replace(/\s+/g, ' ').trim()
+
+export const formatDetails = ({ title, author, description, tags, addedOn }: GameDetails): string => `/*
+@title: ${oneLine(title)}
+@author: ${oneLine(author)}
+@description: ${oneLine(description)}
+@tags: [${tags.map(tag => `'${cleanTag(tag)}'`).join(', ')}]
+@addedOn: ${isRecentDate(addedOn) ? addedOn : today()}
+*/`
+
+/**
+ * The change that puts the details at the top of the code, instead of any that were there.
+ * Other text from that comment gets its own, because the review bot would read it as part of the date.
+ */
+export const detailsEdit = (code: string, details: GameDetails): { range: { from: number, to: number }, text: string } => {
+	const header = formatDetails(details)
+	const old = findHeader(code)
+	if (!old) return { range: { from: 0, to: code.length - code.trimStart().length }, text: `${header}\n\n` }
+	const before = code.slice(0, old.from).trim()
+	return {
+		range: { from: 0, to: old.to },
+		text: [header, before, old.rest && `/*\n${old.rest}\n*/`].filter(Boolean).join('\n\n')
+	}
+}
+
+export interface PublishForm extends GameDetails {
+	howToPlay: string
+	/** As a data: URL */
+	thumbnail: string | null
+	/** Until someone picks their own, tags follow what the game is called and about */
+	tagsPicked: boolean
+}
+
+export type FormProblems = Partial<Record<'title' | 'author' | 'description' | 'howToPlay' | 'tags' | 'thumbnail', string>>
+
+export const fillForm = (code: string, gameName: string, username: string): PublishForm => {
+	const known = readDetails(code)
+	const title = gameName.trim() || known.title || ''
+	const description = known.description ?? ''
+	return {
+		title,
+		author: known.author ?? username,
+		description,
+		tags: known.tags ?? suggestTags(`${title} ${description}`),
+		tagsPicked: !!known.tags,
+		addedOn: known.addedOn ?? today(),
+		howToPlay: '',
+		thumbnail: null
+	}
+}
+
+/** The same things the review bot looks for */
+export const checkForm = ({ title, author, description, tags, howToPlay }: PublishForm): FormProblems => ({
+	...!oneLine(title) ? { title: 'Give your game a name.' }
+		: /^(getting[_ ]started|template|my game)$/i.test(title.trim()) ? { title: 'Pick a name of your own.' } : {},
+	...!oneLine(author) ? { author: 'Add your name or a nickname.' }
+		: /^my name$|leo,\s*edits/i.test(author.trim()) ? { author: 'Use your own name or a nickname.' } : {},
+	...!oneLine(description) ? { description: 'Say what your game is about. One sentence is enough.' } : {},
+	...!tags.length ? { tags: 'Pick at least one tag.' } : {},
+	...!howToPlay.trim() ? { howToPlay: 'Say which buttons to press and what they do.' } : {}
+})
+
+/** The keys a game listens to, in the order they show up */
+export const usedKeys = (code: string): string[] =>
+	[...new Set([...code.matchAll(/\bonInput\(\s*["'`]([wasdijkl])["'`]/g)].map(match => match[1]!.toUpperCase()))]

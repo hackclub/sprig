@@ -1,0 +1,70 @@
+import { describe, expect, test } from 'vitest'
+// The review bot's own checks, so this fails when the two disagree
+import { validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
+import { defaultExampleCode } from '../examples'
+import { checkForm, detailsEdit, fillForm, type GameDetails, readDetails, suggestTags, usedKeys } from './game-details'
+
+const today = new Date().toISOString().slice(0, 10)
+const details: GameDetails = { title: 'Box Town', author: 'Sam', description: 'Push boxes around town.', tags: ['puzzle', 'retro'], addedOn: today }
+
+const write = (code: string, values = details) => {
+	const { range, text } = detailsEdit(code, values)
+	return code.slice(0, range.from) + text + code.slice(range.to)
+}
+const failures = (code: string) => validateMetadataHeader(code, 'game.js').checks.filter(({ ok }: { ok: boolean }) => !ok)
+
+describe('writing details', () => {
+	test('the review bot accepts them, whatever was there before', () => {
+		for (const code of [
+			'const player = "p"',
+			'\n\n// hi\nconst player = "p"',
+			defaultExampleCode,
+			'/*\n@title: getting_started\n@description: "Getting Started" is a tutorial.\n@author: leo, edits\n@tags: [\'tutorial\']\n@addedOn: 2022-07-26\n\nCheck the tutorial.\n*/\nfoo()',
+			'/**\n * @title: Old\n * @description: Two\n * lines\n */\nfoo()',
+			'// @ts-check\n/* @title: Old */\nfoo()'
+		]) {
+			const result = write(code)
+			expect(result.startsWith('/*\n@title: Box Town\n')).toBe(true)
+			expect(failures(result)).toEqual([])
+			expect(result.match(/@title:/g)).toHaveLength(1)
+			expect(readDetails(result)).toEqual(details)
+			expect(write(result)).toBe(result)
+		}
+	})
+
+	test('odd characters stay harmless', () => {
+		const result = write('foo()', { ...details, title: 'It\'s */ "fun"', description: 'One\ntwo */ alert(1)', tags: ["don't", '8-bit'] })
+		expect(failures(result)).toEqual([])
+		expect(result.indexOf('*/')).toBe(result.indexOf('*/\n\nfoo()'))
+		expect(result).toContain("@tags: ['dont', '8-bit']")
+	})
+
+	test('the code and other comments stay', () => {
+		expect(write('/* mine */\n/*\n@title: Old\n\nThanks to Kim\n*/\nfoo()')).toMatch(/\*\/\n\n\/\* mine \*\/\n\n\/\*\nThanks to Kim\n\*\/\nfoo\(\)$/)
+		expect(write(defaultExampleCode)).not.toContain('First time?')
+	})
+})
+
+test('examples are not taken for real details', () => {
+	expect(readDetails(defaultExampleCode)).toEqual({})
+	expect(readDetails('foo()')).toEqual({})
+	expect(fillForm(defaultExampleCode, 'Maze Runner', 'sam')).toMatchObject({ title: 'Maze Runner', author: 'sam', tags: ['maze'], addedOn: today })
+})
+
+test('old dates are replaced', () => {
+	expect(write('foo()', { ...details, addedOn: '2022-01-01' })).toContain(`@addedOn: ${today}`)
+	expect(readDetails("/*\n@title: A\n@addedOn: 2025-00-00\n*/").addedOn).toBeUndefined()
+})
+
+test('the form says what is missing', () => {
+	const form = fillForm('', '', '')
+	expect(Object.keys(checkForm(form)).sort()).toEqual(['author', 'description', 'howToPlay', 'tags', 'title'])
+	expect(checkForm({ ...form, ...details, howToPlay: 'WASD' })).toEqual({})
+	expect(checkForm({ ...form, ...details, howToPlay: 'WASD', title: 'my game' }).title).toBeDefined()
+})
+
+test('suggestions', () => {
+	expect(suggestTags('Dodge enemies in an endless maze')).toEqual(['maze', 'endless', 'action'])
+	expect(suggestTags('hello')).toEqual([])
+	expect(usedKeys('onInput("w", a); onInput( \'d\', b); onInput("w", c)')).toEqual(['W', 'D'])
+})

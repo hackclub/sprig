@@ -18,6 +18,8 @@ import styles from "./navbar.module.css";
 import { persist } from "../lib/game-saving/persist";
 import InlineInput from "./design-system/inline-input";
 import { throttle } from "throttle-debounce";
+import PublishFormPanel from "./popups-etc/publish-form";
+import { checkForm, detailsEdit, fillForm, type FormProblems, type PublishForm } from "../lib/game-saving/game-details";
 import SharePopup from "./popups-etc/share-popup";
 import ShareRoomPopup from "./popups-etc/share-room";
 import { PersistenceStateKind } from "../lib/state";
@@ -271,7 +273,6 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 	const showStuckPopup = useSignal(false);
 	const showThemePicker = useSignal(false);
 	const shareRoomPopup = useSignal(false);
-	const thumbnailPreview = useSignal<string | null>(null);
 
 	const readyPublish = useSignal(false);
 	const isPublishing = useSignal(false);
@@ -280,14 +281,10 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 	const publishErrorMessage = useSignal<string | null>(null);
 	const githubPRUrl = useSignal<string | null>(null);
 	const publishOutcome = useSignal<"new" | "updated" | "unchanged" | "reopened" | "closed_updated">("new");
-	const publishFormTitle = useSignal<string | null>(null);
-	const publishFormAuthor = useSignal<string | null>(null);
-	const publishFormDescription = useSignal("");
-	const publishFormControls = useSignal("");
+	const publishForm = useSignal<PublishForm | null>(null);
+	const publishProblems = useSignal<FormProblems>({});
 	
 	const githubState = useSignal<GithubState | undefined>(undefined)
-	
-	let hasError = false;
 	
 	useSignalEffect(() => {
 		githubState.value = getGithubStateFromCookie()
@@ -373,61 +370,12 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 		publishDropdown.value
 	);
 
-	const handleFileDrop = (e: DragEvent) => {
-		e.preventDefault();
-		const file = e.dataTransfer?.files[0];
-		if (file) {
-			handleFileUpload(file);
-		} else {
-			displayError("thumbnail", "Please upload a valid image file.");
-		}
-	};
-
-	const handleFileChange = (e: Event) => {
-		const file = (e.target as HTMLInputElement).files?.[0];
-		if (file) {
-			handleFileUpload(file);
-		} else {
-			displayError("thumbnail", "Please upload a valid image file.");
-		}
-	};
-
-	const handleFileUpload = (file: File) => {
-		if (file && file.type.startsWith("image/")) {
-			const reader = new FileReader();
-			reader.onload = (event) => {
-				thumbnailPreview.value = event.target?.result as string;
-				clearError("thumbnail");
-			};
-			reader.readAsDataURL(file);
-		} else {
-			displayError("thumbnail", "Please upload a valid image file.");
-		}
-	};
-
-	const displayError = (fieldId: string, message: string) => {
-		const errorElement = document.getElementById(`error-${fieldId}`);
-		if (errorElement) {
-			errorElement.textContent = message;
-			errorElement.style.display = 'block';
-			errorElement.style.color = 'red';
-		}
-	};
-
-	const handleError = (field: string, condition: any, message: string) => {
-		if (condition) {
-			displayError(field, message);
-			hasError = true;
-		}
-	};
-
-	const clearError = (fieldId: string) => {
-		const errorElement = document.getElementById(`error-${fieldId}`);
-		if (errorElement) {
-			errorElement.style.display = 'none';
-			errorElement.textContent = '';
-		}
-	};
+	useSignalEffect(() => {
+		if (!publishDropdown.value || !readyPublish.value || publishForm.peek()) return;
+		const state = props.persistenceState.peek();
+		const name = state.kind === "PERSISTED" && typeof state.game === "object" ? state.game.name : "";
+		publishForm.value = fillForm(codeEditor.peek()?.getCode() ?? "", name, githubState.peek()?.username ?? "");
+	});
 
 	async function validateGameName(gameName: string): Promise<{ valid: boolean; message: string }> {
 		let existingGames: any[] = [];
@@ -475,47 +423,31 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			
 			githubState.value = githubState?.value ?? getGithubStateFromCookie()
 
-			const gameTitleElement = document.getElementById('gameTitle') as HTMLInputElement | null;
-			const authorNameElement = document.getElementById('authorName') as HTMLInputElement | null;
-			const gameDescriptionElement = document.getElementById('gameDescription') as HTMLTextAreaElement | null;
-			const gameControlsDescriptionElement = document.getElementById('gameControlsDescription') as HTMLTextAreaElement | null;
-
-			if (!gameTitleElement || !authorNameElement || !gameDescriptionElement || !gameControlsDescriptionElement) {
-				console.error("Required elements are missing.");
+			const form = publishForm.value;
+			const editor = codeEditor.value;
+			if (!form || !editor) {
+				console.error("Can't publish before the form and the code editor are ready.");
 				return;
 			}
 
-			const gameTitle = gameTitleElement.value.trim();
-			const authorName = authorNameElement.value.trim();
-			const gameDescription = gameDescriptionElement.value.trim();
-			const gameCode = codeEditor.value?.getCode() ?? "";
-			const gameControlsDescription = gameControlsDescriptionElement.value;
+			const gameTitle = form.title.trim();
+			const authorName = form.author.trim();
+			const gameDescription = form.description.trim();
+			const gameControlsDescription = form.howToPlay;
 
-			clearError("gameDescription");
-			clearError("thumbnail");
-			clearError("gameControlsDescription");
-			clearError("gameTitle");
-			clearError("authorName");
-			hasError = false;
-
-			if (!gameTitle) {
-				displayError("gameTitle", "Please enter a game title.");
-				hasError = true;
-			}
-	
-			if (!authorName) {
-				displayError("authorName", "Please enter an author name.");
-				hasError = true;
-			}	
+			publishProblems.value = checkForm(form);
+			if (Object.keys(publishProblems.value).length) return;
 			const { valid, message: gameNameMessage } = await validateGameName(gameTitle);
-			handleError("gameTitle", !valid, gameNameMessage);
-			handleError("gameDescription", !gameDescription, "Please provide a game description.");
-			handleError("gameControlsDescription", !gameControlsDescription, "Please provide game controls description.");
-
-			if (hasError) {
+			if (!valid) {
+				publishProblems.value = { title: gameNameMessage };
 				return;
 			}
- 
+
+			// The review bot wants these at the top of the code
+			const { range, text } = detailsEdit(editor.getCode(), form);
+			editor.replaceTemplate(range, text);
+			const gameCode = editor.getCode();
+
 			if (!githubState.value?.session) {
 				trackFailure("github_publish.failure.token_missing");
 				throw new Error("GitHub access token not found. Please re-authenticate.");
@@ -676,7 +608,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				baseSha = latestCommitSha;
 			}
 
-			const imageBase64 = thumbnailPreview.value || null;
+			const imageBase64 = form.thumbnail;
 			let imageBlobSha = null;
 			try {
 				if (imageBase64) {
@@ -1076,130 +1008,19 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 					{publishDropdown.value && (
 						<div className={styles.publishPopup}>
-							{readyPublish.value && (
-								<>
-									<div className={styles.popupHeader}>
-										<h2>Connected to GitHub</h2>
-										<p className={styles.successMessage}>
-											Awesome! You're now connected to GitHub as {githubState.value?.username}.
-										</p>
-									</div>
-
-									<div className={styles.inputGroup}>
-										<div className={styles.inputField}>
-											<label htmlFor="gameTitle">Game Title</label>
-											{props.persistenceState.value.kind === "PERSISTED" &&
-												props.persistenceState.value.game !== "LOADING" ? (
-												<input
-													id="gameTitle"
-													value={publishFormTitle.value ?? props.persistenceState.value.game.name ?? ""}
-													onInput={(e) => {
-														publishFormTitle.value = (e.currentTarget as HTMLInputElement).value;
-													}}
-													type="text"
-													placeholder="Enter your game title"
-												/>
-											) : (
-												<span>Fetching Name...</span>
-											)}
-											<div id="error-gameTitle" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="authorName">Author Name</label>
-											<input
-												id="authorName"
-												value={publishFormAuthor.value ?? githubState.value?.username ?? ""}
-												onInput={(e) => {
-													publishFormAuthor.value = (e.currentTarget as HTMLInputElement).value;
-												}}
-												type="text"
-												placeholder="Enter author name"
-											/>
-										    <div id="error-authorName" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="gameDescription">About Your Game</label>
-											<textarea
-												id="gameDescription"
-												value={publishFormDescription.value}
-												onInput={(e) => {
-													publishFormDescription.value = (e.currentTarget as HTMLTextAreaElement).value;
-												}}
-												placeholder="Describe the key objectives, gameplay mechanics, and what makes your game unique."
-												rows={4}
-											/>
-											<div id="error-gameDescription" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="gameControlsDescription">How to Play Your Game</label>
-											<textarea
-												id="gameControlsDescription"
-												value={publishFormControls.value}
-												onInput={(e) => {
-													publishFormControls.value = (e.currentTarget as HTMLTextAreaElement).value;
-												}}
-												placeholder="Describe how to play your game here (e.g., controls)..."
-												rows={4}
-											/>
-											<div id="error-gameControlsDescription" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="thumbnailUpload">Game Thumbnail (Optional)</label>
-											<div
-												id="thumbnailUpload"
-												className={styles.dragDropArea}
-												onDragOver={(e) => e.preventDefault()}
-												onDrop={handleFileDrop}
-												onClick={() => document.getElementById("fileInput")?.click()}
-											>
-												<p>Drag and drop your thumbnail image here, or click to upload</p>
-												<input
-													id="fileInput"
-													type="file"
-													accept="image/*"
-													className={styles.fileInput}
-													onChange={handleFileChange}
-												/>
-											</div>
-											{thumbnailPreview.value && (
-												<img
-													src={thumbnailPreview.value}
-													alt="Thumbnail Preview"
-													className={styles.thumbnailPreview}
-												/>
-											)}
-										</div>
-									</div>
-									<div className={styles.buttonGroup}>
-										<Button
-											accent
-											icon={isPublishing.value ? VscLoading : IoPlay}
-											spinnyIcon={isPublishing.value}
-											loading={isPublishing.value}
-											onClick={async () => {
-												try {
-													const game = props.persistenceState.value.kind === 'PERSISTED' && typeof props.persistenceState.value.game === 'object'
-														? props.persistenceState.value.game
-														: null;
-
-													const gameId = game?.id || null;
-													await publishToGithub(
-														githubState,
-														gameId ?? ''
-													);
-												} catch (error) {
-													console.error("Publishing failed:", error);
-												}
-											}}
-										>
-											Publish The Game
-										</Button>
-									</div>
-								</>
+							{readyPublish.value && publishForm.value && (
+								<PublishFormPanel
+									form={publishForm as Signal<PublishForm>}
+									problems={publishProblems}
+									code={codeEditor.value?.getCode() ?? ""}
+									username={githubState.value?.username ?? ""}
+									busy={isPublishing.value}
+									onPublish={() => {
+										const state = props.persistenceState.value;
+										const gameId = state.kind === "PERSISTED" && typeof state.game === "object" ? state.game.id : "";
+										void publishToGithub(githubState, gameId);
+									}}
+								/>
 							)}
 
 							{isPublishing.value && !readyPublish.value && (

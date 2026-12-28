@@ -303,126 +303,43 @@
 	flex-direction: column;
 }
 
-.inputField {
-	margin-bottom: 10px;
-  }
-
-  .inputField label {
-	display: block;
-	text-align: left;
-	margin-bottom: 8px;
-	font-weight: bold;
-  }
-
-  .inputField input,
-  .inputField textarea,
-  .inputField select {
-	width: 100%;
-	padding: 8px;
-	border: 1px solid #ccc;
-	border-radius: 4px;
-	background-color: #f9f9f9;
-	transition: border 0.3s ease;
-	margin-bottom: 8px;
-  }
-  
-  .inputField input:focus,
-  .inputField textarea:focus,
-  .inputField select:focus {
-	border-color: #007bff;
-  }
-
-  .dragDropArea {
-	width: 100%;
-	padding: 15px;
-	border: 2px dashed #ccc;
-	border-radius: 4px;
-	background-color: #f9f9f9;
-	text-align: center;
-	cursor: pointer;
-	transition: background-color 0.3s ease;
-	margin-bottom: 10px;
-  }
-
-.checkboxField {
-	display: flex;
-	align-items: flex-start;
-	margin-bottom: 10px;
-  }
-  
-  .checkboxField input {
-	margin-right: 10px;
-  }
-  
-  .buttonGroup {
-	display: flex;
-	justify-content: flex-end;
-  }
-  .dragDropArea:hover {
-	background-color: #e9e9e9;
-  }
-
-.fileInput {
-	display: none;
-}
-
-.thumbnailPreview {
-	margin-top: 10px;
-	max-width: 100%;
-	height: auto;
-	border-radius: 4px;
-	box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.2);
-  }
-
 .publishPopup {
-	background: var(--accent-dark);
-	color: #ffffff;
+	background: var(--bg-widget);
+	color: var(--fg-widget);
 	z-index: 9;
-	position: absolute;
-	top: 48px;
+	position: fixed;
+	top: 56px;
 	right: 100px;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-	min-width: 320px;
-	max-width: 500px;
+	width: min(480px, calc(100vw - 24px));
+	max-height: calc(100dvh - 68px);
+	overflow-y: auto;
+	box-sizing: border-box;
+	box-shadow: 0 8px 28px #00000059;
+	border: 1px solid var(--border-widget);
 	border-radius: 8px;
 	padding: 20px;
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
-  }
+	text-align: left;
+}
 
-  .publishPopup h2 {
+@media (max-width: 760px) {
+	.publishPopup {
+		right: 12px;
+	}
+}
+
+.publishPopup h2 {
 	margin: 0;
-	font-size: 18px;
-	font-weight: bold;
-	color: #00bc8c;
-	text-align: center;
-  }
-
-  .publishPopup .successMessage {
-	font-size: 14px;
-	margin-top: 5px;
-	color: #8cdba4;
-	text-align: center;
-  }
-  .error {
-    border-color: red;
+	font-size: 1.2rem;
+	color: inherit;
 }
 
-.error-message {
-    color: red !important;
-    font-size: 12px;
-    margin-top: 16px;
-}
-
-.inputGroup {
-	margin-top: 15px;
-}
-
-.buttonGroup {
-	display: flex;
-	justify-content: flex-end;
-	margin-top: 20px;
+.publishPopup .successMessage {
+	color: inherit;
+	font-size: 0.9rem;
+	margin: 5px 0 14px;
 }
 
 .runButtonContainer {
