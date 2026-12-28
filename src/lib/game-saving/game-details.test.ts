@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 // The review bot's own checks, so this fails when the two disagree
-import { validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
+import { extractAboutAndGameplay, extractAuthor, validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
 import { defaultExampleCode } from '../examples'
-import { checkForm, detailsEdit, fillForm, type GameDetails, gameFileSlug, isSafeThumbnailDataUrl, readDetails, readyPublishForm, suggestTags, usedKeys } from './game-details'
+import { checkForm, checkGameCodeForPublish, detailsEdit, fillForm, formatPullRequestBody, type GameDetails, gameFileSlug, isSafeThumbnailDataUrl, maxGameBytes, readDetails, readyPublishForm, suggestTags, usedKeys } from './game-details'
 
 const today = new Date().toISOString().slice(0, 10)
 const details: GameDetails = { title: 'Box Town', author: 'Sam', description: 'Push boxes around town.', tags: ['puzzle', 'retro'], addedOn: today }
@@ -92,8 +92,13 @@ test('suggestions', () => {
 
 test('unsafe game names and thumbnails are rejected', () => {
 	expect(gameFileSlug('Box Town')).toBe('Box-Town')
-	expect(gameFileSlug('Dr. Mario')).toBe('Dr.-Mario')
-	for (const bad of ['', '.', '..', '.hidden', '../evil', 'a/b', 'a\\b', 'foo..bar', 'bad\0name']) {
+	expect(gameFileSlug('Dr. Mario')).toBe('Dr-Mario')
+	expect(gameFileSlug("Cat's Quest!")).toBe('Cats-Quest')
+	expect(gameFileSlug('Box  --  Town')).toBe('Box-Town')
+	for (const slug of ['Box Town', 'Dr. Mario', "Cat's Quest!", '8-bit_Runner']) {
+		expect(`${gameFileSlug(slug)}.js`).toMatch(/^[a-zA-Z0-9_-]+\.js$/)
+	}
+	for (const bad of ['', '!!!', '.', '..', '.hidden', '../evil', 'a/b', 'a\\b', 'foo..bar', 'bad\0name']) {
 		expect(gameFileSlug(bad)).toBeNull()
 	}
 	const form = { ...fillForm('', '', ''), ...details, howToPlay: 'WASD', title: '../evil' }
@@ -104,4 +109,21 @@ test('unsafe game names and thumbnails are rejected', () => {
 	expect(isSafeThumbnailDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false)
 	expect(isSafeThumbnailDataUrl('javascript:alert(1)')).toBe(false)
 	expect(isSafeThumbnailDataUrl('https://example.com/a.png')).toBe(false)
+})
+
+test('PR description and code checks match auto-triage', () => {
+	const body = formatPullRequestBody({
+		author: 'Sam',
+		description: 'Push boxes into goals.',
+		howToPlay: 'WASD to move, J to restart.'
+	})
+	expect(extractAuthor(body)).toBe('Sam')
+	expect(extractAboutAndGameplay(body)).toEqual({
+		about: 'Push boxes into goals.',
+		gameplay: 'WASD to move, J to restart.'
+	})
+
+	expect(checkGameCodeForPublish('// window.location.reload()\n/* fetch("/x") */\nconst x = 1')).toEqual([])
+	expect(checkGameCodeForPublish('window.alert("hi"); fetch("/x")')[0]).toMatch(/window.*alert.*fetch/)
+	expect(checkGameCodeForPublish('a'.repeat(maxGameBytes + 1))[0]).toMatch(/2 MB/)
 })

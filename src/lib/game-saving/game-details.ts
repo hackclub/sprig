@@ -48,12 +48,66 @@ const safeImageDataUrl = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/
 
 export const isSafeThumbnailDataUrl = (value: string): boolean => safeImageDataUrl.test(value)
 
-/** Safe filename slug for games/<slug>.js and games/img/<slug>.png, or null if the title could escape games/ */
+export const maxGameBytes = 2 * 1024 * 1024
+const unsupportedBrowserApis = [
+	{ name: 'document.', pattern: /document\./i },
+	{ name: 'window.', pattern: /window\./i },
+	{ name: 'alert(', pattern: /alert\(/i },
+	{ name: 'fetch(', pattern: /fetch\(/i }
+]
+
+/** Safe ASCII filename slug matching auto-triage's /^[a-zA-Z0-9_-]+\.js$/, or null if unsafe/empty */
 export const gameFileSlug = (title: string): string | null => {
-	const slug = title.trim().replace(/\s+/g, '-')
-	if (!slug || slug.startsWith('.') || slug.includes('/') || slug.includes('\\') || slug.includes('..') || /[\x00-\x1f\x7f]/.test(slug)) return null
-	return slug
+	const trimmed = title.trim()
+	if (!trimmed || trimmed.startsWith('.') || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..') || /[\x00-\x1f\x7f]/.test(trimmed)) return null
+	const slug = trimmed.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').replace(/-+/g, '-').replace(/^[-_]+|[-_]+$/g, '')
+	return slug || null
 }
+
+/** Strips JS comments (while leaving strings/templates intact) for auto-triage API checks */
+const stripJsComments = (code: string): string => {
+	let out = ''
+	for (let i = 0; i < code.length; i++) {
+		const ch = code[i]
+		const next = code[i + 1]
+		if (ch === '/' && next === '/') {
+			const end = code.indexOf('\n', i + 2)
+			i = end < 0 ? code.length : end - 1
+		} else if (ch === '/' && next === '*') {
+			const end = code.indexOf('*/', i + 2)
+			if (end < 0) break
+			i = end + 1
+		} else if (ch === '"' || ch === "'" || ch === '`') {
+			const start = i
+			for (i++; i < code.length; i++) {
+				if (code[i] === '\\') i++
+				else if (code[i] === ch) break
+			}
+			out += code.slice(start, i + 1)
+		} else {
+			out += ch
+		}
+	}
+	return out
+}
+
+/** Checks the same code limits auto-triage enforces before opening a PR */
+export const checkGameCodeForPublish = (code: string): string[] => {
+	const issues: string[] = []
+	if (code.length > maxGameBytes) {
+		issues.push(`Your game is ${(code.length / 1024 / 1024).toFixed(2)} MB. Auto-review caps game files at 2 MB.`)
+	}
+	const stripped = stripJsComments(code)
+	const found = unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name.replace(/[. (]$/, ''))
+	if (found.length > 0) {
+		issues.push(`Auto-review blocks browser APIs in games (${[...new Set(found)].join(', ')}). Remove them before publishing.`)
+	}
+	return issues
+}
+
+/** Formats the PR description in the exact structure auto-triage parses */
+export const formatPullRequestBody = ({ author, description, howToPlay }: Pick<PublishForm, 'author' | 'description' | 'howToPlay'>): string =>
+	`### Author name\nAuthor: ${oneLine(author)}\n\n### About your game\n\n**What is your game about?**\n${description.trim()}\n\n**How do you play your game?**\n${howToPlay.trim()}`
 
 /** Finds real top-level block comments in linear time, ignoring comment-like text inside strings or templates */
 const blockComments = (code: string): { from: number, to: number, body: string }[] => {
@@ -180,7 +234,7 @@ export const fillForm = (code: string, gameName: string, username: string): Publ
 export const checkForm = ({ title, author, description, tags, howToPlay }: PublishForm): FormProblems => ({
 	...!oneLine(title) ? { title: 'Give your game a name.' }
 		: /^(getting[_ ]started|template|my game)$/i.test(title.trim()) ? { title: 'Pick a name of your own.' }
-		: !gameFileSlug(title) ? { title: "Use a name without slashes, '..' or a leading dot." } : {},
+		: !gameFileSlug(title) ? { title: "Use a name with letters or numbers (no slashes, '..' or leading dot)." } : {},
 	...!oneLine(author) ? { author: 'Add your name or a nickname.' }
 		: /^my name$|leo,\s*edits/i.test(author.trim()) ? { author: 'Use your own name or a nickname.' } : {},
 	...!oneLine(description) ? { description: 'Say what your game is about. One sentence is enough.' } : {},

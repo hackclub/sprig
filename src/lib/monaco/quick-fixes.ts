@@ -4,7 +4,6 @@ import { findQuickFixes } from './quick-fix-items'
 
 /** Adds Ctrl/Cmd+. lightbulb fixes for Sprig mistakes */
 export const registerQuickFixes = () => languages.registerCodeActionProvider('javascript', {
-	providedCodeActionKinds: ['quickfix'],
 	provideCodeActions(model, range) {
 		const from = model.getOffsetAt(range.getStartPosition())
 		const to = model.getOffsetAt(range.getEndPosition())
@@ -26,4 +25,4 @@ export const registerQuickFixes = () => languages.registerCodeActionProvider('ja
 		}))
 		return { actions, dispose: () => {} }
 	}
-})
+}, { providedCodeActionKinds: ['quickfix'] })

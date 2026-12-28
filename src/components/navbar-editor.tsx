@@ -19,7 +19,7 @@ import { persist } from "../lib/game-saving/persist";
 import InlineInput from "./design-system/inline-input";
 import { throttle } from "throttle-debounce";
 import PublishFormPanel from "./popups-etc/publish-form";
-import { checkForm, detailsEdit, readyPublishForm, type FormProblems, gameFileSlug, isSafeThumbnailDataUrl, type PublishForm } from "../lib/game-saving/game-details";
+import { checkForm, checkGameCodeForPublish, detailsEdit, readyPublishForm, type FormProblems, formatPullRequestBody, gameFileSlug, isSafeThumbnailDataUrl, type PublishForm } from "../lib/game-saving/game-details";
 import SharePopup from "./popups-etc/share-popup";
 import ShareRoomPopup from "./popups-etc/share-room";
 import { PersistenceStateKind } from "../lib/state";
@@ -513,13 +513,17 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			const yourGithubUsername = githubState.value.username
 			const sanitizedGameTitle = gameFileSlug(gameTitle);
 			if (!sanitizedGameTitle) {
-				publishProblems.value = { title: "Use a name without slashes, '..' or a leading dot." };
+				publishProblems.value = { title: "Use a name with letters or numbers (no slashes, '..' or leading dot)." };
 				return;
+			}
+			const codeIssues = checkGameCodeForPublish(editor.getCode());
+			if (codeIssues.length > 0) {
+				throw new Error(codeIssues.join(" "));
 			}
 			const gamePath = `games/${sanitizedGameTitle}.js`;
 			const imagePath = `games/img/${sanitizedGameTitle}.png`;
 			const prTitle = `[Sprig App] ${gameTitle}`;
-			const prBody = `### Author name\nAuthor: ${authorName}\n\n### About your game\n\n**What is your game about?**\n${gameDescription}\n\n**How do you play your game?**\n${gameControlsDescription}`;
+			const prBody = formatPullRequestBody({ author: authorName, description: gameDescription, howToPlay: gameControlsDescription });
 
 			let openPR: { pullRequest: any; files: any[] } | null = null;
 			if (yourGithubUsername) {

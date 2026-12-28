@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useId, useState } from 'preact/hooks'
 import { IoAdd, IoCheckmark, IoImageOutline } from 'react-icons/io5'
 import { VscLoading } from 'react-icons/vsc'
-import { allowedImageTypes, checkForm, cleanTag, type FormProblems, formatDetails, isSafeThumbnailDataUrl, maxThumbnailBytes, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
+import { allowedImageTypes, checkForm, checkGameCodeForPublish, cleanTag, type FormProblems, formatDetails, isSafeThumbnailDataUrl, maxThumbnailBytes, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
 import Button from '../design-system/button'
 import styles from './publish-form.module.css'
 
@@ -58,6 +58,21 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 		setNewTag('')
 		if (tag && !values.tags.includes(tag)) toggleTag(tag)
 	}
+	const convertToPng = (dataUrl: string): Promise<string> => new Promise((resolve, reject) => {
+		const img = new Image()
+		img.onload = () => {
+			const canvas = document.createElement('canvas')
+			canvas.width = img.naturalWidth
+			canvas.height = img.naturalHeight
+			const ctx = canvas.getContext('2d')
+			if (!ctx) return reject(new Error('Could not create canvas context'))
+			ctx.drawImage(img, 0, 0)
+			resolve(canvas.toDataURL('image/png'))
+		}
+		img.onerror = () => reject(new Error('Could not decode image'))
+		img.src = dataUrl
+	})
+
 	const useImage = (file: File | undefined) => {
 		if (!file) return
 		if (!allowedImageTypes.has(file.type)) {
@@ -72,18 +87,34 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 		reader.onerror = () => {
 			problems.value = { ...problems.value, thumbnail: 'Couldn\'t read that picture.' }
 		}
-		reader.onload = () => {
+		reader.onload = async () => {
 			const result = reader.result
 			if (typeof result !== 'string' || !isSafeThumbnailDataUrl(result)) {
 				problems.value = { ...problems.value, thumbnail: 'Choose a PNG, JPEG, WebP or GIF picture.' }
 				return
 			}
-			update({ thumbnail: result })
+			// Auto-triage expects games/img/<name>.png to be a real PNG
+			if (file.type === 'image/png') {
+				update({ thumbnail: result })
+				return
+			}
+			try {
+				const png = await convertToPng(result)
+				if (!isSafeThumbnailDataUrl(png)) throw new Error('Invalid PNG output')
+				if (png.length > maxThumbnailBytes * 1.4) {
+					problems.value = { ...problems.value, thumbnail: 'Converted PNG is too big. Keep it under 5 MB.' }
+					return
+				}
+				update({ thumbnail: png })
+			} catch {
+				problems.value = { ...problems.value, thumbnail: 'Couldn\'t convert that picture to PNG. Try uploading a PNG.' }
+			}
 		}
 		reader.readAsDataURL(file)
 	}
 
 	const keys = usedKeys(code)
+	const codeIssues = checkGameCodeForPublish(code)
 
 	return (
 		<form
@@ -92,6 +123,7 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 			onSubmit={event => {
 				event.preventDefault()
 				if (busy) return
+				if (codeIssues.length > 0) return
 				if (!left) return onPublish()
 				setShowProblems(true)
 				// Once the messages are there
@@ -172,9 +204,15 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 				<pre>{formatDetails(values)}</pre>
 			</details>
 
+			{codeIssues.length > 0 && (
+				<div class={styles.problem} role='alert'>
+					{codeIssues.map(issue => <p key={issue}>{issue}</p>)}
+				</div>
+			)}
+
 			<footer>
-				<span class={styles.hint} role='status'>{left ? `${left} thing${left === 1 ? '' : 's'} left to fill in` : `Ready to publish as ${username}`}</span>
-				<Button type='submit' accent loading={busy} spinnyIcon={busy} {...busy ? { icon: VscLoading } : {}}>Publish</Button>
+				<span class={styles.hint} role='status'>{codeIssues.length ? 'Fix the code issue above before publishing' : left ? `${left} thing${left === 1 ? '' : 's'} left to fill in` : `Ready to publish as ${username}`}</span>
+				<Button type='submit' accent disabled={codeIssues.length > 0} loading={busy} spinnyIcon={busy} {...busy ? { icon: VscLoading } : {}}>Publish</Button>
 			</footer>
 		</form>
 	)
