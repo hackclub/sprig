@@ -4,7 +4,7 @@ import * as Y from 'yjs'
 import { sprigApi } from '../editor/sprig-api'
 import { findTemplates } from '../editor/templates'
 import { indentRanges } from './fold-ranges'
-import { hasOpenTemplate, isUsefulProblem } from './name-problems'
+import { isUsefulProblem } from './name-problems'
 import { applyChanges, deltaToEdits } from './room-edits'
 import { toMonacoSnippet } from './snippets'
 import { sprigTypes } from './sprig-types'
@@ -45,11 +45,6 @@ test('only names that are certainly wrong are reported', () => {
 	expect(isUsefulProblem({ code: 2304, messageText: "Cannot find name 'playr'." })).toBe(true)
 	expect(isUsefulProblem({ code: 2304, messageText: "Cannot find name 'window'." })).toBe(false)
 	expect(isUsefulProblem({ code: 2339, messageText: "Property 'foo' does not exist on type 'Sprite'." })).toBe(false)
-})
-
-test('a missing backtick is noticed', () => {
-	expect(hasOpenTemplate('map`p.`')).toBe(false)
-	expect(hasOpenTemplate('map`p.\nsetMap(map`p.`)')).toBe(true)
 })
 
 test('half-typed sprites are not drawn', () => {

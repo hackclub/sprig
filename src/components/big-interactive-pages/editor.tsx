@@ -16,6 +16,7 @@ import Help from "../popups-etc/help";
 import ShortcutsDialog from "../popups-etc/shortcuts-dialog";
 import SplitHandle from "../design-system/split-handle";
 import EditorStatus from "../editor-status";
+import ProblemList from "../problem-list";
 import GamePanel from "../game-panel";
 import { appendError, clearLogs } from "../../lib/console-log";
 import { sharedCommands, switchEngineCommand } from "../../lib/page-commands";
@@ -480,6 +481,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 							}
 						}}
 					/>
+					<ProblemList />
 					{errorLog.value.length > 0 && (
 						<div class={styles.errors} role="alert">
 							<button

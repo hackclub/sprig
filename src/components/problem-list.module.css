@@ -1,0 +1,112 @@
+.panel {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	max-height: min(240px, 40%);
+	font-size: 0.9rem;
+	color: var(--fg-panel);
+	background: var(--bg-panel);
+	border-top: 1px solid var(--border-panel);
+}
+
+.header {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px 6px 14px;
+}
+
+.header h2 {
+	margin: 0;
+	font-size: inherit;
+	font-weight: 600;
+	color: inherit;
+}
+
+.count {
+	min-width: 20px;
+	padding: 1px 6px;
+	box-sizing: border-box;
+	border-radius: 10px;
+	font-size: 0.78rem;
+	text-align: center;
+	background: var(--hover);
+}
+
+.header button {
+	display: flex;
+	margin-left: auto;
+	padding: 4px;
+	font-size: 1.1rem;
+	color: inherit;
+	background: none;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.header button:hover,
+.header button:focus-visible {
+	background: var(--hover);
+	outline: none;
+}
+
+.none {
+	margin: 0;
+	padding: 2px 14px 12px;
+}
+
+.list {
+	margin: 0;
+	padding: 0 0 6px;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.list button {
+	width: 100%;
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 6px 14px;
+	font: inherit;
+	line-height: 1.4;
+	text-align: left;
+	color: inherit;
+	background: none;
+	border: none;
+	cursor: pointer;
+}
+
+.list button:hover,
+.list button:focus-visible,
+.list button[aria-current='true'] {
+	background: var(--hover);
+	outline: none;
+}
+
+.list svg {
+	flex: none;
+	margin-top: 2px;
+	font-size: 1.05rem;
+}
+
+.message {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.error {
+	color: var(--error-panel);
+}
+
+.warning {
+	color: var(--warning-panel);
+}
+
+.line {
+	margin-left: auto;
+	white-space: nowrap;
+	opacity: 0.75;
+}

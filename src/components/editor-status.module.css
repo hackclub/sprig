@@ -2,8 +2,8 @@
 	flex: none;
 	display: flex;
 	align-items: stretch;
-	height: 24px;
-	font-size: 0.78rem;
+	height: 32px;
+	font-size: 0.88rem;
 	background: var(--accent-dark);
 	color: var(--fg-on-accent);
 	user-select: none;
@@ -12,8 +12,8 @@
 .item {
 	display: flex;
 	align-items: center;
-	gap: 5px;
-	padding: 0 10px;
+	gap: 7px;
+	padding: 0 14px;
 	white-space: nowrap;
 	font: inherit;
 	color: inherit;
@@ -31,73 +31,24 @@ button.item:focus-visible {
 	outline: none;
 }
 
-.problems {
-	flex: 1;
-	min-width: 0;
-}
-
-.problems :global(svg) {
+.item svg {
 	flex: none;
+	font-size: 1.15em;
 }
 
-.summary {
-	overflow: hidden;
-	text-overflow: ellipsis;
+.hasErrors {
+	font-weight: 600;
+	color: #ffffff;
+	background: #b42318;
 }
 
-.list {
-	inset: auto auto 24px 0;
-	width: min(560px, 100vw);
-	max-height: 40vh;
-	margin: 0;
-	padding: 4px 0;
-	overflow-y: auto;
-	box-sizing: border-box;
-	list-style: none;
-	color: var(--fg-widget);
-	background: var(--bg-widget);
-	border: 1px solid var(--border-widget);
-	box-shadow: 0 2px 8px #00000029;
+button.hasErrors:not(:disabled):hover,
+button.hasErrors:focus-visible {
+	background: #912018;
 }
 
-.list button {
-	width: 100%;
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	padding: 4px 12px;
-	font: inherit;
-	font-size: 0.8rem;
-	text-align: left;
-	color: inherit;
-	background: none;
-	border: none;
-	cursor: pointer;
-}
-
-.list button:hover,
-.list button:focus-visible {
-	background: var(--hover);
-	outline: none;
-}
-
-.list svg {
-	flex: none;
-	align-self: center;
-}
-
-.error {
-	color: var(--error-panel);
-}
-
-.warning {
-	color: var(--warning-panel);
-}
-
-.line {
+.cursor {
 	margin-left: auto;
-	white-space: nowrap;
-	opacity: 0.7;
 }
 
 @media (max-width: 760px) {

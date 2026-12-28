@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks'
+import { goToProblem } from '../lib/editor/problems'
 import { monacoCodeEditor } from '../lib/monaco/adapter'
 import { showProblems } from '../lib/monaco/problems'
 import { connectRoom } from '../lib/monaco/room'
@@ -94,6 +95,9 @@ export default function MonacoEditor(props: EngineProps) {
 				keybindingContext: 'editorTextFocus',
 				run: () => latest.current.onRun()
 			}),
+			// Instead of Monaco's own, which push the code apart to show a message
+			editor.addAction({ id: 'sprig.nextProblem', label: 'Go to next problem', keybindings: [KeyCode.F8], run: () => goToProblem() }),
+			editor.addAction({ id: 'sprig.previousProblem', label: 'Go to previous problem', keybindings: [KeyMod.Shift | KeyCode.F8], run: () => goToProblem(true) }),
 			...commands.filter(({ label }) => label !== 'Run game').map(({ label }, i) => editor.addAction({
 				id: `sprig.command${i}`,
 				label,

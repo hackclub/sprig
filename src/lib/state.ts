@@ -21,7 +21,9 @@ export interface NormalizedError {
 export interface Problem {
 	message: string
 	severity: 'error' | 'warning'
+	/** Both 1-based */
 	line: number
+	column: number
 }
 
 // Editor types
@@ -125,6 +127,7 @@ export const codeEditor = signal<CodeEditor | null>(null)
 export const muted = signal<boolean>(false)
 export const errorLog = signal<NormalizedError[]>([])
 export const problems = signal<Problem[]>([])
+export const problemsOpen = signal(false)
 export const cursorInfo = signal({ line: 1, column: 1, selected: 0, cursors: 1 })
 export const narrowPane = signal<'code' | 'game'>('code')
 export const openEditor = signal<OpenEditor | null>(null)

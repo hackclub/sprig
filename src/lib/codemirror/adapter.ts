@@ -1,4 +1,3 @@
-import { nextDiagnostic } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
 import type { CodeEditor } from '../editor/code-editor'
 import { narrowPane, showCommands } from '../state'
@@ -19,17 +18,13 @@ export const codeMirrorEditor = (view: EditorView): CodeEditor => ({
 		userEvent: 'input.template'
 	}),
 	focus: () => view.focus(),
-	goToLine(line) {
+	goToLine(line, column) {
 		narrowPane.value = 'code'
 		const target = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)))
 		view.dispatch({
-			selection: { anchor: target.from + target.text.length - target.text.trimStart().length },
+			selection: { anchor: target.from + (column ? Math.min(column - 1, target.length) : target.text.length - target.text.trimStart().length) },
 			effects: EditorView.scrollIntoView(target.from, { y: 'center' })
 		})
-		view.focus()
-	},
-	goToNextProblem() {
-		nextDiagnostic(view)
 		view.focus()
 	},
 	foldTemplates: () => foldAllTemplates(view),

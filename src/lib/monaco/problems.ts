@@ -1,7 +1,8 @@
 import { editor, type IDisposable, MarkerSeverity } from 'monaco-editor/editor'
 import { inputKeyProblems } from '../editor/input-keys'
+import { closeTemplates, openTemplateMessage } from '../editor/open-templates'
 import { errorLog, type NormalizedError, problems } from '../state'
-import { hasOpenTemplate, isSyntaxProblem, isUsefulProblem, type NameProblem } from './name-problems'
+import { isSyntaxProblem, isUsefulProblem, type NameProblem } from './name-problems'
 import { parseModel } from './parse'
 import { languageService } from './worker'
 
@@ -71,18 +72,24 @@ export const showProblems = (model: editor.ITextModel): IDisposable => {
 	const lint = async () => {
 		const version = model.getVersionId()
 		const isCurrent = () => !model.isDisposed() && model.getVersionId() === version
-		const syntax = await syntaxMarkers(model)
-		if (!isCurrent()) return
-		if (syntax.length && hasOpenTemplate(model.getValue())) return editor.setModelMarkers(model, 'sprig', syntax)
-
-		const { tree, read } = parseModel(model)
-		const keys = inputKeyProblems(tree, read).map(({ from, to, message }) => markerAt(model, from, to, MarkerSeverity.Warning, message))
-		editor.setModelMarkers(model, 'sprig', [...syntax, ...keys])
-		const others = await typescriptMarkers(model, syntax).catch(error => {
-			console.error('Could not check the code with TypeScript', error)
-			return []
-		})
-		if (isCurrent()) editor.setModelMarkers(model, 'sprig', [...syntax, ...keys, ...others])
+		const { code, open } = closeTemplates(model.getValue())
+		const unclosed = open.map(template => markerAt(model, template.from, template.to, MarkerSeverity.Error, openTemplateMessage(template)))
+		// Positions are the same in both, so whatever is wrong in the copy can be shown in the real code
+		const checked = open.length ? editor.createModel(code, 'plaintext') : model
+		try {
+			const syntax = [...unclosed, ...await syntaxMarkers(checked)]
+			if (!isCurrent()) return
+			const { tree, read } = parseModel(checked)
+			const keys = inputKeyProblems(tree, read).map(({ from, to, message }) => markerAt(model, from, to, MarkerSeverity.Warning, message))
+			editor.setModelMarkers(model, 'sprig', [...syntax, ...keys])
+			const others = await typescriptMarkers(checked, syntax).catch(error => {
+				console.error('Could not check the code with TypeScript', error)
+				return []
+			})
+			if (isCurrent()) editor.setModelMarkers(model, 'sprig', [...syntax, ...keys, ...others])
+		} finally {
+			if (checked !== model) checked.dispose()
+		}
 	}
 	const lintSoon = () => {
 		clearTimeout(timeout)
@@ -94,12 +101,13 @@ export const showProblems = (model: editor.ITextModel): IDisposable => {
 	const onMarkers = editor.onDidChangeMarkers(() => {
 		problems.value = editor.getModelMarkers({ resource: model.uri })
 			.filter(({ severity }) => severity >= MarkerSeverity.Warning)
-			.map(({ message, severity, startLineNumber }) => ({
+			.map(({ message, severity, startLineNumber, startColumn }) => ({
 				message,
 				severity: severity === MarkerSeverity.Error ? 'error' as const : 'warning' as const,
-				line: startLineNumber
+				line: startLineNumber,
+				column: startColumn
 			}))
-			.sort((a, b) => a.line - b.line)
+			.sort((a, b) => a.line - b.line || a.column - b.column)
 	})
 	const stopRuntime = errorLog.subscribe(errors => editor.setModelMarkers(model, 'game', runtimeMarkers(model, errors)))
 

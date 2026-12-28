@@ -3,6 +3,7 @@ import { syntaxTree } from '@codemirror/language'
 import { type EditorState, StateEffect, StateField, type Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { inputKeyProblems } from '../editor/input-keys'
+import { closeTemplates, openTemplateMessage } from '../editor/open-templates'
 import type { SyntaxProblem } from '../engine/syntax-check'
 import { type NormalizedError, type Problem, problems } from '../state'
 
@@ -55,7 +56,8 @@ const readProblems = (state: EditorState): Problem[] => {
 	forEachDiagnostic(state, (diagnostic, from) => found.push({
 		message: diagnostic.message,
 		severity: diagnostic.severity === 'error' ? 'error' : 'warning',
-		line: state.doc.lineAt(from).number
+		line: state.doc.lineAt(from).number,
+		column: from - state.doc.lineAt(from).from + 1
 	}))
 	return found
 }
@@ -67,8 +69,10 @@ export const sprigLint = [
 		const { state } = view
 		// Babel is by far the biggest thing the editor needs, so it loads after everything else
 		const { checkSyntax } = await import('../engine/syntax-check')
-		const problem = checkSyntax(state.doc.toString())
+		const { code, open } = closeTemplates(state.doc.toString())
+		const problem = checkSyntax(code)
 		return [
+			...open.map(template => ({ from: template.from, to: template.to, severity: 'error' as const, source: 'syntax', message: openTemplateMessage(template) })),
 			...(problem ? [syntaxDiagnostic(state.doc, problem)] : []),
 			...inputKeyDiagnostics(state),
 			...state.field(runtimeErrorField)

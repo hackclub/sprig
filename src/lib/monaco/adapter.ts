@@ -19,16 +19,12 @@ export const monacoCodeEditor = (editor: monacoEditor.IStandaloneCodeEditor, mod
 		},
 		replaceTemplate: templates.replace,
 		focus: () => editor.focus(),
-		goToLine(line) {
+		goToLine(line, column) {
 			narrowPane.value = 'code'
 			const lineNumber = Math.max(1, Math.min(model.getLineCount(), line))
-			editor.setPosition({ lineNumber, column: model.getLineFirstNonWhitespaceColumn(lineNumber) || 1 })
-			editor.revealLineInCenter(lineNumber)
+			editor.setPosition({ lineNumber, column: column ?? (model.getLineFirstNonWhitespaceColumn(lineNumber) || 1) })
+			editor.revealLineInCenterIfOutsideViewport(lineNumber)
 			editor.focus()
-		},
-		goToNextProblem() {
-			editor.focus()
-			runCommand('editor.action.marker.next')
 		},
 		foldTemplates: () => runCommand('editor.foldAllMarkerRegions'),
 		format: async () => { await editor.getAction('editor.action.formatDocument')?.run() },

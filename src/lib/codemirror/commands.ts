@@ -1,8 +1,8 @@
 import { toggleComment } from '@codemirror/commands'
 import { unfoldAll } from '@codemirror/language'
-import { nextDiagnostic } from '@codemirror/lint'
 import { gotoLine, openSearchPanel, selectSelectionMatches } from '@codemirror/search'
 import type { EditorView } from '@codemirror/view'
+import { goToProblem } from '../editor/problems'
 import type { Shortcut } from '../shortcuts'
 import { foldAllTemplates } from './folds'
 import { formatDocument } from './format'
@@ -18,7 +18,7 @@ export const editorCommands: Command[] = [
 	{ label: 'Find', keys: 'Mod+F', run: openSearchPanel },
 	{ label: 'Replace', keys: 'Ctrl+H', macKeys: 'Mod+Alt+F', run: openReplacePanel },
 	{ label: 'Go to line', keys: 'Ctrl+G', run: gotoLine },
-	{ label: 'Go to next problem', keys: 'F8', run: nextDiagnostic },
+	{ label: 'Go to next problem', keys: 'F8', run: () => goToProblem() },
 	{ label: 'Comment or uncomment', keys: 'Mod+/', run: toggleComment },
 	{ label: 'Select every match', keys: 'Mod+Shift+L', run: selectSelectionMatches },
 	{ label: 'Fold sprites, maps and tunes', run: foldAllTemplates },

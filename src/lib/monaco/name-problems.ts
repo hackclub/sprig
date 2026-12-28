@@ -14,9 +14,6 @@ export interface NameProblem {
 // From 8000 on they're about types, which plain JavaScript can't have
 export const isSyntaxProblem = ({ code }: NameProblem): boolean => code < 8000
 
-/** With a ` missing, code and sprites trade places and everything after it looks wrong */
-export const hasOpenTemplate = (code: string): boolean => code.split('`').length % 2 === 0
-
 export const isUsefulProblem = ({ code, messageText }: NameProblem): boolean => {
 	const message = typeof messageText === 'string' ? messageText : messageText.messageText
 	return usefulCodes.has(code) && !browserNames.has(message.match(/'([^']+)'/)?.[1] ?? '')

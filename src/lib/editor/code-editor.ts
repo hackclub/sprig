@@ -11,11 +11,11 @@ export interface CodeEditor {
 	getSelection(): FromTo
 	/** Swaps out the whole game. Can be undone. */
 	setCode(code: string): void
-	/** Writes back a change from the open sprite, map, tune or color editor */
+	/** Changes part of the code without moving anything else, like when a sprite is drawn */
 	replaceTemplate(range: FromTo, text: string): void
 	focus(): void
-	goToLine(line: number): void
-	goToNextProblem(): void
+	/** Without a column, the cursor goes to the first letter on the line */
+	goToLine(line: number, column?: number): void
 	foldTemplates(): void
 	format(): Promise<void>
 	showCommands(): void
