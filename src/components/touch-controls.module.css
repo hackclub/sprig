@@ -21,10 +21,12 @@
 	border-radius: 6px;
 	touch-action: none;
 	user-select: none;
+	transition: background-color 100ms var(--ease-out), transform 100ms var(--ease-spring);
 }
 
 .key:active {
 	background: #444444;
+	transform: scale(0.94);
 }
 
 @media (max-width: 760px) {

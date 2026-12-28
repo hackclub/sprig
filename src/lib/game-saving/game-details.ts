@@ -156,6 +156,10 @@ export interface PublishForm extends GameDetails {
 
 export type FormProblems = Partial<Record<'title' | 'author' | 'description' | 'howToPlay' | 'tags' | 'thumbnail', string>>
 
+/** Wait until the editor has code, so Publish cannot start from an empty document. */
+export const readyPublishForm = (code: string | undefined, gameName: string, username: string): PublishForm | null =>
+	code === undefined ? null : fillForm(code, gameName, username)
+
 export const fillForm = (code: string, gameName: string, username: string): PublishForm => {
 	const known = readDetails(code)
 	const title = gameName.trim() || known.title || ''

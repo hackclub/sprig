@@ -12,12 +12,14 @@
 	background: var(--bg-overlay);
 	padding: 60px;
 	outline: none;
+	animation: sprig-fade-in var(--duration-fast) var(--ease-out);
 }
 
 .container {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
+	animation: sprig-modal-in var(--duration-normal) var(--ease-out);
 }
 
 .container.fullsize {
@@ -37,10 +39,12 @@
 	display: block;
 	line-height: 1;
 	cursor: var(--cursor-interactive);
+	transition: color var(--duration-fast) var(--ease-out), transform 100ms var(--ease-out);
 }
   
 .close:hover {
 	color: var(--fg-switch-high);
+	transform: scale(1.08);
 }
   
 .content {

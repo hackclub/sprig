@@ -17,30 +17,42 @@ export default function GalleryGame({ setFilter, filter, show, filename, title, 
 	const gameRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
+		const node = gameRef.current;
+		if (!node || thumbnailUrl) return undefined;
+		let cancelled = false;
 		const observer = new IntersectionObserver(entries => {
-			entries.forEach(async entry => {
-				if (entry.isIntersecting) {
-					const thumbnail = await loadThumbnailUrl(filename)
-					setThumbnailUrl(thumbnail);
-				}
-			})
+			if (!entries.some(entry => entry.isIntersecting)) return;
+			observer.disconnect();
+			loadThumbnailUrl(filename).then(thumbnail => {
+				if (!cancelled) setThumbnailUrl(thumbnail);
+			});
 		}, { threshold: 0.1 });
 
-		observer.observe(gameRef.current!);
+		observer.observe(node);
 		return () => {
-			observer.unobserve(gameRef.current!);
-		}
-	}, []);
+			cancelled = true;
+			observer.disconnect();
+		};
+	}, [filename, thumbnailUrl, show]);
 
 	if (!show) return null;
 
 	const gameUrl = `/gallery/play/${filename}`;
 
+	const openGame = () => window.open(gameUrl, '_blank', 'noopener,noreferrer');
+
 	return (
 		<div
 			ref={gameRef}
 			className="game"
-			onClick={() => window.open(gameUrl, '_blank')}
+			role="link"
+			tabIndex={0}
+			onClick={openGame}
+			onKeyDown={event => {
+				if (event.key !== 'Enter' && event.key !== ' ') return;
+				event.preventDefault();
+				openGame();
+			}}
 		>
 			{tags.includes("tutorial") ? (
 				<span class="badge tutorial">Tutorial</span>
@@ -48,7 +60,11 @@ export default function GalleryGame({ setFilter, filter, show, filename, title, 
 				<span class="badge new">New</span>
 			) : null}
 
-			{thumbnailUrl && <img src={thumbnailUrl} alt="thumbnail" data-loaded='true' /> }
+			<div class="thumbnail-slot">
+				{thumbnailUrl
+					? <img src={thumbnailUrl} alt={`${title} thumbnail`} data-loaded='true' />
+					: <div class="thumbnail-skeleton" aria-hidden="true" />}
+			</div>
 
 			<h3>{title}</h3>
 			<p class="author">by @{author}</p>

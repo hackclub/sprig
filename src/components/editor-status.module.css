@@ -23,12 +23,17 @@
 
 button.item:not(:disabled) {
 	cursor: pointer;
+	transition: background-color var(--duration-fast) var(--ease-out), transform 100ms var(--ease-out);
 }
 
 button.item:not(:disabled):hover,
 button.item:focus-visible {
 	background: #ffffff2e;
 	outline: none;
+}
+
+button.item:not(:disabled):active {
+	transform: scale(0.98);
 }
 
 .item svg {

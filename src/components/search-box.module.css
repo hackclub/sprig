@@ -42,6 +42,12 @@
 	margin: 0;
 	padding: 6px;
 	outline: none;
+	border-radius: 3px;
+	transition: background-color var(--duration-fast) var(--ease-out), transform 100ms var(--ease-out);
+}
+
+.icons button:active:not(:disabled) {
+	transform: scale(0.92);
 }
 
 .icons button:disabled {
@@ -70,10 +76,12 @@
 	background: var(--bg-editor);
 	color: var(--fg-editor);
 	width: 240px;
+	transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .input:focus-within {
 	border-color: var(--accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .input input {

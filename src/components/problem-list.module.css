@@ -7,6 +7,7 @@
 	color: var(--fg-panel);
 	background: var(--bg-panel);
 	border-top: 1px solid var(--border-panel);
+	animation: sprig-slide-up var(--duration-normal) var(--ease-out);
 }
 
 .header {
@@ -83,6 +84,7 @@
 	background: none;
 	border: none;
 	cursor: pointer;
+	transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .list button:hover,

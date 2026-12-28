@@ -18,6 +18,7 @@
 	position: absolute;
 	text-decoration: underline;
 	text-decoration-color: var(--fg-muted-on-accent);
+	transition: text-decoration-color var(--duration-fast) var(--ease-out);
 }
 
 .input:focus {

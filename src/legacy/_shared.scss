@@ -43,8 +43,14 @@ a {
 	border-image-source: url('data:image/svg+xml;utf8,<?xml version="1.0" encoding="UTF-8" ?><svg version="1.1" width="5" height="5" xmlns="http://www.w3.org/2000/svg"><path d="M2 1 h1 v1 h-1 z M1 2 h1 v1 h-1 z M3 2 h1 v1 h-1 z M2 3 h1 v1 h-1 z" fill="' + $button-text-border + '" /></svg>');
 	border-image-outset: 2;
 
+	transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
+
 	&, * {
 	cursor: pointer;    
+	}
+
+	&:active {
+	transform: scale(0.97);
 	}
 
 	&.big {
@@ -185,11 +191,13 @@ a {
 	position: fixed;
 	left: 30px;
 	width: 4rem;
-	bottom: -3.8rem;
-	transition: all 0.5s linear;
+	bottom: 0;
+	transform: translateY(3.8rem);
+	transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: transform;
 
 	&:hover {
-		bottom: 0;
+		transform: translateY(0);
 	}
 	}
 }

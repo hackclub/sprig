@@ -17,6 +17,7 @@ interface ButtonProps {
 	title?: string
 	children?: ComponentChild
 	role?: JSX.HTMLAttributes<HTMLButtonElement>['role']
+	'aria-expanded'?: boolean
 	onClick?: () => void
 }
 
@@ -35,6 +36,7 @@ export default function Button(props: ButtonProps) {
 			type={props.type ?? 'button'}
 			disabled={!!props.disabled || !!props.loading}
 			aria-label={props.label}
+			aria-expanded={props['aria-expanded']}
 			title={props.title ?? props.label}
 			onClick={() => props.onClick?.()}
 		>

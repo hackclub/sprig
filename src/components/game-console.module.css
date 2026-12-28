@@ -63,6 +63,7 @@
 	gap: 8px;
 	padding: 4px 8px;
 	border-bottom: 1px solid var(--border-panel);
+	animation: sprig-fade-in var(--duration-fast) var(--ease-out);
 }
 
 .list .error {

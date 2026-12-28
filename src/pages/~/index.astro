@@ -72,11 +72,19 @@ if (games.length === 0 && unnamedGames.length > 0) {
 				flex-direction: column;
 				gap: 6px;
 				position: relative;
+				transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 			}
 
-			.game:hover {
+			.game:hover,
+			.game:focus-visible {
 				background: var(--accent);
 				color: #ffffff;
+				transform: translateY(-2px);
+				box-shadow: 0 6px 16px #0000001f;
+			}
+
+			.game:active {
+				transform: translateY(0) scale(0.985);
 			}
 
 			.game h3 {
@@ -104,18 +112,23 @@ if (games.length === 0 && unnamedGames.length > 0) {
 				color: var(--fg-muted-on-accent);
 				background: none;
 				border: none;
-				font-size: inherit;
-				display: none;
-				padding: 0;
 				font-size: 18px;
+				opacity: 0;
+				pointer-events: none;
+				padding: 2px;
+				cursor: pointer;
+				transition: opacity var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform 100ms var(--ease-out);
 			}
 
-			.game:hover .delete {
-				display: block;
+			.game:hover .delete,
+			.game:focus-within .delete {
+				opacity: 1;
+				pointer-events: auto;
 			}
 
 			.game .delete:hover {
 				color: #ffffff;
+				transform: scale(1.1);
 			}
 
 			.content h2 {

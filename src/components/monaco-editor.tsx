@@ -29,6 +29,8 @@ const options: monaco.editor.IStandaloneEditorConstructionOptions = {
 	minimap: { enabled: false },
 	stickyScroll: { enabled: true },
 	smoothScrolling: true,
+	renderLineHighlight: 'all',
+	scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
 	mouseWheelZoom: true,
 	renderWhitespace: 'selection',
 	tabCompletion: 'on',
@@ -80,7 +82,13 @@ export default function MonacoEditor(props: EngineProps) {
 				cursors: selections.length
 			}
 		}
-		const fitMinimap = () => editor.updateOptions({ minimap: { enabled: editor.getLayoutInfo().width >= minMinimapWidth } })
+		let minimapEnabled: boolean | undefined
+		const fitMinimap = () => {
+			const next = editor.getLayoutInfo().width >= minMinimapWidth
+			if (next === minimapEnabled) return
+			minimapEnabled = next
+			editor.updateOptions({ minimap: { enabled: next } })
+		}
 		reportCursor()
 		fitMinimap()
 

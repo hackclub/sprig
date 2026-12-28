@@ -19,7 +19,7 @@ import { persist } from "../lib/game-saving/persist";
 import InlineInput from "./design-system/inline-input";
 import { throttle } from "throttle-debounce";
 import PublishFormPanel from "./popups-etc/publish-form";
-import { checkForm, detailsEdit, fillForm, type FormProblems, gameFileSlug, isSafeThumbnailDataUrl, type PublishForm } from "../lib/game-saving/game-details";
+import { checkForm, detailsEdit, readyPublishForm, type FormProblems, gameFileSlug, isSafeThumbnailDataUrl, type PublishForm } from "../lib/game-saving/game-details";
 import SharePopup from "./popups-etc/share-popup";
 import ShareRoomPopup from "./popups-etc/share-room";
 import { PersistenceStateKind } from "../lib/state";
@@ -384,7 +384,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 		if (!publishDropdown.value || !readyPublish.value || publishForm.peek()) return;
 		const state = props.persistenceState.peek();
 		const name = state.kind === "PERSISTED" && typeof state.game === "object" ? state.game.name : "";
-		publishForm.value = fillForm(codeEditor.peek()?.getCode() ?? "", name, githubState.peek()?.username ?? "");
+		const form = readyPublishForm(codeEditor.value?.getCode(), name, githubState.peek()?.username ?? "");
+		if (form) publishForm.value = form;
 	});
 
 	async function validateGameName(gameName: string): Promise<{ valid: boolean; message: string }> {
@@ -1130,6 +1131,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						accent
 						icon={IoChevronDown}
 						label="More ways to run"
+						aria-expanded={showDropdown.value}
 						onClick={() => (showDropdown.value = !showDropdown.value)}
 					/>
 

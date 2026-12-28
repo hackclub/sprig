@@ -66,9 +66,20 @@ body {
 
 	--cursor-interactive: default;
 	--line-height-copy: 1.5;
+
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+	--duration-fast: 120ms;
+	--duration-normal: 180ms;
+	--duration-slow: 280ms;
+	--radius: 6px;
+	--skeleton-base: #e6e8dc;
+	--skeleton-sheen: #f7f8f0;
 }
 
 :root[data-theme='dark'] {
+	--skeleton-base: #2a2a2a;
+	--skeleton-sheen: #383838;
 	--bg-editor: #1f1f1f;
 	--fg-editor: #d4d4d4;
 	--active-line: #2f2f2f;
@@ -109,6 +120,64 @@ body {
 		opacity: 0;
 		transform: translateY(-4px);
 	}
+}
+
+@keyframes sprig-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes sprig-slide-up {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@keyframes sprig-modal-in {
+	from {
+		opacity: 0;
+		transform: scale(0.97) translateY(6px);
+	}
+}
+
+@keyframes sprig-shimmer {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes sprig-menu-in {
+	from {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.96);
+	}
+}
+
+@keyframes sprig-pop-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.98);
+	}
+}
+
+.sprig-skeleton {
+	position: relative;
+	overflow: hidden;
+	background: var(--skeleton-base);
+	border-radius: 4px;
+}
+
+.sprig-skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+	animation: sprig-shimmer 1.3s ease-in-out infinite;
 }
 
 body {
@@ -171,6 +240,15 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+
 	.shake {
 		animation: none;
 	}

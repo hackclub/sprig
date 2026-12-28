@@ -115,7 +115,25 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 					}}
 				/>
 			)}
-			{!ready && !failed && <pre class={styles.loading} aria-label='Loading the code editor'>{room === null ? props.initialCode.slice(0, 4000) : 'Joining the room...'}</pre>}
+			{!failed && (
+				<div
+					class={`${styles.loading} ${ready ? styles.loaded : ''}`}
+					aria-label='Loading the code editor'
+					aria-hidden={ready}
+				>
+					<div class={styles.skeletonLines} aria-hidden='true'>
+						{[62, 48, 76, 35, 58, 84, 42, 68, 52, 74, 30, 60].map((width, i) => (
+							<div key={i} class={styles.skeletonRow}>
+								<span class={styles.skeletonGutter} />
+								<span class={styles.skeletonBar} style={{ width: `${width}%` }} />
+							</div>
+						))}
+					</div>
+					{room !== null && (
+						<div class={styles.joining}>Joining the room...</div>
+					)}
+				</div>
+			)}
 			{failed && (
 				<div class={styles.failed} role='alert'>
 					The code editor didn't load. Check your internet connection and try again.

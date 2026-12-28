@@ -12,7 +12,8 @@ import { keepReplacedFolds } from './folds'
 import { formatCode, whitespaceChanges } from '../editor/format'
 import { createEditorState } from './init'
 import { guideCount } from './indent-guides'
-import { inputKeyDiagnostics, runtimeDiagnostics, runtimeErrorField, setRuntimeErrors, syntaxDiagnostic } from './lint'
+import { closeTemplates } from '../editor/open-templates'
+import { inputKeyDiagnostics, inputKeyDiagnosticsForCode, runtimeDiagnostics, runtimeErrorField, setRuntimeErrors, syntaxDiagnostic } from './lint'
 import { mapTemplateRange } from './open-template'
 import { activeCall, signatureParameters } from './signature-help'
 import { sprigApiByName } from '../editor/sprig-api'
@@ -111,6 +112,13 @@ describe('problems', () => {
 
 	test('warns about buttons Sprig does not have', () => {
 		expect(inputKeyDiagnostics(jsState('onInput("w", f); onInput("x", f); log("x")'))).toMatchObject([{ from: 25, to: 28, severity: 'warning' }])
+	})
+
+	test('still finds bad buttons after an unclosed map', () => {
+		const code = 'const a = map`\n..\nonInput("x", () => {})'
+		expect(inputKeyDiagnosticsForCode(code)).toEqual([])
+		const closed = closeTemplates(code).code
+		expect(inputKeyDiagnosticsForCode(closed)).toMatchObject([{ severity: 'warning', message: expect.stringContaining('"x"') }])
 	})
 })
 

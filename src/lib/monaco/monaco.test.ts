@@ -6,6 +6,7 @@ import { findTemplates } from '../editor/templates'
 import { indentRanges } from './fold-ranges'
 import { isUsefulProblem } from './name-problems'
 import { findQuickFixes } from './quick-fix-items'
+import { shareUndo } from './room-undo'
 import { applyChanges, deltaToEdits } from './room-edits'
 import { toMonacoSnippet } from './snippets'
 import { sprigTypes } from './sprig-types'
@@ -109,5 +110,23 @@ describe('rooms', () => {
 			{ rangeOffset: 2, rangeLength: 0, text: '_' }
 		], null)
 		expect(text.toString()).toBe('first _b last')
+	})
+
+	test('undo and redo go through the shared history', () => {
+		const calls: string[] = []
+		const model = {
+			undo: () => { calls.push('local-undo') },
+			redo: () => { calls.push('local-redo') }
+		}
+		const undoManager = {
+			undo: () => { calls.push('shared-undo') },
+			redo: () => { calls.push('shared-redo') }
+		} as unknown as Y.UndoManager
+		const shared = shareUndo(model, undoManager)
+		model.undo()
+		model.redo()
+		shared.dispose()
+		model.undo()
+		expect(calls).toEqual(['shared-undo', 'shared-redo', 'local-undo'])
 	})
 })

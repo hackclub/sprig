@@ -75,7 +75,8 @@ export const showProblems = (model: editor.ITextModel): IDisposable => {
 		const { code, open } = closeTemplates(model.getValue())
 		const unclosed = open.map(template => markerAt(model, template.from, template.to, MarkerSeverity.Error, openTemplateMessage(template)))
 		// Positions are the same in both, so whatever is wrong in the copy can be shown in the real code
-		const checked = open.length ? editor.createModel(code, 'plaintext') : model
+		// JavaScript, so TypeScript still checks the closed copy. Positions match the real code.
+		const checked = open.length ? editor.createModel(code, 'javascript') : model
 		try {
 			const syntax = [...unclosed, ...await syntaxMarkers(checked)]
 			if (!isCurrent()) return

@@ -1,5 +1,6 @@
 import { type Diagnostic, forEachDiagnostic, linter, lintGutter, setDiagnosticsEffect } from '@codemirror/lint'
 import { syntaxTree } from '@codemirror/language'
+import { parser } from '@lezer/javascript'
 import { type EditorState, StateEffect, StateField, type Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { inputKeyProblems } from '../editor/input-keys'
@@ -31,6 +32,10 @@ export const syntaxDiagnostic = (doc: Text, problem: SyntaxProblem): Diagnostic 
 	if (from === to && from > line.from) from--
 	return { from, to, severity: 'error', source: 'syntax', message: problem.message }
 }
+
+export const inputKeyDiagnosticsForCode = (code: string): Diagnostic[] =>
+	inputKeyProblems(parser.parse(code), (from, to) => code.slice(from, to))
+		.map(problem => ({ ...problem, severity: 'warning', source: 'sprig' }))
 
 export const inputKeyDiagnostics = (state: EditorState): Diagnostic[] =>
 	inputKeyProblems(syntaxTree(state), (from, to) => state.sliceDoc(from, to))
@@ -74,7 +79,7 @@ export const sprigLint = [
 		return [
 			...open.map(template => ({ from: template.from, to: template.to, severity: 'error' as const, source: 'syntax', message: openTemplateMessage(template) })),
 			...(problem ? [syntaxDiagnostic(state.doc, problem)] : []),
-			...inputKeyDiagnostics(state),
+			...inputKeyDiagnosticsForCode(code),
 			...state.field(runtimeErrorField)
 		]
 	}, {

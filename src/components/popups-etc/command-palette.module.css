@@ -43,6 +43,7 @@
 	font-size: 0.875rem;
 	border-radius: 4px;
 	cursor: pointer;
+	transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
 .palette li[aria-selected='true'] {

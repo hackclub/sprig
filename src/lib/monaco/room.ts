@@ -2,6 +2,7 @@ import { editor as monacoEditor, type IDisposable, KeyCode, KeyMod } from 'monac
 import * as Y from 'yjs'
 import type { Room } from '../room'
 import { applyChanges, deltaToEdits } from './room-edits'
+import { shareUndo } from './room-undo'
 import { rangeOf } from './templates'
 
 const colorCount = 6
@@ -149,6 +150,7 @@ export const connectRoom = (editor: monacoEditor.IStandaloneCodeEditor, model: m
 			keybindingContext: 'editorTextFocus',
 			run: () => { undoManager.redo() }
 		}),
+		shareUndo(model, undoManager),
 		showCursors(editor, model, room)
 	]
 

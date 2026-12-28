@@ -6,10 +6,18 @@
 
 .container :global(.sprig-template) {
 	padding: 2px 4px 2px 0;
-	border-radius: 0 3px 3px 0;
+	border-radius: 0 4px 4px 0;
 	color: #ffffff !important;
 	background-color: var(--accent);
 	cursor: pointer;
+	box-shadow: 0 1px 0 #00000024;
+	transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.container :global(.sprig-template:hover) {
+	background-color: var(--accent-dark);
+	filter: brightness(1.06);
+	box-shadow: 0 2px 6px #00000033;
 }
 
 /* The preview in front of the name, which together look like one button */

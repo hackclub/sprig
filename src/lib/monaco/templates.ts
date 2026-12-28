@@ -103,6 +103,15 @@ export const showTemplates = (editor: monacoEditor.IStandaloneCodeEditor, model:
 	let replacing = false
 	let lastReplaced = 0
 	let pressed: TemplateRange | undefined
+	let decorateFrame = 0
+
+	const scheduleDecorate = () => {
+		if (decorateFrame) return
+		decorateFrame = requestAnimationFrame(() => {
+			decorateFrame = 0
+			if (!model.isDisposed()) buttons.set(decorate(model))
+		})
+	}
 
 	const read = (from: number, to: number) => model.getValueInRange(rangeOf(model, { from, to }))
 	const open = (template: TemplateRange | undefined) => template && openTemplate(model.getValue(), template)
@@ -116,7 +125,7 @@ export const showTemplates = (editor: monacoEditor.IStandaloneCodeEditor, model:
 
 	const disposables = [
 		model.onDidChangeContent(() => {
-			buttons.set(decorate(model))
+			scheduleDecorate()
 			const range = openRange.getRange(0)
 			if (replacing || !openEditor.peek()) return
 			const offsets = range && offsetsOf(model, range)
@@ -168,6 +177,7 @@ export const showTemplates = (editor: monacoEditor.IStandaloneCodeEditor, model:
 			replacing = false
 		},
 		dispose() {
+			cancelAnimationFrame(decorateFrame)
 			stopTracking()
 			editor.getContainerDomNode().removeEventListener('click', onClick)
 			for (const disposable of disposables) disposable.dispose()

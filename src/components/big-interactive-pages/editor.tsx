@@ -83,6 +83,12 @@ const minCodeAreaWidth = 280;
 const minHelpAreaHeight = 80;
 const minScreenAreaHeight = 120;
 
+const saveMemory = debounce(250, (code: string) => {
+	try {
+		localStorage.setItem("sprigMemory", code);
+	} catch {}
+});
+
 const savePaneSize = (name: string, size: number | null) => {
 	document.cookie = `${name}=${size ?? ""};path=/;max-age=${size === null ? 0 : 60 * 60 * 24 * 365}`;
 };
@@ -361,6 +367,21 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 
 	// Disable native save shortcut
 	useEffect(() => {
+		const flushMemory = () => {
+			if (persistenceState.peek().kind !== PersistenceStateKind.IN_MEMORY) return;
+			const code = codeEditor.peek()?.getCode();
+			if (code === undefined) return;
+			try {
+				localStorage.setItem("sprigMemory", code);
+			} catch {}
+		};
+		window.addEventListener("pagehide", flushMemory);
+		return () => {
+			saveMemory.cancel();
+			window.removeEventListener("pagehide", flushMemory);
+		};
+	}, []);
+	useEffect(() => {
 		if(!isNewSaveStrat.value){
 			const handler = (event: KeyboardEvent) => {
 				if (event.key === "s" && (event.metaKey || event.ctrlKey)) {
@@ -460,6 +481,9 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 						}}
 						onRun={onRun}
 						onChange={() => {
+							// Switching editors clears the current one while the old editor can still fire
+							const code = codeEditor.value?.getCode();
+							if (code === undefined) return;
 							// Everything that shows the save state renders again when it changes, so
 							// leave it alone while it is already up to date
 							const state = persistenceState.value;
@@ -468,16 +492,13 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 								if (!state.stale || state.cloudSaveState !== "SAVING")
 									persistenceState.value = { ...state, stale: true, cloudSaveState: "SAVING" };
 								if (!isNewSaveStrat.value)
-									saveGame(persistenceState, codeEditor.value!.getCode(), sessionId);
+									saveGame(persistenceState, code, sessionId);
 							} else if (!state.stale) {
 								persistenceState.value = { ...state, stale: true };
 							}
 
 							if (persistenceState.value.kind === PersistenceStateKind.IN_MEMORY) {
-								localStorage.setItem(
-									"sprigMemory",
-									codeEditor.value!.getCode()
-								);
+								saveMemory(code);
 							}
 						}}
 					/>

@@ -37,6 +37,17 @@
 	background: none;
 	border: none;
 	cursor: pointer;
+	border-radius: 4px;
+	transition: background-color var(--duration-fast) var(--ease-out), transform 100ms var(--ease-out);
+}
+
+.close:hover,
+.close:focus-visible {
+	background: var(--hover);
+}
+
+.close:active {
+	transform: scale(0.92);
 }
 
 .groups {

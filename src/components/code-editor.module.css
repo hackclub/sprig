@@ -5,14 +5,66 @@
 .loading {
 	position: absolute;
 	inset: 0;
-	margin: 0;
-	padding: 4px 0 0 64px;
 	overflow: hidden;
-	font-family: var(--font-code);
-	font-size: 14px;
-	line-height: 21px;
-	color: var(--line-number);
 	background: var(--bg-editor);
+	transition: opacity var(--duration-normal) var(--ease-out);
+}
+
+.loaded {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.skeletonLines {
+	position: absolute;
+	inset: 0;
+	padding: 8px 24px 0 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+
+.skeletonRow {
+	display: flex;
+	align-items: center;
+	gap: 22px;
+	height: 12px;
+}
+
+.skeletonGutter,
+.skeletonBar {
+	position: relative;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--skeleton-base);
+	overflow: hidden;
+}
+
+.skeletonGutter {
+	flex: none;
+	width: 24px;
+}
+
+.skeletonGutter::after,
+.skeletonBar::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+	animation: sprig-shimmer 1.3s ease-in-out infinite;
+}
+
+.joining {
+	position: absolute;
+	left: 18px;
+	bottom: 16px;
+	padding: 6px 10px;
+	font-family: var(--font-code);
+	font-size: 13px;
+	color: var(--fg-editor);
+	background: color-mix(in srgb, var(--bg-editor) 88%, var(--accent));
+	border-radius: 6px;
+	animation: sprig-fade-in var(--duration-normal) var(--ease-out);
 }
 
 .failed {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 // The review bot's own checks, so this fails when the two disagree
 import { validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
 import { defaultExampleCode } from '../examples'
-import { checkForm, detailsEdit, fillForm, type GameDetails, gameFileSlug, isSafeThumbnailDataUrl, readDetails, suggestTags, usedKeys } from './game-details'
+import { checkForm, detailsEdit, fillForm, type GameDetails, gameFileSlug, isSafeThumbnailDataUrl, readDetails, readyPublishForm, suggestTags, usedKeys } from './game-details'
 
 const today = new Date().toISOString().slice(0, 10)
 const details: GameDetails = { title: 'Box Town', author: 'Sam', description: 'Push boxes around town.', tags: ['puzzle', 'retro'], addedOn: today }
@@ -64,6 +64,12 @@ test('examples are not taken for real details', () => {
 	expect(readDetails(defaultExampleCode)).toEqual({})
 	expect(readDetails('foo()')).toEqual({})
 	expect(fillForm(defaultExampleCode, 'Maze Runner', 'sam')).toMatchObject({ title: 'Maze Runner', author: 'sam', tags: ['maze'], addedOn: today })
+})
+
+test('publish waits for the editor instead of filling from empty code', () => {
+	expect(readyPublishForm(undefined, 'Maze Runner', 'sam')).toBeNull()
+	expect(readyPublishForm('/*\n@title: Keep Me\n@author: sam\n@description: A maze.\n@tags: maze\n*/\n', 'Maze Runner', 'sam'))
+		.toMatchObject({ title: 'Maze Runner', author: 'sam', description: 'A maze.', tags: ['maze'] })
 })
 
 test('old dates are replaced', () => {

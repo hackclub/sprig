@@ -45,6 +45,7 @@
 
 .light.on {
 	background: #2fb344;
+	box-shadow: 0 0 0 3px #2fb34433;
 }
 
 .header button {
@@ -55,12 +56,20 @@
 	border: none;
 	border-radius: 5px;
 	cursor: pointer;
-	transition: background 100ms;
+	transition: background var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-spring), color var(--duration-fast) var(--ease-out);
+}
+
+.header button:hover:not(:disabled) svg {
+	transform: scale(1.08);
 }
 
 .header button:hover:not(:disabled),
 .header button:focus-visible {
 	background: var(--hover);
+}
+
+.header button:active:not(:disabled) {
+	transform: scale(0.92);
 }
 
 .header button:disabled {
@@ -72,6 +81,7 @@
 	display: block;
 	width: 16px;
 	height: 16px;
+	transition: transform var(--duration-fast) var(--ease-spring);
 }
 
 /* The circuit board of the handheld, with its screen in the middle */
@@ -146,6 +156,10 @@
 
 .idle:hover svg {
 	transform: scale(1.12);
+}
+
+.idle:active svg {
+	transform: scale(0.96);
 }
 
 @media (max-width: 760px) {
