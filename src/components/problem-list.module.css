@@ -24,13 +24,19 @@
 	color: inherit;
 }
 
-.count {
-	min-width: 20px;
-	padding: 1px 6px;
-	box-sizing: border-box;
+.counts {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.countBadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 1px 7px;
 	border-radius: 10px;
 	font-size: 0.78rem;
-	text-align: center;
 	background: var(--hover);
 }
 

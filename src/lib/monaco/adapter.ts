@@ -27,6 +27,10 @@ export const monacoCodeEditor = (editor: monacoEditor.IStandaloneCodeEditor, mod
 			editor.focus()
 		},
 		foldTemplates: () => runCommand('editor.foldAllMarkerRegions'),
+		openGoToLine() {
+			editor.focus()
+			runCommand('editor.action.gotoLine')
+		},
 		format: async () => { await editor.getAction('editor.action.formatDocument')?.run() },
 		showCommands() {
 			editor.focus()

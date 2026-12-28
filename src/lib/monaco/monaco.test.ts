@@ -5,10 +5,11 @@ import { sprigApi } from '../editor/sprig-api'
 import { findTemplates } from '../editor/templates'
 import { indentRanges } from './fold-ranges'
 import { isUsefulProblem } from './name-problems'
+import { findQuickFixes } from './quick-fix-items'
 import { applyChanges, deltaToEdits } from './room-edits'
 import { toMonacoSnippet } from './snippets'
 import { sprigTypes } from './sprig-types'
-import { isDrawable } from './thumbnails'
+import { isDrawable, templateDimensions } from './thumbnails'
 
 test('types cover everything Sprig provides', () => {
 	for (const { name, description } of sprigApi) {
@@ -52,6 +53,25 @@ test('half-typed sprites are not drawn', () => {
 	expect(isDrawable('\n00\n.')).toBe(false)
 	expect(isDrawable('0?')).toBe(false)
 	expect(isDrawable('')).toBe(false)
+})
+
+test('template dimensions detect uneven rows', () => {
+	expect(templateDimensions('\n000\n.3.')).toEqual({ width: 3, height: 2, uneven: false })
+	expect(templateDimensions('\n00\n...')).toEqual({ width: 3, height: 2, uneven: true })
+	expect(templateDimensions('   ')).toBeNull()
+})
+
+test('quick fixes close open templates and fix invalid input keys', () => {
+	const openCode = 'const a = map`\np.\n.g\nsetMap(a)'
+	const openFixes = findQuickFixes(openCode, parser.parse(openCode), 10, 14)
+	expect(openFixes).toHaveLength(1)
+	expect(openFixes[0]).toMatchObject({ title: 'Close this map with `', text: '`', isPreferred: true })
+	expect(openCode.slice(0, openFixes[0]!.from) + openFixes[0]!.text + openCode.slice(openFixes[0]!.to)).toBe('const a = map`\np.\n.g`\nsetMap(a)')
+
+	const keyCode = "onInput('x', () => {})"
+	const keyFixes = findQuickFixes(keyCode, parser.parse(keyCode), 9, 10)
+	expect(keyFixes.map(fix => fix.text)).toEqual(["'w'", "'s'", "'a'", "'d'", "'i'", "'j'", "'k'", "'l'"])
+	expect(findQuickFixes("onInput('w', () => {})", parser.parse("onInput('w', () => {})"), 9, 10)).toEqual([])
 })
 
 describe('rooms', () => {

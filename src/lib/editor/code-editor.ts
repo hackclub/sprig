@@ -16,6 +16,7 @@ export interface CodeEditor {
 	focus(): void
 	/** Without a column, the cursor goes to the first letter on the line */
 	goToLine(line: number, column?: number): void
+	openGoToLine(): void
 	foldTemplates(): void
 	format(): Promise<void>
 	showCommands(): void

@@ -1,7 +1,44 @@
-import { palette } from '../../../engine/src/base'
+import { palette, rgbaToHex } from '../../../engine/src/base'
 import { bitmapTextToImageData } from '../../../engine/src/image-data/bitmap'
 
 const colors = new Map(palette)
+
+export interface TemplateDimensions {
+	width: number
+	height: number
+	uneven: boolean
+}
+
+export const templateDimensions = (text: string): TemplateDimensions | null => {
+	const trimmed = text.trim()
+	if (!trimmed) return null
+	const rows = trimmed.split('\n').map(row => row.trim())
+	const width = Math.max(...rows.map(row => row.length))
+	return width > 0 ? { width, height: rows.length, uneven: rows.some(row => row.length !== width) } : null
+}
+
+/** Draws a crisp color swatch PNG for markdown hovers (with a subtle checkerboard for transparent) */
+export const colorSwatch = (key: string, size = 32): { image: string, hex: string } | null => {
+	const rgba = colors.get(key)
+	if (!rgba) return null
+	const canvas = document.createElement('canvas')
+	canvas.width = size
+	canvas.height = size
+	const context = canvas.getContext('2d')!
+	if (rgba[3] < 255) {
+		const step = size / 4
+		for (let y = 0; y < 4; y++) {
+			for (let x = 0; x < 4; x++) {
+				context.fillStyle = (x + y) % 2 === 0 ? '#ffffff' : '#d0d0d0'
+				context.fillRect(x * step, y * step, step, step)
+			}
+		}
+	}
+	context.fillStyle = `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${rgba[3] / 255})`
+	context.fillRect(0, 0, size, size)
+	const hex = rgba[3] === 255 ? rgbaToHex(rgba).slice(0, 7) : rgbaToHex(rgba)
+	return { image: canvas.toDataURL(), hex }
+}
 
 /** The engine throws on sprites that are halfway through being typed, so check first */
 export const isDrawable = (text: string): boolean => {

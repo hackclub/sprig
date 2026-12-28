@@ -1,3 +1,4 @@
+import { gotoLine } from '@codemirror/search'
 import { EditorView } from '@codemirror/view'
 import type { CodeEditor } from '../editor/code-editor'
 import { narrowPane, showCommands } from '../state'
@@ -28,6 +29,10 @@ export const codeMirrorEditor = (view: EditorView): CodeEditor => ({
 		view.focus()
 	},
 	foldTemplates: () => foldAllTemplates(view),
+	openGoToLine() {
+		view.focus()
+		gotoLine(view)
+	},
 	format: () => formatDocument(view),
 	showCommands: () => { showCommands.value = true }
 })

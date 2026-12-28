@@ -3,7 +3,7 @@ import type { FromTo } from '../editor/code-editor'
 import { isTemplateIntact, openTemplate, type TemplateRange, updateOpenTemplate } from '../editor/templates'
 import { type EditorKind, openEditor } from '../state'
 import { parseModel } from './parse'
-import { spriteClass, spriteImage, swatchClass } from './thumbnails'
+import { colorSwatch, spriteClass, spriteImage, swatchClass, templateDimensions } from './thumbnails'
 
 type Model = monacoEditor.ITextModel
 
@@ -62,11 +62,31 @@ export const registerTemplateHover = () => languages.registerHoverProvider('java
 	provideHover(model, position) {
 		const { templates, read } = parseModel(model)
 		const offset = model.getOffsetAt(position)
-		const sprite = templates.find(({ kind, nameFrom, nameTo }) => kind === 'bitmap' && nameFrom <= offset && offset <= nameTo)
-		const image = sprite && spriteImage(read(sprite.from, sprite.to), 8)
-		return sprite && image
-			? { range: rangeOf(model, { from: sprite.nameFrom, to: sprite.nameTo }), contents: [{ value: `![Sprite](${image})` }] }
-			: null
+		const template = templates.find(({ nameFrom, nameTo }) => nameFrom <= offset && offset <= nameTo)
+		if (!template) return null
+		const range = rangeOf(model, { from: template.nameFrom, to: template.nameTo })
+		const text = read(template.from, template.to)
+
+		if (template.kind === 'bitmap') {
+			const image = spriteImage(text, 8)
+			const size = templateDimensions(text)
+			const contents: { value: string }[] = []
+			if (image) contents.push({ value: `![Sprite](${image})` })
+			if (size) contents.push({ value: size.uneven ? `**${size.width}×${size.height} bitmap** (rows have different widths)` : `**${size.width}×${size.height} bitmap**` })
+			return contents.length ? { range, contents } : null
+		}
+		if (template.kind === 'map') {
+			const size = templateDimensions(text)
+			if (!size) return null
+			return { range, contents: [{ value: size.uneven ? `**${size.width}×${size.height} map** (rows have different widths)` : `**${size.width}×${size.height} map**` }] }
+		}
+		if (template.kind === 'palette') {
+			const swatch = colorSwatch(text)
+			if (!swatch) return null
+			const label = text === '.' ? 'transparent' : `\`${swatch.hex}\``
+			return { range, contents: [{ value: `![Color](${swatch.image}) **color \`${text}\`** — ${label}` }] }
+		}
+		return null
 	}
 })
 

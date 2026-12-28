@@ -20,6 +20,8 @@ export interface OpenTemplate {
 	/** From the start of the name to the end of what's in it on that line */
 	from: number
 	to: number
+	/** Where a closing ` belongs */
+	insertAt: number
 	kind: string
 }
 
@@ -64,7 +66,7 @@ export const closeTemplates = (code: string): { code: string, open: OpenTemplate
 		}
 		const last = contentEnd(code, from, kind)
 		const lineLength = code.slice(from, last).indexOf('\n')
-		open.push({ from: code.lastIndexOf(kind, from), to: lineLength < 0 ? last : from + lineLength, kind })
+		open.push({ from: code.lastIndexOf(kind, from), to: lineLength < 0 ? last : from + lineLength, insertAt: last, kind })
 		if (last === from) replace(from - 1, ' ')
 		else replace(last - 1, '`')
 		tokens.lastIndex = last

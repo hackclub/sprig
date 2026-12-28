@@ -11,6 +11,7 @@ import { registerCompletions } from './completions'
 import { registerFolding } from './folding'
 import { registerFormatting } from './formatting'
 import { gameLanguage } from './language'
+import { registerQuickFixes } from './quick-fixes'
 import { sprigTypes } from './sprig-types'
 import { registerTemplateHover } from './templates'
 
@@ -49,6 +50,7 @@ javascriptDefaults.setEagerModelSync(true)
 registerCompletions()
 registerFolding()
 registerFormatting()
+registerQuickFixes()
 registerTemplateHover()
 
 export { monaco }

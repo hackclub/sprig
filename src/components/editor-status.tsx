@@ -25,10 +25,15 @@ export default function EditorStatus() {
 				<span>{summary || 'No problems'}</span>
 			</button>
 
-			<div class={`${styles.item} ${styles.cursor}`}>
+			<button
+				type='button'
+				class={`${styles.item} ${styles.cursor}`}
+				title='Go to line (Ctrl+G)'
+				onClick={() => codeEditor.value?.openGoToLine()}
+			>
 				Ln {line}, Col {column}
 				{cursors > 1 ? ` (${cursors} cursors)` : selected ? ` (${selected} selected)` : ''}
-			</div>
+			</button>
 			<button type='button' class={styles.item} onClick={() => codeEditor.value?.showCommands()} title='All commands (F1)'>
 				<FaRegKeyboard />
 				<span class={styles.wide}>Commands</span>
