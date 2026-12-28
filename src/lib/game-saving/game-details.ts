@@ -83,8 +83,8 @@ export const readDetails = (code: string): Partial<GameDetails> => {
 	}
 }
 
-// One line each, and nothing that could end the comment
-const oneLine = (text: string) => text.replaceAll('*/', '').replace(/\s+/g, ' ').trim()
+// One line each, and nothing that could end the comment. Taking the */ out could leave a new one behind, like in **//
+const oneLine = (text: string) => text.replaceAll('*/', '* /').replace(/\s+/g, ' ').trim()
 
 export const formatDetails = ({ title, author, description, tags, addedOn }: GameDetails): string => `/*
 @title: ${oneLine(title)}

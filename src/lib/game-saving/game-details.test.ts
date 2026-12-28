@@ -39,6 +39,13 @@ describe('writing details', () => {
 		expect(result).toContain("@tags: ['dont', '8-bit']")
 	})
 
+	test('no field can end the comment early', () => {
+		for (const text of ['x **// alert(1) /*', 'x ***/// alert(1)', 'x *\n/ alert(1)', 'x **/ / alert(1)']) {
+			const result = write('foo()', { ...details, title: text, author: text, description: text, tags: [text] })
+			expect(result.indexOf('*/')).toBe(result.indexOf('*/\n\nfoo()'))
+		}
+	})
+
 	test('the code and other comments stay', () => {
 		expect(write('/* mine */\n/*\n@title: Old\n\nThanks to Kim\n*/\nfoo()')).toMatch(/\*\/\n\n\/\* mine \*\/\n\n\/\*\nThanks to Kim\n\*\/\nfoo\(\)$/)
 		expect(write(defaultExampleCode)).not.toContain('First time?')
