@@ -6,18 +6,18 @@
 @addedOn: 2026-12-27
 */
 let p = "p", b = "b", w = "w", e = "e", l = "l", s = "s", g = "g";
-let big = false, grav = 1, lvl = 0;
+let big = false, grav = 1, lvl = 0, won = false;
 
 setLegend(
   [p, bitmap`
     ................
+    .....000000.....
+    ....00000000....
+    ....00110110....
+    ....00110110....
+    ....00000000....
+    .....000000.....
     ................
-    .....000000.....
-    ....00000000....
-    ....00110110....
-    ....00110110....
-    ....00000000....
-    .....000000.....
     ................
     ................
     ................
@@ -206,34 +206,55 @@ let maps = [
     wwwwwwwwwwww`
 ];
 
-setSolids([p, b, w, g]);
+setSolids([w, g]);
 
 function me() {
   return getFirst(p) || getFirst(b);
 }
 
+function isBlocked(x, y) {
+  if (x < 0 || y < 0 || x >= 12 || y >= 6) return true;
+  let tiles = getTile(x, y);
+  return tiles.some(t => t.type == w || t.type == g);
+}
+
+function showHud() {
+  clearText();
+  if (won) {
+    addText("YOU WIN! GG!", { x: 2, y: 2 });
+  } else {
+    addText("LVL " + (lvl + 1) + "/9", { x: 1, y: 0 });
+  }
+}
+
 function load(n) {
   if (n >= maps.length) {
-    clearText();
-    addText("YOU WIN! GG!", { x: 4, y: 2, color: [0, 255, 130] });
+    won = true;
     lvl = 0;
+    setMap(maps[0]);
+    big = false;
+    grav = 1;
+    showHud();
+    return;
   }
+  won = false;
+  lvl = n;
   big = false;
   grav = 1;
   setMap(maps[lvl]);
-  clearText();
-  addText("LVL " + (lvl + 1) + "/9", { x: 1, y: 0, color: [255, 255, 255] });
+  showHud();
 }
 
 function fall() {
   let m = me();
   if (!m) return;
-  while (true) {
+
+  for (let steps = 0; steps < 12; steps++) {
     let ny = m.y + grav;
-    let t = getTile(m.x, ny);
-    if (t.some(x => x.type == w || x.type == g)) break;
+    if (isBlocked(m.x, ny)) break;
     m.y = ny;
-    if (getTile(m.x, m.y).some(x => x.type == l)) {
+
+    if (getTile(m.x, m.y).some(t => t.type == l)) {
       playTune(dieSfx);
       load(lvl);
       return;
@@ -242,35 +263,58 @@ function fall() {
 }
 
 onInput("a", () => {
-  me().x -= 1;
-  fall();
+  let m = me();
+  if (!m || won) return;
+  let nx = m.x - 1;
+  if (!isBlocked(nx, m.y)) {
+    m.x = nx;
+    fall();
+  }
 });
 
 onInput("d", () => {
-  me().x += 1;
-  fall();
+  let m = me();
+  if (!m || won) return;
+  let nx = m.x + 1;
+  if (!isBlocked(nx, m.y)) {
+    m.x = nx;
+    fall();
+  }
 });
 
 onInput("w", () => {
   let m = me();
-  if (grav == 1 && getTile(m.x, m.y + 1).some(x => x.type == w || x.type == g)) {
-    playTune(jumpSfx);
-    m.y -= 2;
-    fall();
+  if (!m || won) return;
+  if (grav == 1 && isBlocked(m.x, m.y + 1)) {
+    let ny = m.y - 2;
+    if (!isBlocked(m.x, ny)) {
+      playTune(jumpSfx);
+      m.y = ny;
+      fall();
+    }
   }
 });
 
 onInput("s", () => {
   let m = me();
-  if (grav == -1 && getTile(m.x, m.y - 1).some(x => x.type == w || x.type == g)) {
-    playTune(jumpSfx);
-    m.y += 2;
-    fall();
+  if (!m || won) return;
+  if (grav == -1 && isBlocked(m.x, m.y - 1)) {
+    let ny = m.y + 2;
+    if (!isBlocked(m.x, ny)) {
+      playTune(jumpSfx);
+      m.y = ny;
+      fall();
+    }
   }
 });
 
 onInput("i", () => {
   let m = me();
+  if (!m) return;
+  if (won) {
+    load(0);
+    return;
+  }
   let x = m.x, y = m.y;
   m.remove();
   grav *= -1;
@@ -286,25 +330,24 @@ onInput("j", () => {
 
 afterInput(() => {
   let m = me();
-  if (!m) return;
+  if (!m || won) return;
   let here = getTile(m.x, m.y);
 
-  if (here.some(x => x.type == l)) {
+  if (here.some(t => t.type == l)) {
     playTune(dieSfx);
     load(lvl);
     return;
   }
 
-  if (here.some(x => x.type == s) && big) {
+  if (here.some(t => t.type == s) && big) {
     playTune(winSfx);
     getAll(g).forEach(gate => gate.remove());
     getAll(s).forEach(sw => sw.remove());
   }
 
-  if (here.some(x => x.type == e)) {
+  if (here.some(t => t.type == e)) {
     playTune(winSfx);
-    lvl++;
-    load(lvl);
+    load(lvl + 1);
   }
 });
 
