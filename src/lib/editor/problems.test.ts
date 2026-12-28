@@ -45,6 +45,12 @@ describe('missing backticks', () => {
 	test('nothing in it yet', () => {
 		expect(check('const a = map`\nsetMap(a)').code).toBe('const a = map \nsetMap(a)')
 	})
+
+	test('whitespace-heavy tune rows finish quickly', () => {
+		const start = performance.now()
+		closeTemplates(`const t = tune\`\n0${' '.repeat(20_000)}x`)
+		expect(performance.now() - start).toBeLessThan(200)
+	})
 })
 
 test('stepping through problems', () => {

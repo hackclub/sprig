@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 // The review bot's own checks, so this fails when the two disagree
 import { validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
 import { defaultExampleCode } from '../examples'
-import { checkForm, detailsEdit, fillForm, type GameDetails, readDetails, suggestTags, usedKeys } from './game-details'
+import { checkForm, detailsEdit, fillForm, type GameDetails, gameFileSlug, isSafeThumbnailDataUrl, readDetails, suggestTags, usedKeys } from './game-details'
 
 const today = new Date().toISOString().slice(0, 10)
 const details: GameDetails = { title: 'Box Town', author: 'Sam', description: 'Push boxes around town.', tags: ['puzzle', 'retro'], addedOn: today }
@@ -46,6 +46,14 @@ describe('writing details', () => {
 		}
 	})
 
+	test('comment-like text in strings is not treated as a header', () => {
+		const code = 'const note = "/* @title: Fake */"\nfoo()'
+		expect(readDetails(code)).toEqual({})
+		const result = write(code)
+		expect(result).toContain('const note = "/* @title: Fake */"')
+		expect(result.match(/@title:/g)).toHaveLength(2)
+	})
+
 	test('the code and other comments stay', () => {
 		expect(write('/* mine */\n/*\n@title: Old\n\nThanks to Kim\n*/\nfoo()')).toMatch(/\*\/\n\n\/\* mine \*\/\n\n\/\*\nThanks to Kim\n\*\/\nfoo\(\)$/)
 		expect(write(defaultExampleCode)).not.toContain('First time?')
@@ -74,4 +82,20 @@ test('suggestions', () => {
 	expect(suggestTags('Dodge enemies in an endless maze')).toEqual(['maze', 'endless', 'action'])
 	expect(suggestTags('hello')).toEqual([])
 	expect(usedKeys('onInput("w", a); onInput( \'d\', b); onInput("w", c)')).toEqual(['W', 'D'])
+})
+
+test('unsafe game names and thumbnails are rejected', () => {
+	expect(gameFileSlug('Box Town')).toBe('Box-Town')
+	expect(gameFileSlug('Dr. Mario')).toBe('Dr.-Mario')
+	for (const bad of ['', '.', '..', '.hidden', '../evil', 'a/b', 'a\\b', 'foo..bar', 'bad\0name']) {
+		expect(gameFileSlug(bad)).toBeNull()
+	}
+	const form = { ...fillForm('', '', ''), ...details, howToPlay: 'WASD', title: '../evil' }
+	expect(checkForm(form).title).toBeDefined()
+
+	expect(isSafeThumbnailDataUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true)
+	expect(isSafeThumbnailDataUrl('data:image/jpeg;base64,/9j/4AAQ')).toBe(true)
+	expect(isSafeThumbnailDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false)
+	expect(isSafeThumbnailDataUrl('javascript:alert(1)')).toBe(false)
+	expect(isSafeThumbnailDataUrl('https://example.com/a.png')).toBe(false)
 })

@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useId, useState } from 'preact/hooks'
 import { IoAdd, IoCheckmark, IoImageOutline } from 'react-icons/io5'
 import { VscLoading } from 'react-icons/vsc'
-import { checkForm, cleanTag, type FormProblems, formatDetails, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
+import { allowedImageTypes, checkForm, cleanTag, type FormProblems, formatDetails, isSafeThumbnailDataUrl, maxThumbnailBytes, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
 import Button from '../design-system/button'
 import styles from './publish-form.module.css'
 
@@ -60,12 +60,26 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 	}
 	const useImage = (file: File | undefined) => {
 		if (!file) return
-		if (!file.type.startsWith('image/')) {
-			problems.value = { ...problems.value, thumbnail: 'That file isn\'t an image.' }
+		if (!allowedImageTypes.has(file.type)) {
+			problems.value = { ...problems.value, thumbnail: 'Choose a PNG, JPEG, WebP or GIF picture.' }
+			return
+		}
+		if (file.size > maxThumbnailBytes) {
+			problems.value = { ...problems.value, thumbnail: 'That picture is too big. Keep it under 5 MB.' }
 			return
 		}
 		const reader = new FileReader()
-		reader.onload = () => update({ thumbnail: reader.result as string })
+		reader.onerror = () => {
+			problems.value = { ...problems.value, thumbnail: 'Couldn\'t read that picture.' }
+		}
+		reader.onload = () => {
+			const result = reader.result
+			if (typeof result !== 'string' || !isSafeThumbnailDataUrl(result)) {
+				problems.value = { ...problems.value, thumbnail: 'Choose a PNG, JPEG, WebP or GIF picture.' }
+				return
+			}
+			update({ thumbnail: result })
+		}
 		reader.readAsDataURL(file)
 	}
 
@@ -146,9 +160,9 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 							useImage(event.dataTransfer?.files[0])
 						}}
 					>
-						{values.thumbnail ? <img src={values.thumbnail} alt='Your picture' /> : <IoImageOutline aria-hidden />}
+						{values.thumbnail && isSafeThumbnailDataUrl(values.thumbnail) ? <img src={values.thumbnail} alt='Your picture' /> : <IoImageOutline aria-hidden />}
 						<span>{values.thumbnail ? 'Choose another picture' : 'Drop a picture here or click to choose one'}</span>
-						<input {...attributes} type='file' accept='image/*' onChange={event => useImage(event.currentTarget.files?.[0])} />
+						<input {...attributes} type='file' accept='image/png,image/jpeg,image/webp,image/gif' onChange={event => useImage(event.currentTarget.files?.[0])} />
 					</label>
 				)}
 			</Field>

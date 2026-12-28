@@ -2,8 +2,19 @@ const kinds = /(?:^|[^\w$.])(map|bitmap|tune|color)\s*$/
 // The next template's start inside a template: its ` was taken for the missing one
 const nextTemplate = /(^|[\s,([=:{;])(?:map|bitmap|tune|color)\s*$/
 const tokens = /\/\/.*|\/\*[^]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`/g
-const row = /^[ \t]*([^\s`;(){}[\]=,"']*)([,;)\]}\s]*)$/
-const tuneRow = /^[ \t]*([\d.]+[ \t]*(?::[^\n;()[\]=]*)?,?)([;)\]}\s]*)$/
+const rowBody = /^[ \t]*([^\s`;(){}[\]=,"']*)$/
+const tuneRowBody = /^[ \t]*([\d.]+(?:[ \t]*:[^\n;()[\]=]*)?,?)$/
+
+const splitRow = (line: string, trailing: RegExp): [text: string | undefined, after: string] => {
+	let end = line.length
+	while (end > 0 && trailing.test(line[end - 1]!)) end--
+	return [line.slice(0, end), line.slice(end)]
+}
+
+const matchRow = (line: string, kind: string): [text: string | undefined, after: string] => {
+	const [head, after] = splitRow(line, kind === 'tune' ? /[;)\]}\s]/ : /[,;)\]}\s]/)
+	return [head!.match(kind === 'tune' ? tuneRowBody : rowBody)?.[1], after]
+}
 
 export interface OpenTemplate {
 	/** From the start of the name to the end of what's in it on that line */
@@ -24,10 +35,10 @@ const contentEnd = (code: string, from: number, kind: string): number => {
 	let end = from
 	let lineStart = from
 	for (const line of code.slice(from).split('\n')) {
-		const [, text, after] = line.match(kind === 'tune' ? tuneRow : row) ?? []
+		const [text, after] = matchRow(line, kind)
 		if (text) end = lineStart + line.indexOf(text) + text.length
 		else if (lineStart !== from || line.trim()) break
-		if (after?.trim()) break
+		if (after.trim()) break
 		lineStart += line.length + 1
 	}
 	return end

@@ -18,8 +18,13 @@ const showCursors = (editor: monacoEditor.IStandaloneCodeEditor, model: monacoEd
 	const cursors = new Map<number, RemoteCursor>()
 
 	const offsetOf = (position: unknown): number | null => {
-		const absolute = position ? Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(position), text.doc!) : null
-		return absolute?.type === text ? absolute.index : null
+		if (!position || typeof position !== 'object') return null
+		try {
+			const absolute = Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(position), text.doc!)
+			return absolute?.type === text ? absolute.index : null
+		} catch {
+			return null
+		}
 	}
 
 	const createCursor = (client: number): RemoteCursor => {
@@ -55,7 +60,7 @@ const showCursors = (editor: monacoEditor.IStandaloneCodeEditor, model: monacoEd
 			present.add(client)
 			const cursor = cursors.get(client) ?? createCursor(client)
 			cursor.index = head
-			cursor.label.textContent = state.user?.name ?? 'Anonymous'
+			cursor.label.textContent = typeof state.user?.name === 'string' && state.user.name ? state.user.name.slice(0, 100) : 'Anonymous'
 			editor.layoutContentWidget(cursor.widget)
 			if (anchor !== head) decorations.push({
 				range: rangeOf(model, { from: Math.min(anchor, head), to: Math.max(anchor, head) }),

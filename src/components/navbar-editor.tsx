@@ -19,7 +19,7 @@ import { persist } from "../lib/game-saving/persist";
 import InlineInput from "./design-system/inline-input";
 import { throttle } from "throttle-debounce";
 import PublishFormPanel from "./popups-etc/publish-form";
-import { checkForm, detailsEdit, fillForm, type FormProblems, type PublishForm } from "../lib/game-saving/game-details";
+import { checkForm, detailsEdit, fillForm, type FormProblems, gameFileSlug, isSafeThumbnailDataUrl, type PublishForm } from "../lib/game-saving/game-details";
 import SharePopup from "./popups-etc/share-popup";
 import ShareRoomPopup from "./popups-etc/share-room";
 import { PersistenceStateKind } from "../lib/state";
@@ -250,6 +250,16 @@ const constructGithubAuthUrl = (userId: string | null): string => {
 	const state = encodeURIComponent(JSON.stringify({ userId, nonce }));
 
 	return `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}`;
+};
+
+const isSafeGitHubPrUrl = (url: string | null): url is string => {
+	if (!url) return false;
+	try {
+		const parsed = new URL(url);
+		return parsed.protocol === "https:" && parsed.hostname === "github.com" && /^\/hackclub\/sprig\/pull\/\d+(?:\/.*)?$/.test(parsed.pathname);
+	} catch {
+		return false;
+	}
 };
 
 const getGithubStateFromCookie = () => {
@@ -500,7 +510,11 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 			const accessToken = githubState.value.session
 			const yourGithubUsername = githubState.value.username
-			const sanitizedGameTitle = gameTitle.replace(/\s+/g, '-');
+			const sanitizedGameTitle = gameFileSlug(gameTitle);
+			if (!sanitizedGameTitle) {
+				publishProblems.value = { title: "Use a name without slashes, '..' or a leading dot." };
+				return;
+			}
 			const gamePath = `games/${sanitizedGameTitle}.js`;
 			const imagePath = `games/img/${sanitizedGameTitle}.png`;
 			const prTitle = `[Sprig App] ${gameTitle}`;
@@ -608,7 +622,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				baseSha = latestCommitSha;
 			}
 
-			const imageBase64 = form.thumbnail;
+			const imageBase64 = form.thumbnail && isSafeThumbnailDataUrl(form.thumbnail) ? form.thumbnail : null;
 			let imageBlobSha = null;
 			try {
 				if (imageBase64) {
@@ -1044,7 +1058,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											closed_updated: `Your game is up to date in pull request #${githubPRUrl.value?.match(/\/pull\/(\d+)/)?.[1] ?? ""}. Because it was closed by a reviewer, ask a reviewer to reopen it when you're ready!`,
 										}[publishOutcome.value]}
 									</p>
-									<Button onClick={() => { githubPRUrl.value && window.open(githubPRUrl.value, "_blank") }}>
+									<Button onClick={() => { if (isSafeGitHubPrUrl(githubPRUrl.value)) window.open(githubPRUrl.value, "_blank", "noopener,noreferrer") }}>
 										View on GitHub
 									</Button>
 									<Button class={styles.newPRButton} onClick={() => {publishSuccess.value = false; 
@@ -1087,8 +1101,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											Reconnect GitHub
 										</Button>
 									)}
-									{githubPRUrl.value && (
-										<Button onClick={() => window.open(githubPRUrl.value!, "_blank")}>
+									{isSafeGitHubPrUrl(githubPRUrl.value) && (
+										<Button onClick={() => window.open(githubPRUrl.value!, "_blank", "noopener,noreferrer")}>
 											View on GitHub
 										</Button>
 									)}

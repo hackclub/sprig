@@ -42,13 +42,50 @@ const isRecentDate = (date: string): boolean => {
 	return /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(time || 0).toISOString().slice(0, 10) === date && Math.abs(Date.now() - time) <= maxAge
 }
 
+export const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+export const maxThumbnailBytes = 5 * 1024 * 1024
+const safeImageDataUrl = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
+
+export const isSafeThumbnailDataUrl = (value: string): boolean => safeImageDataUrl.test(value)
+
+/** Safe filename slug for games/<slug>.js and games/img/<slug>.png, or null if the title could escape games/ */
+export const gameFileSlug = (title: string): string | null => {
+	const slug = title.trim().replace(/\s+/g, '-')
+	if (!slug || slug.startsWith('.') || slug.includes('/') || slug.includes('\\') || slug.includes('..') || /[\x00-\x1f\x7f]/.test(slug)) return null
+	return slug
+}
+
+/** Finds real top-level block comments in linear time, ignoring comment-like text inside strings or templates */
+const blockComments = (code: string): { from: number, to: number, body: string }[] => {
+	const found: { from: number, to: number, body: string }[] = []
+	for (let i = 0; i < code.length; i++) {
+		const ch = code[i]
+		const next = code[i + 1]
+		if (ch === '/' && next === '/') {
+			const end = code.indexOf('\n', i + 2)
+			i = end < 0 ? code.length : end
+		} else if (ch === '/' && next === '*') {
+			const end = code.indexOf('*/', i + 2)
+			if (end < 0) break
+			found.push({ from: i, to: end + 2, body: code.slice(i + 2, end) })
+			i = end + 1
+		} else if (ch === '"' || ch === "'" || ch === '`') {
+			for (i++; i < code.length; i++) {
+				if (code[i] === '\\') i++
+				else if (code[i] === ch) break
+			}
+		}
+	}
+	return found
+}
+
 /** Finds the comment with the details, and splits it into those and everything else it says */
 const findHeader = (code: string) => {
-	for (const comment of code.matchAll(/\/\*([^]*?)\*\//g)) {
+	for (const comment of blockComments(code)) {
 		const values: Partial<Record<string, string>> = {}
 		const rest: string[] = []
 		let current: string | undefined
-		for (const line of comment[1]!.split(/\r?\n/)) {
+		for (const line of comment.body.split(/\r?\n/)) {
 			const [, name, value] = line.match(fieldLine) ?? []
 			const text = line.replace(/^\s*\*+ ?/, '').trimEnd()
 			if (name) {
@@ -60,7 +97,7 @@ const findHeader = (code: string) => {
 				if (!starterLines.has(text.trim())) rest.push(text)
 			}
 		}
-		if (Object.keys(values).length) return { from: comment.index, to: comment.index + comment[0].length, values, rest: rest.join('\n').trim() }
+		if (Object.keys(values).length) return { from: comment.from, to: comment.to, values, rest: rest.join('\n').trim() }
 	}
 	return null
 }
@@ -138,7 +175,8 @@ export const fillForm = (code: string, gameName: string, username: string): Publ
 /** The same things the review bot looks for */
 export const checkForm = ({ title, author, description, tags, howToPlay }: PublishForm): FormProblems => ({
 	...!oneLine(title) ? { title: 'Give your game a name.' }
-		: /^(getting[_ ]started|template|my game)$/i.test(title.trim()) ? { title: 'Pick a name of your own.' } : {},
+		: /^(getting[_ ]started|template|my game)$/i.test(title.trim()) ? { title: 'Pick a name of your own.' }
+		: !gameFileSlug(title) ? { title: "Use a name without slashes, '..' or a leading dot." } : {},
 	...!oneLine(author) ? { author: 'Add your name or a nickname.' }
 		: /^my name$|leo,\s*edits/i.test(author.trim()) ? { author: 'Use your own name or a nickname.' } : {},
 	...!oneLine(description) ? { description: 'Say what your game is about. One sentence is enough.' } : {},

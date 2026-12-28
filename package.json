@@ -77,6 +77,7 @@
 		"@codemirror/view": "6.43.0",
 		"@codemirror/language": "6.12.3",
 		"@codemirror/lint": "6.9.6",
-		"@lezer/common": "1.5.2"
+		"@lezer/common": "1.5.2",
+		"dompurify": "3.5.2"
 	}
 }
