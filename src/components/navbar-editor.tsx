@@ -1305,8 +1305,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					</form>
 				</div>
 			)}
-			{showNavPopup.value && (
-				<div class={styles.navPopup}>
+			<div class={`${styles.navPopup} ${showNavPopup.value ? styles.navPopupOpen : ""}`} aria-hidden={!showNavPopup.value}>
 					<ul>
 						{props.persistenceState.value.session?.session.full ? (
 							<>
@@ -1370,12 +1369,14 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							<a
 								href="javascript:void(0);"
 								role="button"
+								title="Auto-indent and tidy up spacing in your code (Shift+Alt+F)"
 								onClick={() => {
 									showNavPopup.value = false;
 									void codeEditor.value?.format();
 								}}
 							>
-								Format code
+								<span>Format code</span>
+								<span class={styles.menuHint}>Tidy spacing</span>
 							</a>
 						</li>
 						<li>
@@ -1511,8 +1512,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							</li>
 						)}
 					</ul>
-				</div>
-			)}
+			</div>
 		</>
 	);
 }

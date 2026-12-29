@@ -158,6 +158,13 @@ body {
 	}
 }
 
+@keyframes sprig-menu-item-in {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+
 @keyframes sprig-pop-in {
 	from {
 		opacity: 0;

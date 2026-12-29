@@ -59,10 +59,51 @@
 	background: var(--accent-dark);
 }
 
+.editorNav {
+	min-height: 54px;
+	padding: 0 14px;
+	gap: 12px;
+}
+
+.editorNav ul {
+	height: 54px;
+}
+
+.editorNav > li {
+	display: flex;
+	align-items: center;
+}
+
+.editorNav > li > button,
+.editorNav .runButtonContainer > button {
+	height: 34px;
+	padding-top: 0;
+	padding-bottom: 0;
+	border-radius: var(--radius);
+	white-space: nowrap;
+}
+
+.editorNav .actionIcon button {
+	width: 34px;
+	height: 34px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--radius);
+	color: #ffffffcc;
+}
+
+.editorNav .actionIcon button:hover,
+.editorNav .actionIcon button:focus-visible {
+	background: #ffffff24;
+	color: #ffffff;
+}
+
 /* Editor navbar */
 .editorStats {
 	gap: 10px;
 	flex: 1;
+	min-width: 0;
 }
 
 .attribution {
@@ -178,8 +219,19 @@
 	width: 24px;
 }
 
+.stuckBtn {
+	background: #00000026;
+	border: 1px solid #ffffff24;
+}
+
+.stuckBtn:disabled {
+	opacity: 0.55;
+	background: #0000001a;
+}
+
 .stuckBtn:not(:disabled):hover {
 	background-color: rgb(255, 66, 66);
+	border-color: transparent;
 }
 
 .stuckForm label {
@@ -307,9 +359,25 @@
 
 /* Nav popup */
 .navPopup {
-	top: 52px;
-	left: 8px;
-	min-width: 210px;
+	top: 54px;
+	left: 10px;
+	min-width: 240px;
+	transform-origin: top center;
+	opacity: 0;
+	transform: translateY(-12px) scaleY(0.95);
+	clip-path: inset(0 -32px 100% -32px round 10px);
+	pointer-events: none;
+	visibility: hidden;
+	transition: opacity 150ms var(--ease-out), transform 180ms var(--ease-out), clip-path 180ms var(--ease-out), visibility 0s 180ms;
+}
+
+.navPopupOpen {
+	opacity: 1;
+	transform: translateY(0) scaleY(1);
+	clip-path: inset(-8px -32px -36px -32px round 10px);
+	pointer-events: auto;
+	visibility: visible;
+	transition: opacity 180ms var(--ease-out), transform 280ms var(--ease-spring), clip-path 260ms var(--ease-out), visibility 0s;
 }
 
 .playPopup {
@@ -370,18 +438,23 @@
 .runButtonContainer {
 	display: inline-flex;
 	overflow: visible;
-	height: 35px;
+	height: 34px;
 	position: relative;
+	border-radius: var(--radius);
+	box-shadow: 0 0 0 1px #ffffff38;
 }
 
 .runButtonContainer > button:first-child {
 	border-radius: var(--radius) 0 0 var(--radius);
+	padding-left: 13px;
+	padding-right: 12px;
 }
 
 .runButtonContainer > button:nth-child(2) {
 	border-radius: 0 var(--radius) var(--radius) 0;
-	padding-left: 8px;
-	padding-right: 8px;
+	padding-left: 9px;
+	padding-right: 9px;
+	border-left: 1px solid #ffffff2e;
 }
 
 .runButtonContainer > button:nth-child(2)[aria-expanded='true'] :global(svg),
@@ -425,13 +498,26 @@
 }
 
 .navPopup a {
-	display: block;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
 	padding: 7px 10px;
 	color: inherit;
 	border-radius: 6px;
 	user-select: none;
 	cursor: pointer;
 	transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.menuHint {
+	font-size: 0.78rem;
+	opacity: 0.6;
+}
+
+.navPopup a:hover .menuHint,
+.navPopup a:focus-visible .menuHint {
+	opacity: 0.9;
 }
 
 .navPopup a:hover,
@@ -447,31 +533,30 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	.themePicker,
-	.navPopup,
 	.publishPopup,
 	.playPopup,
 	.stuckPopup {
 		animation: sprig-menu-in var(--duration-normal) var(--ease-spring);
 	}
 
-	.navPopup li,
+	.navPopupOpen li,
 	.themePicker li {
-		animation: sprig-slide-up var(--duration-normal) var(--ease-out) both;
+		animation: sprig-menu-item-in 220ms var(--ease-out) both;
 	}
 
-	.navPopup li:nth-child(1),
-	.themePicker li:nth-child(1) { animation-delay: 20ms; }
-	.navPopup li:nth-child(2),
-	.themePicker li:nth-child(2) { animation-delay: 40ms; }
-	.navPopup li:nth-child(3),
-	.themePicker li:nth-child(3) { animation-delay: 60ms; }
-	.navPopup li:nth-child(4),
-	.themePicker li:nth-child(4) { animation-delay: 80ms; }
-	.navPopup li:nth-child(5),
-	.themePicker li:nth-child(5) { animation-delay: 100ms; }
-	.navPopup li:nth-child(6),
-	.themePicker li:nth-child(6) { animation-delay: 120ms; }
-	.navPopup li:nth-child(n+7) { animation-delay: 140ms; }
+	.navPopupOpen li:nth-child(1),
+	.themePicker li:nth-child(1) { animation-delay: 25ms; }
+	.navPopupOpen li:nth-child(2),
+	.themePicker li:nth-child(2) { animation-delay: 45ms; }
+	.navPopupOpen li:nth-child(3),
+	.themePicker li:nth-child(3) { animation-delay: 65ms; }
+	.navPopupOpen li:nth-child(4),
+	.themePicker li:nth-child(4) { animation-delay: 85ms; }
+	.navPopupOpen li:nth-child(5),
+	.themePicker li:nth-child(5) { animation-delay: 105ms; }
+	.navPopupOpen li:nth-child(6),
+	.themePicker li:nth-child(6) { animation-delay: 125ms; }
+	.navPopupOpen li:nth-child(n+7) { animation-delay: 145ms; }
 }
 
 /* responsive design */
@@ -520,12 +605,17 @@
 	.editorNav {
 		flex-flow: row wrap;
 		justify-content: flex-end;
-		gap: 4px 8px;
-		padding: 0 6px 6px;
+		gap: 6px 10px;
+		padding: 0 10px 8px;
 	}
 
 	.editorNav .editorStats {
 		flex: 1 1 100%;
+		height: 48px;
+	}
+
+	.navPopup {
+		top: 48px;
 	}
 
 	.editorNav .filename {
