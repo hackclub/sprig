@@ -15,7 +15,7 @@ let stage=0,power=0,done=false
   ,steps=0,msg=""
 
 setLegend(
-   [door,bitmap`
+  [door,bitmap`
     8888888888888888
     8999899989998998
     8999899989998998
@@ -31,7 +31,7 @@ setLegend(
     8999899989998998
     8999899989998998
     8999899989998998
-    8888888888888888`],
+    8888888888888888 `],
 [floor,bitmap`
     ................
     ................
@@ -218,7 +218,7 @@ setSolids([wall,door])
 
 function hud(){
   clearText()
-  if(done){addText("JINX DONE!",{x:3,y:2});addText("R = PLAY AGAIN",{x:2,y:4});return}
+  if(done){addText("JINX DONE!",{x:3,y:2});addText("J = PLAY AGAIN",{x:2,y:4});return}
   let top="L"+(stage+1)+"/8 BAT:"+power
   if(msg!=="")top+=" "+msg
   addText(top,{x:0,y:0})
@@ -260,8 +260,8 @@ function guardsMove(){
   }
 }
 
-onInput("r",reset)
-onInput("f",openDoor)
+onInput("j",reset)
+onInput("i",openDoor)
 onInput("d",()=>move(1,0))
 onInput("a",()=>move(-1,0))
 onInput("s",()=>move(0,1))
