@@ -1,3 +1,11 @@
+/*
+@title: Pixel Frontier Game
+@author: potatoeater0075
+@description: This is a game where you are in space as a player and are trying to navigate to the portals to make it to the end while trying to avoid t...
+@tags: ['music', 'puzzle']
+@addedOn: 2026-12-29
+*/
+
 const player = "p"
 const wall = "w"
 const floor = "f"
