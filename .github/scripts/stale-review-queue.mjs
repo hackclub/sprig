@@ -8,6 +8,7 @@ import {
 	DUPLICATE_NOTICE_MARKER,
 	parseOlderNotice,
 } from "./duplicate-detection.mjs";
+import { DEFAULT_BRANCH_APPS, isBranchBot, parseBranchEvent } from "./review-state.mjs";
 import {
 	MAINTAINER_REMINDER_MARKER,
 	STALE_REMINDER_MARKER,
@@ -24,12 +25,13 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rolesPath = path.resolve(__dirname, "../review-roles.json");
-let roles = { maintainers: [], triagers: [] };
+let roles = { maintainers: [], triagers: [], branchApps: DEFAULT_BRANCH_APPS };
 try {
 	roles = JSON.parse(readFileSync(rolesPath, "utf8"));
 } catch {
 	console.warn("review-roles.json not found or invalid, role pings will be skipped.");
 }
+const branchApps = Array.isArray(roles.branchApps) ? roles.branchApps : DEFAULT_BRANCH_APPS;
 
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error("GITHUB_TOKEN is required");
@@ -163,11 +165,21 @@ async function handleNeedsAuthor(pullRequest, labels) {
 
 	if (age >= 7) {
 		await addLabels({ owner, repo, token, issueNumber: pullRequest.number, labels: ["Stale"] });
-		await commentOnce({
-			issueNumber: pullRequest.number,
-			marker: `<!-- sprig-stale-reminder-${cycle} -->`,
-			body: "Just checking in! This submission has been waiting for updates for 7 days. Whenever you have time, push your fixes so we can get your game reviewed. If there is no response after 14 days, the PR will close automatically, but you can always ask in #sprig on Slack (with your PR number) or tag `@LucasHT22` here to reopen it whenever you are ready!",
-		});
+		const comments = await githubPaginated(token, `/repos/${owner}/${repo}/issues/${pullRequest.number}/comments`);
+		const cycleMs = new Date(cycle).getTime();
+		const nudgedByBranch = comments.some(
+			(comment) =>
+				isBranchBot(comment.user, branchApps)
+				&& parseBranchEvent(comment.body)?.type === "nudge"
+				&& new Date(comment.created_at).getTime() >= cycleMs,
+		);
+		if (!nudgedByBranch) {
+			await commentOnce({
+				issueNumber: pullRequest.number,
+				marker: `<!-- sprig-stale-reminder-${cycle} -->`,
+				body: "Just checking in! This submission has been waiting for updates for 7 days. Whenever you have time, push your fixes so we can get your game reviewed. If there is no response after 14 days, the PR will close automatically, but you can always ask in #sprig on Slack (with your PR number) or tag `@LucasHT22` here to reopen it whenever you are ready!",
+			});
+		}
 	} else if (hasLabel(labels, "Stale")) {
 		await removeLabel({ owner, repo, token, issueNumber: pullRequest.number, label: "Stale" });
 	}

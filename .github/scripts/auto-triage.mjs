@@ -33,7 +33,17 @@ import {
 	findDuplicateGroup,
 	parseOlderNotice,
 } from "./duplicate-detection.mjs";
-import { autoReviewLabelChanges, getActiveReviewCommits, reconcileReviewStatus } from "./review-state.mjs";
+import {
+	DEFAULT_BRANCH_APPS,
+	DEFAULT_PLAYTEST_APPROVALS_NEEDED,
+	autoReviewLabelChanges,
+	combineReviewStatuses,
+	getActiveReviewCommits,
+	getBranchActivityCommits,
+	hasLegacyBranchReviewWithoutSha,
+	reconcileBranchActivity,
+	reconcileReviewStatus,
+} from "./review-state.mjs";
 
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error("GITHUB_TOKEN is required");
@@ -46,9 +56,15 @@ let cachedOpenPulls = null;
 let duplicateGroupNumbers = new Set();
 
 let reviewers = new Set();
+let branchApps = DEFAULT_BRANCH_APPS;
+let playtestApprovalsNeeded = DEFAULT_PLAYTEST_APPROVALS_NEEDED;
 try {
 	const reviewRoles = JSON.parse(readFileSync(path.resolve(process.env.SUBMISSION_PATH ?? process.cwd(), ".github/review-roles.json"), "utf8"));
 	reviewers = new Set([...(reviewRoles.maintainers ?? []), ...(reviewRoles.triagers ?? [])].map((u) => u.toLowerCase()));
+	if (Array.isArray(reviewRoles.branchApps)) branchApps = reviewRoles.branchApps;
+	if (Number.isInteger(reviewRoles.playtestApprovalsNeeded) && reviewRoles.playtestApprovalsNeeded > 0) {
+		playtestApprovalsNeeded = reviewRoles.playtestApprovalsNeeded;
+	}
 } catch {
 	console.warn("review-roles.json not found or invalid; review state changes will be skipped.");
 }
@@ -524,11 +540,18 @@ function readFileSafe(filePath) {
 	}
 }
 
-async function getLatestReviewStatus({ owner, repo, token, prNumber, reviewers, authorLogin, headSha, pullFiles }) {
-	if (!reviewers || reviewers.size === 0) return "unknown";
+async function getLatestReviewState({ owner, repo, token, prNumber, reviewers, branchApps, playtestApprovalsNeeded, authorLogin, headSha, pullFiles }) {
+	const empty = { status: "unknown", addFlags: [], removeFlags: [] };
+	if ((!reviewers || reviewers.size === 0) && (!branchApps || branchApps.length === 0)) return empty;
 	try {
-		const reviews = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/reviews`);
-		const pendingCommits = getActiveReviewCommits({ reviews, reviewers, authorLogin, headSha });
+		const [reviews, comments] = await Promise.all([
+			githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/reviews`),
+			githubPaginated(token, `/repos/${owner}/${repo}/issues/${prNumber}/comments`),
+		]);
+		const pendingCommits = new Set([
+			...getActiveReviewCommits({ reviews, reviewers, authorLogin, headSha }),
+			...getBranchActivityCommits({ comments, branchApps, headSha }),
+		]);
 		const outdatedCommitIds = new Set();
 		for (const commitId of pendingCommits) {
 			const isOutdated = await isReviewCommitOutdated({
@@ -542,28 +565,51 @@ async function getLatestReviewStatus({ owner, repo, token, prNumber, reviewers, 
 			});
 			if (isOutdated) outdatedCommitIds.add(commitId);
 		}
-		return reconcileReviewStatus({
+		let headCommitAt = null;
+		if (headSha && hasLegacyBranchReviewWithoutSha(comments, branchApps)) {
+			try {
+				const commit = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}`);
+				headCommitAt = commit?.commit?.committer?.date ?? commit?.commit?.author?.date ?? null;
+			} catch {}
+		}
+		const isCommitOutdated = (cid) => !cid || (cid !== headSha && outdatedCommitIds.has(cid));
+		const githubStatus = reconcileReviewStatus({
 			reviews,
 			reviewers,
 			authorLogin,
 			headSha,
-			isCommitOutdated: (cid) => !cid || (cid !== headSha && outdatedCommitIds.has(cid)),
+			isCommitOutdated,
 		});
+		const branch = reconcileBranchActivity({
+			comments,
+			branchApps,
+			headSha,
+			headCommitAt,
+			isCommitOutdated,
+			playtestApprovalsNeeded,
+		});
+		return {
+			status: combineReviewStatuses(githubStatus, branch.status),
+			addFlags: branch.addFlags,
+			removeFlags: branch.removeFlags,
+		};
 	} catch (e) {
-		console.warn("Unable to fetch reviews; skipping review reconciliation:", e.message);
-		return "unknown";
+		console.warn("Unable to fetch reviews or comments; skipping review reconciliation:", e.message);
+		return empty;
 	}
 }
 
 async function applyLabels(result) {
 	await addLabels({ owner, repo, token, issueNumber: prNumber, labels: ["Submission"] });
 	const currentLabels = await getIssueLabels({ owner, repo, token, issueNumber: prNumber });
-	const reviewStatus = await getLatestReviewStatus({
+	const reviewState = await getLatestReviewState({
 		owner,
 		repo,
 		token,
 		prNumber,
 		reviewers,
+		branchApps,
+		playtestApprovalsNeeded,
 		authorLogin: pullRequest.user?.login,
 		headSha: pullRequest.head?.sha,
 		pullFiles,
@@ -572,7 +618,7 @@ async function applyLabels(result) {
 		labels: currentLabels,
 		validationOk: result.ok,
 		eventAction: event.action,
-		reviewStatus,
+		reviewStatus: reviewState.status,
 	});
 
 	if (result.ok) {
@@ -583,6 +629,11 @@ async function applyLabels(result) {
 		await addLabels({ owner, repo, token, issueNumber: prNumber, labels: ["Failed"] });
 		await setStateLabel({ owner, repo, token, issueNumber: prNumber, state: "Needs Author" });
 		await removeLabel({ owner, repo, token, issueNumber: prNumber, label: "Verified" });
+	}
+
+	const flagsToAdd = reviewState.addFlags.filter((name) => !hasLabel(currentLabels, name));
+	if (flagsToAdd.length > 0) {
+		await addLabels({ owner, repo, token, issueNumber: prNumber, labels: flagsToAdd });
 	}
 
 	if (result.similarity.score >= 0.5) {

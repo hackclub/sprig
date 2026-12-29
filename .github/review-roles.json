@@ -8,5 +8,9 @@
     "SSoggyTacoMan",
     "17sdheeraj",
     "Swamstick911"
-  ]
+  ],
+  "branchApps": [
+    "sprig-branch"
+  ],
+  "playtestApprovalsNeeded": 2
 }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
+	addLabels,
 	ensureReviewLabels,
 	getIssueLabels,
 	getRepository,
@@ -10,9 +11,21 @@ import {
 	hasLabel,
 	isReviewCommitOutdated,
 	readGitHubEvent,
+	removeLabel,
 	setStateLabel,
 } from "./review-utils.mjs";
-import { getActiveReviewCommits, reconcileReviewStatus } from "./review-state.mjs";
+import {
+	DEFAULT_BRANCH_APPS,
+	DEFAULT_PLAYTEST_APPROVALS_NEEDED,
+	combineReviewStatuses,
+	getActiveReviewCommits,
+	getBranchActivityCommits,
+	hasLegacyBranchReviewWithoutSha,
+	isBranchBot,
+	parseBranchEvent,
+	reconcileBranchActivity,
+	reconcileReviewStatus,
+} from "./review-state.mjs";
 
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error("GITHUB_TOKEN is required");
@@ -27,9 +40,15 @@ if (event.comment && !event.issue?.pull_request) {
 
 const rolesPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../review-roles.json");
 let reviewers = new Set();
+let branchApps = DEFAULT_BRANCH_APPS;
+let playtestApprovalsNeeded = DEFAULT_PLAYTEST_APPROVALS_NEEDED;
 try {
 	const roles = JSON.parse(readFileSync(rolesPath, "utf8"));
 	reviewers = new Set([...(roles.maintainers ?? []), ...(roles.triagers ?? [])].map((u) => u.toLowerCase()));
+	if (Array.isArray(roles.branchApps)) branchApps = roles.branchApps;
+	if (Number.isInteger(roles.playtestApprovalsNeeded) && roles.playtestApprovalsNeeded > 0) {
+		playtestApprovalsNeeded = roles.playtestApprovalsNeeded;
+	}
 } catch {
 	console.warn("review-roles.json not found or invalid; review sync skipped.");
 	process.exit(0);
@@ -53,7 +72,7 @@ if (event.comment && event.issue?.pull_request) {
 	}
 
 	await ensureReviewLabels({ owner, repo, token });
-	await syncSinglePR(issueNumber);
+	await syncSinglePR(issueNumber, { triggeringComment: event.comment });
 	process.exit(0);
 }
 
@@ -68,10 +87,13 @@ if (dispatchedPr && !Number.isNaN(dispatchedPr)) {
 
 await syncAllOpenSubmissions();
 
-async function resolveOutdatedCommitIds({ prNumber, reviews, authorLogin, headSha }) {
-	const pendingCommits = getActiveReviewCommits({ reviews, reviewers, authorLogin, headSha });
+async function resolveOutdatedCommitIds({ prNumber, reviews, comments, authorLogin, headSha }) {
+	const pendingCommits = new Set([
+		...getActiveReviewCommits({ reviews, reviewers, authorLogin, headSha }),
+		...getBranchActivityCommits({ comments, branchApps, headSha }),
+	]);
 	const outdatedCommitIds = new Set();
-	if (pendingCommits.length === 0) return outdatedCommitIds;
+	if (pendingCommits.size === 0) return outdatedCommitIds;
 
 	const submissionFiles = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/files`);
 	for (const commitId of pendingCommits) {
@@ -89,28 +111,65 @@ async function resolveOutdatedCommitIds({ prNumber, reviews, authorLogin, headSh
 	return outdatedCommitIds;
 }
 
-async function syncSinglePR(prNumber) {
+async function getHeadCommitAt(headSha) {
+	if (!headSha) return null;
+	try {
+		const commit = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}`);
+		return commit?.commit?.committer?.date ?? commit?.commit?.author?.date ?? null;
+	} catch {
+		return null;
+	}
+}
+
+async function syncSinglePR(prNumber, { triggeringComment = null } = {}) {
 	const pull = await githubRequest(token, "GET", `/repos/${owner}/${repo}/pulls/${prNumber}`);
 	if (pull.state !== "open" || pull.draft) return;
 	const labels = await getIssueLabels({ owner, repo, token, issueNumber: prNumber });
 	if (!hasLabel(labels, "Submission")) return;
 
-	const reviews = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/reviews`);
-	const outdatedCommitIds = await resolveOutdatedCommitIds({
-		prNumber,
-		reviews,
-		authorLogin: pull.user?.login,
-		headSha: pull.head?.sha,
-	});
-	const status = reconcileReviewStatus({
+	const [reviews, comments] = await Promise.all([
+		githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/reviews`),
+		githubPaginated(token, `/repos/${owner}/${repo}/issues/${prNumber}/comments`),
+	]);
+	const headSha = pull.head?.sha;
+	const [outdatedCommitIds, headCommitAt] = await Promise.all([
+		resolveOutdatedCommitIds({
+			prNumber,
+			reviews,
+			comments,
+			authorLogin: pull.user?.login,
+			headSha,
+		}),
+		hasLegacyBranchReviewWithoutSha(comments, branchApps) ? getHeadCommitAt(headSha) : Promise.resolve(null),
+	]);
+	const isCommitOutdated = (cid) => !cid || (cid !== headSha && outdatedCommitIds.has(cid));
+	const githubStatus = reconcileReviewStatus({
 		reviews,
 		reviewers,
 		authorLogin: pull.user?.login,
-		headSha: pull.head?.sha,
-		isCommitOutdated: (cid) => !cid || (cid !== pull.head?.sha && outdatedCommitIds.has(cid)),
+		headSha,
+		isCommitOutdated,
 	});
+	const branch = reconcileBranchActivity({
+		comments,
+		branchApps,
+		headSha,
+		headCommitAt,
+		isCommitOutdated,
+		playtestApprovalsNeeded,
+	});
+	const status = combineReviewStatuses(githubStatus, branch.status);
+	const triggeredByBranch = triggeringComment && isBranchEvent(triggeringComment);
+	const addFlags = triggeredByBranch ? [...new Set([...branch.addFlags, ...branch.eventAddFlags])] : branch.addFlags;
+	const removeFlags = triggeredByBranch ? branch.eventRemoveFlags : [];
 
-	await applyReviewStatus({ issueNumber: prNumber, status });
+	await applyReviewStatus({ issueNumber: prNumber, status, addFlags, removeFlags });
+}
+
+function isBranchEvent(comment) {
+	if (!isBranchBot(comment?.user, branchApps)) return false;
+	const event = parseBranchEvent(comment?.body);
+	return Boolean(event && event.type !== "nudge");
 }
 
 async function syncAllOpenSubmissions() {
@@ -133,6 +192,16 @@ async function syncAllOpenSubmissions() {
 							author { login }
 							labels(first: 20) {
 								nodes { name }
+							}
+							commits(last: 1) {
+								nodes { commit { committedDate } }
+							}
+							comments(last: 60) {
+								nodes {
+									body
+									createdAt
+									author { __typename login }
+								}
 							}
 							reviews(last: 50) {
 								nodes {
@@ -175,31 +244,43 @@ async function syncAllOpenSubmissions() {
 		for (const node of nodes) {
 			if (node.isDraft) continue;
 			const issueNumber = node.number;
-			const labels = (node.labels?.nodes ?? []).map((l) => l.name);
 			const reviews = (node.reviews?.nodes ?? []).map((r) => ({
 				state: r.state,
 				user: { login: r.author?.login },
 				commit_id: r.commit?.oid,
 				submitted_at: r.submittedAt,
 			}));
+			const comments = (node.comments?.nodes ?? []).filter(Boolean);
+			const headCommitAt = node.commits?.nodes?.[0]?.commit?.committedDate ?? null;
 
 			const outdatedCommitIds = await resolveOutdatedCommitIds({
 				prNumber: issueNumber,
 				reviews,
+				comments,
 				authorLogin: node.author?.login,
 				headSha: node.headRefOid,
 			});
 
-			const status = reconcileReviewStatus({
+			const isCommitOutdated = (cid) => !cid || (cid !== node.headRefOid && outdatedCommitIds.has(cid));
+			const githubStatus = reconcileReviewStatus({
 				reviews,
 				reviewers,
 				authorLogin: node.author?.login,
 				headSha: node.headRefOid,
-				isCommitOutdated: (cid) => !cid || (cid !== node.headRefOid && outdatedCommitIds.has(cid)),
+				isCommitOutdated,
 			});
+			const branch = reconcileBranchActivity({
+				comments,
+				branchApps,
+				headSha: node.headRefOid,
+				headCommitAt,
+				isCommitOutdated,
+				playtestApprovalsNeeded,
+			});
+			const status = combineReviewStatuses(githubStatus, branch.status);
 
 			try {
-				await applyReviewStatus({ issueNumber, status });
+				await applyReviewStatus({ issueNumber, status, addFlags: branch.addFlags });
 			} catch (err) {
 				console.error(`Failed to reconcile #${issueNumber}:`, err.message);
 			}
@@ -207,8 +288,18 @@ async function syncAllOpenSubmissions() {
 	}
 }
 
-async function applyReviewStatus({ issueNumber, status }) {
+async function applyReviewStatus({ issueNumber, status, addFlags = [], removeFlags = [] }) {
 	const labels = await getIssueLabels({ owner, repo, token, issueNumber });
+	const flagsToAdd = addFlags.filter((name) => !hasLabel(labels, name));
+	if (flagsToAdd.length > 0) {
+		await addLabels({ owner, repo, token, issueNumber, labels: flagsToAdd });
+		console.log(`Reconciled #${issueNumber}: added ${flagsToAdd.join(", ")}.`);
+	}
+	for (const name of removeFlags) {
+		if (!hasLabel(labels, name)) continue;
+		await removeLabel({ owner, repo, token, issueNumber, label: name });
+		console.log(`Reconciled #${issueNumber}: removed "${name}".`);
+	}
 	if (status === "changes_requested" && !hasLabel(labels, "Needs Author") && !hasLabel(labels, "Stale")) {
 		await setStateLabel({ owner, repo, token, issueNumber, state: "Needs Author" });
 		console.log(`Reconciled #${issueNumber}: set "Needs Author".`);
