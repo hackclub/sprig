@@ -38,9 +38,11 @@ import {
 	DEFAULT_PLAYTEST_APPROVALS_NEEDED,
 	autoReviewLabelChanges,
 	combineReviewStatuses,
+	earliestCheckTimestamp,
 	getActiveReviewCommits,
 	getBranchActivityCommits,
 	hasLegacyBranchReviewWithoutSha,
+	normalizeBranchApps,
 	reconcileBranchActivity,
 	reconcileReviewStatus,
 } from "./review-state.mjs";
@@ -61,7 +63,7 @@ let playtestApprovalsNeeded = DEFAULT_PLAYTEST_APPROVALS_NEEDED;
 try {
 	const reviewRoles = JSON.parse(readFileSync(path.resolve(process.env.SUBMISSION_PATH ?? process.cwd(), ".github/review-roles.json"), "utf8"));
 	reviewers = new Set([...(reviewRoles.maintainers ?? []), ...(reviewRoles.triagers ?? [])].map((u) => u.toLowerCase()));
-	if (Array.isArray(reviewRoles.branchApps)) branchApps = reviewRoles.branchApps;
+	if (Array.isArray(reviewRoles.branchApps)) branchApps = normalizeBranchApps(reviewRoles.branchApps);
 	if (Number.isInteger(reviewRoles.playtestApprovalsNeeded) && reviewRoles.playtestApprovalsNeeded > 0) {
 		playtestApprovalsNeeded = reviewRoles.playtestApprovalsNeeded;
 	}
@@ -541,7 +543,7 @@ function readFileSafe(filePath) {
 }
 
 async function getLatestReviewState({ owner, repo, token, prNumber, reviewers, branchApps, playtestApprovalsNeeded, authorLogin, headSha, pullFiles }) {
-	const empty = { status: "unknown", addFlags: [], removeFlags: [] };
+	const empty = { status: "unknown", addFlags: [] };
 	if ((!reviewers || reviewers.size === 0) && (!branchApps || branchApps.length === 0)) return empty;
 	try {
 		const [reviews, comments] = await Promise.all([
@@ -568,8 +570,8 @@ async function getLatestReviewState({ owner, repo, token, prNumber, reviewers, b
 		let headCommitAt = null;
 		if (headSha && hasLegacyBranchReviewWithoutSha(comments, branchApps)) {
 			try {
-				const commit = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}`);
-				headCommitAt = commit?.commit?.committer?.date ?? commit?.commit?.author?.date ?? null;
+				const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/check-runs?per_page=50`);
+				headCommitAt = earliestCheckTimestamp(data?.check_runs);
 			} catch {}
 		}
 		const isCommitOutdated = (cid) => !cid || (cid !== headSha && outdatedCommitIds.has(cid));
@@ -591,7 +593,6 @@ async function getLatestReviewState({ owner, repo, token, prNumber, reviewers, b
 		return {
 			status: combineReviewStatuses(githubStatus, branch.status),
 			addFlags: branch.addFlags,
-			removeFlags: branch.removeFlags,
 		};
 	} catch (e) {
 		console.warn("Unable to fetch reviews or comments; skipping review reconciliation:", e.message);

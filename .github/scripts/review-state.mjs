@@ -101,17 +101,42 @@ export const DEFAULT_BRANCH_APPS = ["sprig-branch"];
 export const DEFAULT_PLAYTEST_APPROVALS_NEEDED = 2;
 
 const BRANCH_BOT_SUFFIX = /\[bot\]$/i;
+const MAX_BRANCH_COMMENT_CHARS = 20_000;
 const BRANCH_PLAYTEST_RE = /<!-- branch-playtest:v1 verdict=(approve|changes) reviewer="([^"\r\n<>]{1,40})" id="([A-Z0-9]{5,20})" sha="([0-9a-f]{40})" -->/g;
 const BRANCH_APPEAL_RE = /<!-- branch-appeal:v1 outcome=(granted|denied) reviewer="([^"\r\n<>]{1,40})" -->/g;
 const BRANCH_UNDO_RE = /<!-- branch-undo:v1 what=(reopened|unpublished) reviewer="([^"\r\n<>]{1,40})" -->/g;
 const BRANCH_REVIEW_RE = /<!-- branch-review:v1 action=(approved|rejected|changes) reviewer="([^"\r\n<>]{1,40})"(?: reason="(copy|ai|other)")?(?: sha="([0-9a-f]{40})")? -->/g;
 
+export function normalizeBranchApps(branchApps = DEFAULT_BRANCH_APPS) {
+	if (!Array.isArray(branchApps)) return [];
+	return branchApps
+		.filter((app) => typeof app === "string" && app.trim().length > 0)
+		.map((app) => app.trim().replace(BRANCH_BOT_SUFFIX, "").toLowerCase());
+}
+
 export function isBranchBot(actor, branchApps = DEFAULT_BRANCH_APPS) {
-	if (!actor || !branchApps?.length) return false;
+	const allowed = normalizeBranchApps(branchApps);
+	if (!actor || allowed.length === 0) return false;
 	const isBot = actor.type === "Bot" || actor.__typename === "Bot";
 	if (!isBot || typeof actor.login !== "string") return false;
 	const login = actor.login.replace(BRANCH_BOT_SUFFIX, "").toLowerCase();
-	return branchApps.some((app) => String(app).replace(BRANCH_BOT_SUFFIX, "").toLowerCase() === login);
+	return allowed.includes(login);
+}
+
+/** Picks the earliest server-assigned GitHub check timestamp so git committer dates cannot be forged. */
+export function earliestCheckTimestamp(contexts) {
+	let earliestMs = Infinity;
+	let earliestIso = null;
+	for (const ctx of contexts ?? []) {
+		const raw = ctx?.startedAt ?? ctx?.started_at ?? ctx?.createdAt ?? ctx?.created_at ?? null;
+		if (typeof raw !== "string") continue;
+		const ms = Date.parse(raw);
+		if (!Number.isNaN(ms) && ms < earliestMs) {
+			earliestMs = ms;
+			earliestIso = raw;
+		}
+	}
+	return earliestIso;
 }
 
 function lastMatch(text, regex) {
@@ -121,7 +146,8 @@ function lastMatch(text, regex) {
 }
 
 export function parseBranchEvent(body) {
-	const text = String(body ?? "");
+	const text = typeof body === "string" ? body.slice(0, MAX_BRANCH_COMMENT_CHARS) : "";
+	if (!text) return null;
 	const playtest = lastMatch(text, BRANCH_PLAYTEST_RE);
 	if (playtest) return { type: "playtest", verdict: playtest[1], reviewer: playtest[2], id: playtest[3], sha: playtest[4] };
 	const appeal = lastMatch(text, BRANCH_APPEAL_RE);
@@ -223,7 +249,7 @@ export function reconcileBranchActivity({
 		if (entry.sha) {
 			return isCommitOutdated ? isCommitOutdated(entry.sha) : Boolean(headSha) && entry.sha !== headSha;
 		}
-		return !Number.isNaN(headCommitMs) && headCommitMs > entry.ms;
+		return entry.ms > 0 && !Number.isNaN(headCommitMs) && headCommitMs > entry.ms;
 	};
 
 	const votes = [...playtestVotes.values()].filter((v) => !isOutdated(v));

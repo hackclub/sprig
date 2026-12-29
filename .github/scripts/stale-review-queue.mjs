@@ -8,7 +8,7 @@ import {
 	DUPLICATE_NOTICE_MARKER,
 	parseOlderNotice,
 } from "./duplicate-detection.mjs";
-import { DEFAULT_BRANCH_APPS, isBranchBot, parseBranchEvent } from "./review-state.mjs";
+import { DEFAULT_BRANCH_APPS, isBranchBot, normalizeBranchApps, parseBranchEvent } from "./review-state.mjs";
 import {
 	MAINTAINER_REMINDER_MARKER,
 	STALE_REMINDER_MARKER,
@@ -31,7 +31,7 @@ try {
 } catch {
 	console.warn("review-roles.json not found or invalid, role pings will be skipped.");
 }
-const branchApps = Array.isArray(roles.branchApps) ? roles.branchApps : DEFAULT_BRANCH_APPS;
+const branchApps = Array.isArray(roles.branchApps) ? normalizeBranchApps(roles.branchApps) : DEFAULT_BRANCH_APPS;
 
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error("GITHUB_TOKEN is required");

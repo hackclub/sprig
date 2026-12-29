@@ -18,10 +18,12 @@ import {
 	DEFAULT_BRANCH_APPS,
 	DEFAULT_PLAYTEST_APPROVALS_NEEDED,
 	combineReviewStatuses,
+	earliestCheckTimestamp,
 	getActiveReviewCommits,
 	getBranchActivityCommits,
 	hasLegacyBranchReviewWithoutSha,
 	isBranchBot,
+	normalizeBranchApps,
 	parseBranchEvent,
 	reconcileBranchActivity,
 	reconcileReviewStatus,
@@ -45,7 +47,7 @@ let playtestApprovalsNeeded = DEFAULT_PLAYTEST_APPROVALS_NEEDED;
 try {
 	const roles = JSON.parse(readFileSync(rolesPath, "utf8"));
 	reviewers = new Set([...(roles.maintainers ?? []), ...(roles.triagers ?? [])].map((u) => u.toLowerCase()));
-	if (Array.isArray(roles.branchApps)) branchApps = roles.branchApps;
+	if (Array.isArray(roles.branchApps)) branchApps = normalizeBranchApps(roles.branchApps);
 	if (Number.isInteger(roles.playtestApprovalsNeeded) && roles.playtestApprovalsNeeded > 0) {
 		playtestApprovalsNeeded = roles.playtestApprovalsNeeded;
 	}
@@ -114,8 +116,8 @@ async function resolveOutdatedCommitIds({ prNumber, reviews, comments, authorLog
 async function getHeadCommitAt(headSha) {
 	if (!headSha) return null;
 	try {
-		const commit = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}`);
-		return commit?.commit?.committer?.date ?? commit?.commit?.author?.date ?? null;
+		const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/check-runs?per_page=50`);
+		return earliestCheckTimestamp(data?.check_runs);
 	} catch {
 		return null;
 	}
@@ -194,7 +196,19 @@ async function syncAllOpenSubmissions() {
 								nodes { name }
 							}
 							commits(last: 1) {
-								nodes { commit { committedDate } }
+								nodes {
+									commit {
+										statusCheckRollup {
+											contexts(first: 20) {
+												nodes {
+													__typename
+													... on CheckRun { startedAt }
+													... on StatusContext { createdAt }
+												}
+											}
+										}
+									}
+								}
 							}
 							comments(last: 60) {
 								nodes {
@@ -251,7 +265,7 @@ async function syncAllOpenSubmissions() {
 				submitted_at: r.submittedAt,
 			}));
 			const comments = (node.comments?.nodes ?? []).filter(Boolean);
-			const headCommitAt = node.commits?.nodes?.[0]?.commit?.committedDate ?? null;
+			const headCommitAt = earliestCheckTimestamp(node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes);
 
 			const outdatedCommitIds = await resolveOutdatedCommitIds({
 				prNumber: issueNumber,

@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	autoReviewLabelChanges,
 	combineReviewStatuses,
+	earliestCheckTimestamp,
 	getActiveReviewCommits,
 	getActiveReviews,
 	getBranchActivityCommits,
 	hasLegacyBranchReviewWithoutSha,
 	isBranchBot,
+	normalizeBranchApps,
 	parseBranchEvent,
 	reconcileBranchActivity,
 	reconcileReviewStatus,
@@ -537,5 +539,23 @@ describe("Branch activity reconciliation", () => {
 		expect(combineReviewStatuses("dismissed", "none")).toBe("dismissed");
 		expect(combineReviewStatuses("unknown", "none")).toBe("unknown");
 		expect(combineReviewStatuses("unknown", "changes_requested")).toBe("changes_requested");
+	});
+
+	it("picks the earliest server-assigned check timestamp and ignores malformed branchApps or huge comments", () => {
+		expect(earliestCheckTimestamp([
+			{ startedAt: "2026-12-29T04:22:00Z" },
+			{ createdAt: "2026-12-29T04:21:42Z" },
+			{ started_at: "not-a-date" },
+		])).toBe("2026-12-29T04:21:42Z");
+		expect(earliestCheckTimestamp([])).toBeNull();
+		expect(normalizeBranchApps(["", "  ", 42, "Sprig-Branch[bot]"])).toEqual(["sprig-branch"]);
+		expect(isBranchBot({ login: "sprig-branch[bot]", type: "Bot" }, ["", null])).toBe(false);
+		expect(parseBranchEvent(`${"x".repeat(25_000)}<!-- branch-review:v1 action=changes reviewer="Robin T." -->`)).toBeNull();
+		expect(reconcileBranchActivity({
+			comments: [{ user: { login: "sprig-branch[bot]", type: "Bot" }, body: `<!-- branch-review:v1 action=changes reviewer="Robin T." -->`, created_at: null }],
+			branchApps,
+			headSha,
+			headCommitAt: "2026-12-29T04:21:42Z",
+		}).status).toBe("changes_requested");
 	});
 });
