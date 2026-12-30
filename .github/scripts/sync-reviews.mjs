@@ -19,6 +19,7 @@ import {
 	DEFAULT_PLAYTEST_APPROVALS_NEEDED,
 	combineReviewStatuses,
 	earliestCheckTimestamp,
+	findReReviewState,
 	getActiveReviewCommits,
 	getBranchActivityCommits,
 	hasLegacyBranchReviewWithoutSha,
@@ -192,7 +193,19 @@ async function syncSinglePR(prNumber, { triggeringComment = null } = {}) {
 		removeFlags.push("Needs Re-review");
 	}
 
-	await applyReviewStatus({ issueNumber: prNumber, status, addFlags, removeFlags, clearStaleOnAction });
+	const hasReReview = Boolean(findReReviewState({
+		reviews,
+		reviewers,
+		comments,
+		branchApps,
+		authorLogin: pull.user?.login,
+		headSha,
+		headCommitAt,
+		isCommitOutdated,
+		branchOutdatedChanges: branch.outdatedChanges,
+		combinedStatus: status,
+	}));
+	await applyReviewStatus({ issueNumber: prNumber, status, addFlags, removeFlags, clearStaleOnAction, hasReReview });
 }
 
 function isBranchEvent(comment) {
@@ -321,8 +334,21 @@ async function syncAllOpenSubmissions() {
 			});
 			const status = combineReviewStatuses(githubStatus, branch.status);
 
+			const hasReReview = Boolean(findReReviewState({
+				reviews,
+				reviewers,
+				comments,
+				branchApps,
+				authorLogin: node.author?.login,
+				headSha: node.headRefOid,
+				headCommitAt,
+				isCommitOutdated,
+				branchOutdatedChanges: branch.outdatedChanges,
+				combinedStatus: status,
+			}));
+
 			try {
-				await applyReviewStatus({ issueNumber, status, addFlags: branch.addFlags });
+				await applyReviewStatus({ issueNumber, status, addFlags: branch.addFlags, hasReReview });
 			} catch (err) {
 				console.error(`Failed to reconcile #${issueNumber}:`, err.message);
 			}
@@ -330,10 +356,10 @@ async function syncAllOpenSubmissions() {
 	}
 }
 
-async function applyReviewStatus({ issueNumber, status, addFlags = [], removeFlags = [], clearStaleOnAction = false }) {
+async function applyReviewStatus({ issueNumber, status, addFlags = [], removeFlags = [], clearStaleOnAction = false, hasReReview = false }) {
 	const labels = await getIssueLabels({ owner, repo, token, issueNumber });
 	const flagsToRemove = new Set(removeFlags);
-	if (status === "changes_requested" || status === "approved" || hasLabel(labels, "Failed")) {
+	if (status === "changes_requested" || status === "approved" || (status === "dismissed" && !hasReReview) || hasLabel(labels, "Failed")) {
 		flagsToRemove.add("Needs Re-review");
 	}
 	if (clearStaleOnAction) {

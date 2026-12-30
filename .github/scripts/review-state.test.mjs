@@ -646,6 +646,20 @@ describe("Branch activity reconciliation", () => {
 
 		expect(rereviewCycleMarker("abc-123<!--evil-->")).toBe("<!-- sprig-rereview-cycle:abc-123-evil- -->");
 		expect(sanitizeNoticeText("Fix @everyone `code` <!-- sprig-auto-review -->\nsecond line")).toBe("Fix @\u200beveryone 'code' &lt;!-- sprig-auto-review --&gt;");
+		expect(sanitizeNoticeText("![t](https://evil.tld/x.png) [phish](http://bad.tld)\\")).toBe("!&#91;t&#93;(https:\u200b//evil.tld/x.png) &#91;phish&#93;(http:\u200b//bad.tld)&#92;");
+
+		// Same-second Branch events break ties deterministically by numeric comment ID.
+		const sameSecond = [
+			{ id: 102, ...branchComment(`<!-- branch-undo:v1 what=reopened reviewer="Lee M." -->`, "2026-12-28T01:00:00Z") },
+			{ id: 101, ...branchComment(`<!-- branch-review:v1 action=rejected reviewer="Robin T." reason="ai" sha="${headSha}" -->`, "2026-12-28T01:00:00Z") },
+		];
+		expect(reconcileBranchActivity({ comments: sameSecond, branchApps, headSha })).toMatchObject({
+			eventAddFlags: [],
+			eventRemoveFlags: ["AI Concern"],
+			lastEventId: 102,
+			lastEventType: "undo",
+			lastEventAction: "reopened",
+		});
 	});
 
 	it("combines GitHub review and Branch statuses safely", () => {

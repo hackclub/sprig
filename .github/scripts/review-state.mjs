@@ -171,7 +171,7 @@ function getBranchEvents(comments, branchApps) {
 		const ms = at ? Date.parse(at) : 0;
 		events.push({ id: comment.id ?? null, event, at, ms: Number.isNaN(ms) ? 0 : ms });
 	}
-	return events.sort((a, b) => a.ms - b.ms);
+	return events.sort((a, b) => a.ms - b.ms || (Number(a.id) || 0) - (Number(b.id) || 0));
 }
 
 export function getBranchActivityCommits({ comments, branchApps = DEFAULT_BRANCH_APPS, headSha }) {

@@ -98,12 +98,17 @@ export function sanitizeNoticeText(value, maxLen = 120) {
 		.replace(/\u0000/g, "")
 		.replace(/\s+/g, " ")
 		.trim()
+		.replace(/\\/g, "&#92;")
 		.replace(/<!--/g, "&lt;!--")
 		.replace(/-->/g, "--&gt;")
 		.replace(/</g, "&lt;")
 		.replace(/`/g, "'")
-		.replace(/@/g, "@\u200b");
-	return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen).trimEnd()}…` : cleaned;
+		.replace(/\[/g, "&#91;")
+		.replace(/\]/g, "&#93;")
+		.replace(/@/g, "@\u200b")
+		.replace(/\b(https?):\/\//gi, "$1:\u200b//");
+	const chars = Array.from(cleaned);
+	return chars.length > maxLen ? `${chars.slice(0, maxLen).join("").trimEnd()}…` : cleaned;
 }
 
 export function getRepository() {

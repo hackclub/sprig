@@ -175,7 +175,11 @@ try {
 		body: commentBody,
 	});
 	if (result.ok && reviewState.reReview && (event.action !== "edited" || hasLabel(labels, "Failed"))) {
-		await notifyReReview({ prNumber, pullRequest, result, reviewState });
+		try {
+			await notifyReReview({ prNumber, pullRequest, result, reviewState });
+		} catch (error) {
+			console.warn(`Could not post re-review notice on #${prNumber}:`, error.message);
+		}
 	}
 
 	console.log("Validation Result:", JSON.stringify(result, null, 2));
@@ -668,7 +672,7 @@ async function applyLabels(result, reviewState) {
 	if (flagsToAdd.length > 0) {
 		await addLabels({ owner, repo, token, issueNumber: prNumber, labels: flagsToAdd });
 	}
-	if ((!result.ok || reviewState.status === "changes_requested" || reviewState.status === "approved") && hasLabel(currentLabels, "Needs Re-review")) {
+	if ((!result.ok || reviewState.status === "changes_requested" || reviewState.status === "approved" || (reviewState.status === "dismissed" && !reviewState.reReview)) && hasLabel(currentLabels, "Needs Re-review")) {
 		await removeLabel({ owner, repo, token, issueNumber: prNumber, label: "Needs Re-review" });
 	}
 
@@ -705,25 +709,53 @@ async function notifyReReview({ prNumber, pullRequest, result, reviewState }) {
 	}
 
 	const reviewerList = reReview.reviewers.map((name) => sanitizeNoticeText(name, 40)).join(", ") || "a reviewer";
+	const comments = await githubPaginated(token, `/repos/${owner}/${repo}/issues/${prNumber}/comments`);
+	const authorLower = pullRequest.user?.login?.toLowerCase() ?? "";
+	const sinceMs = reReview.sinceAt ? Date.parse(reReview.sinceAt) : NaN;
+	const authorCommented = Boolean(
+		authorLower
+		&& !Number.isNaN(sinceMs)
+		&& comments.some(
+			(comment) =>
+				comment.user?.type !== "Bot"
+				&& comment.user?.login?.toLowerCase() === authorLower
+				&& Date.parse(comment.created_at) > sinceMs
+				&& String(comment.body ?? "").replace(/<!--[\s\S]*?-->/g, "").trim().length > 0,
+		),
+	);
+
+	const prUrl = typeof pullRequest.html_url === "string" && pullRequest.html_url.startsWith("https://github.com/") ? pullRequest.html_url : null;
+	const headSha = typeof pullRequest.head?.sha === "string" ? pullRequest.head.sha : "";
+	const validRange = Boolean(prUrl && reReview.sinceSha && /^[0-9a-f]{40}$/.test(reReview.sinceSha) && /^[0-9a-f]{40}$/.test(headSha));
 	const links = [];
 	if (result.playUrl) links.push(`[Play in Sprig Editor](${result.playUrl})`);
-	links.push(`[PR Files](${pullRequest.html_url}/files)`);
+	if (validRange) links.push(`[Changes since last review](${prUrl}/files/${reReview.sinceSha}..${headSha})`);
+	if (prUrl) links.push(`[PR Files](${prUrl}/files)`);
+
+	const statusLine = authorCommented
+		? `The author pushed new changes to the game and left a comment after changes were requested by ${reviewerList}. All automated checks passed!`
+		: `The author pushed new changes to the game after changes were requested by ${reviewerList}, and all automated checks passed!`;
+	const tipLine = authorCommented
+		? ""
+		: "\n\n*You don't need to comment just to notify reviewers — this PR is already marked **Needs Re-review**. Still, a quick reply summarizing what you fixed helps reviewers check even faster.*";
 
 	const body = `${REREVIEW_NOTICE_MARKER}
 ${cycleMarker}
 ### Ready for re-review
 
-The author pushed new changes to the game after changes were requested by ${reviewerList}, and all automated checks passed!
+${statusLine}
 
 **Updates since last review:**
 ${commitLines.join("\n")}
 
-${links.join(" · ")}
+${links.join(" · ")}${tipLine}`;
 
-*Tip for the author: you don't need to comment just to wake reviewers up, though a quick reply summarizing what you fixed always helps.*`;
-
-	const comments = await githubPaginated(token, `/repos/${owner}/${repo}/issues/${prNumber}/comments`);
-	const existing = comments.find((comment) => comment.user?.type === "Bot" && comment.body?.includes(cycleMarker));
+	const isActionsBot = (comment) =>
+		comment.user?.type === "Bot"
+		&& comment.user?.login?.replace(/\[bot\]$/i, "").toLowerCase() === "github-actions";
+	const existing = comments.find(
+		(comment) => isActionsBot(comment) && comment.body?.includes(REREVIEW_NOTICE_MARKER) && comment.body?.includes(cycleMarker),
+	);
 	if (existing) {
 		await githubRequest(token, "PATCH", `/repos/${owner}/${repo}/issues/comments/${existing.id}`, { body });
 		return;
@@ -734,7 +766,7 @@ ${links.join(" · ")}
 	if (reReview.githubReviewers.length > 0) {
 		try {
 			await githubRequest(token, "POST", `/repos/${owner}/${repo}/pulls/${prNumber}/requested_reviewers`, {
-				reviewers: reReview.githubReviewers,
+				reviewers: reReview.githubReviewers.slice(0, 10),
 			});
 		} catch (error) {
 			console.warn(`Could not re-request GitHub review on #${prNumber}:`, error.message);
