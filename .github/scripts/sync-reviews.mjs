@@ -117,10 +117,28 @@ async function getHeadCommitAt(headSha) {
 	if (!headSha) return null;
 	try {
 		const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/check-runs?per_page=50`);
-		return earliestCheckTimestamp(data?.check_runs);
+		const fromChecks = earliestCheckTimestamp(data?.check_runs);
+		if (fromChecks) return fromChecks;
+	} catch {}
+	try {
+		const statuses = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/statuses?per_page=50`);
+		return earliestCheckTimestamp(statuses);
 	} catch {
 		return null;
 	}
+}
+
+function isLatestTriggeredEvent(triggeringComment, branch) {
+	if (!triggeringComment || !isBranchEvent(triggeringComment)) return false;
+	if (branch.lastEventId !== null && triggeringComment.id !== undefined && triggeringComment.id !== null) {
+		return String(branch.lastEventId) === String(triggeringComment.id);
+	}
+	const event = parseBranchEvent(triggeringComment.body);
+	return Boolean(
+		event
+		&& event.type === branch.lastEventType
+		&& (event.action ?? event.verdict ?? event.outcome ?? event.what ?? null) === branch.lastEventAction,
+	);
 }
 
 async function syncSinglePR(prNumber, { triggeringComment = null } = {}) {
@@ -161,11 +179,20 @@ async function syncSinglePR(prNumber, { triggeringComment = null } = {}) {
 		playtestApprovalsNeeded,
 	});
 	const status = combineReviewStatuses(githubStatus, branch.status);
-	const triggeredByBranch = triggeringComment && isBranchEvent(triggeringComment);
-	const addFlags = triggeredByBranch ? [...new Set([...branch.addFlags, ...branch.eventAddFlags])] : branch.addFlags;
-	const removeFlags = triggeredByBranch ? branch.eventRemoveFlags : [];
+	const triggeredByLatest = isLatestTriggeredEvent(triggeringComment, branch);
+	const addFlags = triggeredByLatest ? [...new Set([...branch.addFlags, ...branch.eventAddFlags])] : branch.addFlags;
+	const removeFlags = triggeredByLatest ? [...branch.eventRemoveFlags] : [];
+	const clearStaleOnAction = triggeredByLatest && (
+		(branch.lastEventType === "review" && (branch.lastEventAction === "changes" || branch.lastEventAction === "approved"))
+		|| branch.lastEventType === "playtest"
+		|| (branch.lastEventType === "undo" && branch.lastEventAction === "reopened")
+		|| (branch.lastEventType === "appeal" && branch.lastEventAction === "granted")
+	);
+	if (triggeredByLatest && ((branch.lastEventType === "undo" && branch.lastEventAction === "reopened") || (branch.lastEventType === "appeal" && branch.lastEventAction === "granted"))) {
+		removeFlags.push("Needs Re-review");
+	}
 
-	await applyReviewStatus({ issueNumber: prNumber, status, addFlags, removeFlags });
+	await applyReviewStatus({ issueNumber: prNumber, status, addFlags, removeFlags, clearStaleOnAction });
 }
 
 function isBranchEvent(comment) {
@@ -192,7 +219,7 @@ async function syncAllOpenSubmissions() {
 							headRefOid
 							isDraft
 							author { login }
-							labels(first: 20) {
+							labels(first: 30) {
 								nodes { name }
 							}
 							commits(last: 1) {
@@ -212,6 +239,7 @@ async function syncAllOpenSubmissions() {
 							}
 							comments(last: 60) {
 								nodes {
+									databaseId
 									body
 									createdAt
 									author { __typename login }
@@ -264,7 +292,7 @@ async function syncAllOpenSubmissions() {
 				commit_id: r.commit?.oid,
 				submitted_at: r.submittedAt,
 			}));
-			const comments = (node.comments?.nodes ?? []).filter(Boolean);
+			const comments = (node.comments?.nodes ?? []).filter(Boolean).map((c) => ({ ...c, id: c.databaseId ?? null }));
 			const headCommitAt = earliestCheckTimestamp(node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes);
 
 			const outdatedCommitIds = await resolveOutdatedCommitIds({
@@ -302,19 +330,29 @@ async function syncAllOpenSubmissions() {
 	}
 }
 
-async function applyReviewStatus({ issueNumber, status, addFlags = [], removeFlags = [] }) {
+async function applyReviewStatus({ issueNumber, status, addFlags = [], removeFlags = [], clearStaleOnAction = false }) {
 	const labels = await getIssueLabels({ owner, repo, token, issueNumber });
+	const flagsToRemove = new Set(removeFlags);
+	if (status === "changes_requested" || status === "approved" || hasLabel(labels, "Failed")) {
+		flagsToRemove.add("Needs Re-review");
+	}
+	if (clearStaleOnAction) {
+		flagsToRemove.add("Stale");
+	}
 	const flagsToAdd = addFlags.filter((name) => !hasLabel(labels, name));
 	if (flagsToAdd.length > 0) {
 		await addLabels({ owner, repo, token, issueNumber, labels: flagsToAdd });
 		console.log(`Reconciled #${issueNumber}: added ${flagsToAdd.join(", ")}.`);
 	}
-	for (const name of removeFlags) {
+	for (const name of flagsToRemove) {
 		if (!hasLabel(labels, name)) continue;
 		await removeLabel({ owner, repo, token, issueNumber, label: name });
 		console.log(`Reconciled #${issueNumber}: removed "${name}".`);
 	}
-	if (status === "changes_requested" && !hasLabel(labels, "Needs Author") && !hasLabel(labels, "Stale")) {
+	const shouldSetNeedsAuthor = status === "changes_requested"
+		&& !hasLabel(labels, "Needs Author")
+		&& (clearStaleOnAction || !hasLabel(labels, "Stale"));
+	if (shouldSetNeedsAuthor) {
 		await setStateLabel({ owner, repo, token, issueNumber, state: "Needs Author" });
 		console.log(`Reconciled #${issueNumber}: set "Needs Author".`);
 	} else if (status === "approved" && !hasLabel(labels, "Failed") && !hasLabel(labels, "Ready for Maintainer")) {

@@ -169,7 +169,7 @@ function getBranchEvents(comments, branchApps) {
 		if (!event) continue;
 		const at = comment.created_at ?? comment.createdAt ?? null;
 		const ms = at ? Date.parse(at) : 0;
-		events.push({ event, at, ms: Number.isNaN(ms) ? 0 : ms });
+		events.push({ id: comment.id ?? null, event, at, ms: Number.isNaN(ms) ? 0 : ms });
 	}
 	return events.sort((a, b) => a.ms - b.ms);
 }
@@ -202,35 +202,47 @@ export function reconcileBranchActivity({
 	let approvals = [];
 	const playtestVotes = new Map();
 	let lastRejection = null;
-	let clearedReason = null;
+	let eventAddFlags = [];
+	let eventRemoveFlags = [];
+	let lastEventId = null;
+	let lastEventType = null;
+	let lastEventAction = null;
 	let nudgedAt = null;
 	let lastActionAt = null;
 
-	for (const { event, at, ms } of events) {
+	for (const { id, event, at, ms } of events) {
 		if (event.type === "nudge") {
 			if (at) nudgedAt = at;
 			continue;
 		}
 		triaged = true;
 		if (at) lastActionAt = at;
+		lastEventId = id;
+		lastEventType = event.type;
+		lastEventAction = event.action ?? event.verdict ?? event.outcome ?? event.what ?? null;
+		eventAddFlags = [];
+		eventRemoveFlags = [];
 
 		if (event.type === "review") {
 			if (event.action === "changes") {
-				changesRequests.push({ sha: event.sha, at, ms });
+				changesRequests.push({ sha: event.sha, at, ms, reviewer: event.reviewer, kind: "changes" });
 			} else if (event.action === "approved") {
 				changesRequests = [];
 				approvals.push({ sha: event.sha, at, ms });
 			} else if (event.action === "rejected") {
 				changesRequests = [];
 				approvals = [];
+				playtestVotes.clear();
 				lastRejection = event.reason ?? "other";
-				clearedReason = null;
+				if (lastRejection === "ai") eventAddFlags = ["AI Concern"];
+				else if (lastRejection === "copy") eventAddFlags = ["Plagiarism Risk"];
 			}
 		} else if (event.type === "playtest") {
-			playtestVotes.set(event.id, { verdict: event.verdict, sha: event.sha, at, ms });
+			playtestVotes.set(event.id, { verdict: event.verdict, sha: event.sha, at, ms, reviewer: event.reviewer, kind: "playtest" });
 		} else if (event.type === "appeal") {
 			if (event.outcome === "granted") {
-				if (lastRejection === "ai") clearedReason = "ai";
+				playtestVotes.clear();
+				if (lastRejection === "ai") eventRemoveFlags = ["AI Concern"];
 				lastRejection = null;
 			}
 		} else if (event.type === "undo") {
@@ -238,7 +250,8 @@ export function reconcileBranchActivity({
 				changesRequests = [];
 				approvals = [];
 				playtestVotes.clear();
-				if (lastRejection === "ai" || lastRejection === "copy") clearedReason = lastRejection;
+				if (lastRejection === "ai") eventRemoveFlags = ["AI Concern"];
+				else if (lastRejection === "copy") eventRemoveFlags = ["Plagiarism Risk"];
 				lastRejection = null;
 			}
 		}
@@ -247,33 +260,141 @@ export function reconcileBranchActivity({
 	const headCommitMs = headCommitAt ? Date.parse(headCommitAt) : NaN;
 	const isOutdated = (entry) => {
 		if (entry.sha) {
+			if (headSha && entry.sha === headSha) return false;
 			return isCommitOutdated ? isCommitOutdated(entry.sha) : Boolean(headSha) && entry.sha !== headSha;
 		}
 		return entry.ms > 0 && !Number.isNaN(headCommitMs) && headCommitMs > entry.ms;
 	};
 
-	const votes = [...playtestVotes.values()].filter((v) => !isOutdated(v));
+	const allVotes = [...playtestVotes.values()];
+	const votes = allVotes.filter((v) => !isOutdated(v));
+	const outdatedChanges = [
+		...changesRequests.filter((r) => isOutdated(r)),
+		...allVotes.filter((v) => v.verdict === "changes" && isOutdated(v)),
+	];
 	const activeChanges = changesRequests.some((r) => !isOutdated(r)) || votes.some((v) => v.verdict === "changes");
 	const activeApprovals = approvals.some((r) => !isOutdated(r))
 		|| votes.filter((v) => v.verdict === "approve").length >= Math.max(1, playtestApprovalsNeeded);
 
 	const status = activeChanges ? "changes_requested" : activeApprovals ? "approved" : "none";
 	const addFlags = triaged ? ["Triaged"] : [];
-	const eventAddFlags = [];
-	const eventRemoveFlags = [];
-	if (lastRejection === "ai") eventAddFlags.push("AI Concern");
-	if (lastRejection === "copy") eventAddFlags.push("Plagiarism Risk");
-	if (clearedReason === "ai") eventRemoveFlags.push("AI Concern");
-	if (clearedReason === "copy") eventRemoveFlags.push("Plagiarism Risk");
 
 	return {
 		status,
 		addFlags,
 		eventAddFlags,
 		eventRemoveFlags,
+		lastEventId,
+		lastEventType,
+		lastEventAction,
+		outdatedChanges,
 		nudgedAt,
 		lastActionAt,
 	};
+}
+
+/**
+ * Finds whether the author updated the game after a prior change request (GitHub review or Branch comment)
+ * with no active approval or current change request superseding it.
+ */
+export function findReReviewState({
+	reviews,
+	reviewers,
+	comments,
+	branchApps = DEFAULT_BRANCH_APPS,
+	authorLogin,
+	headSha,
+	headCommitAt = null,
+	isCommitOutdated,
+	branchOutdatedChanges = null,
+	combinedStatus,
+}) {
+	if (combinedStatus === "changes_requested" || combinedStatus === "approved") return null;
+
+	const isOutdatedSha = (cid) => {
+		if (!cid) return false;
+		if (headSha && cid === headSha) return false;
+		return isCommitOutdated ? isCommitOutdated(cid) : Boolean(headSha) && cid !== headSha;
+	};
+
+	const entries = [];
+	const lowerAuthor = authorLogin?.toLowerCase();
+	for (const review of getActiveReviews({ reviews: reviews ?? [], reviewers, authorLogin })) {
+		if (review.state !== "CHANGES_REQUESTED") continue;
+		if (!review.commit_id || !isOutdatedSha(review.commit_id)) continue;
+		const at = review.submitted_at ?? null;
+		const ms = at ? Date.parse(at) : 0;
+		entries.push({
+			source: "github",
+			kind: "changes",
+			reviewer: review.user?.login ?? "reviewer",
+			sha: review.commit_id,
+			at,
+			ms: Number.isNaN(ms) ? 0 : ms,
+		});
+	}
+
+	const branchOutdated = branchOutdatedChanges ?? reconcileBranchActivity({
+		comments,
+		branchApps,
+		headSha,
+		headCommitAt,
+		isCommitOutdated,
+	}).outdatedChanges;
+	for (const item of branchOutdated ?? []) {
+		entries.push({
+			source: "branch",
+			kind: item.kind ?? "changes",
+			reviewer: item.reviewer ?? "reviewer",
+			sha: item.sha ?? null,
+			at: item.at ?? null,
+			ms: item.ms ?? 0,
+		});
+	}
+
+	if (entries.length === 0) return null;
+	entries.sort((a, b) => a.ms - b.ms);
+	const latest = entries.at(-1);
+	const reviewerNames = [...new Set(entries.map((e) => e.reviewer).filter(Boolean))];
+	const githubReviewers = [
+		...new Set(
+			entries
+				.filter((e) => e.source === "github" && e.reviewer && e.reviewer.toLowerCase() !== lowerAuthor)
+				.map((e) => e.reviewer),
+		),
+	];
+	const shaPart = latest.sha ? latest.sha.slice(0, 12) : "nosha";
+	return {
+		cycleKey: `${shaPart}-${latest.ms || 0}`,
+		sinceSha: latest.sha ?? null,
+		sinceAt: latest.at ?? null,
+		latestReviewer: latest.reviewer,
+		latestKind: latest.kind,
+		reviewers: reviewerNames,
+		githubReviewers,
+	};
+}
+
+/** Selects commits pushed after a prior review, falling back to commit date when force-pushed or missing SHA. */
+export function selectCommitsSinceReview(commits, { sinceSha = null, sinceAt = null } = {}) {
+	const list = Array.isArray(commits) ? commits : [];
+	if (list.length === 0) return [];
+	if (sinceSha) {
+		const idx = list.findIndex((c) => c.sha === sinceSha);
+		if (idx >= 0) return list.slice(idx + 1);
+	}
+	if (sinceAt) {
+		const cutoff = Date.parse(sinceAt);
+		if (!Number.isNaN(cutoff)) {
+			const newer = list.filter((c) => {
+				const raw = c.commit?.committer?.date ?? c.commit?.author?.date ?? c.date ?? "";
+				const ms = Date.parse(raw);
+				return !Number.isNaN(ms) && ms > cutoff;
+			});
+			if (newer.length > 0) return newer;
+		}
+	}
+	return list.slice(-1);
 }
 
 export function combineReviewStatuses(githubStatus, branchStatus) {

@@ -67,6 +67,11 @@ export const LABELS = {
 		description: "A reviewer has claimed this submission",
 		aliases: ["review:claimed"],
 	},
+	"Needs Re-review": {
+		color: "1d76db",
+		description: "Author pushed updates after changes were requested; ready for another look",
+		aliases: ["needs:re-review"],
+	},
 };
 
 export const STATE_LABELS = [
@@ -77,8 +82,29 @@ export const STATE_LABELS = [
 ];
 
 export const REVIEW_BOT_MARKER = "<!-- sprig-auto-review -->";
+export const REREVIEW_NOTICE_MARKER = "<!-- sprig-rereview-ready -->";
 export const STALE_REMINDER_MARKER = "<!-- sprig-stale-reminder -->";
 export const MAINTAINER_REMINDER_MARKER = "<!-- sprig-maintainer-reminder -->";
+
+export function rereviewCycleMarker(cycleKey) {
+	const safe = String(cycleKey ?? "").replace(/[^A-Za-z0-9_-]/g, "").replace(/-{2,}/g, "-");
+	return safe ? `<!-- sprig-rereview-cycle:${safe} -->` : "";
+}
+
+/** Sanitizes untrusted commit messages and display text before embedding them in a bot comment. */
+export function sanitizeNoticeText(value, maxLen = 120) {
+	const firstLine = String(value ?? "").replace(/\r\n?/g, "\n").split("\n")[0] ?? "";
+	const cleaned = firstLine
+		.replace(/\u0000/g, "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/<!--/g, "&lt;!--")
+		.replace(/-->/g, "--&gt;")
+		.replace(/</g, "&lt;")
+		.replace(/`/g, "'")
+		.replace(/@/g, "@\u200b");
+	return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen).trimEnd()}…` : cleaned;
+}
 
 export function getRepository() {
 	const value = process.env.GITHUB_REPOSITORY;
@@ -237,9 +263,8 @@ export function nextActionFromState(state, labels) {
 	if (hasLabel(labels, "AI Concern")) return "Lead AI review";
 	switch (state) {
 		case "Ready for Playtest":
-			return "Reviewer playtest";
 		case "Claimed":
-			return "Reviewer playtest";
+			return hasLabel(labels, "Needs Re-review") ? "Reviewer re-review" : "Reviewer playtest";
 		case "Needs Author":
 		case "Failed":
 			return "Author fix";
