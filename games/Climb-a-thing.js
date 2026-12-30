@@ -267,6 +267,3 @@ setInterval(() => {
 }, changeint)
 
 loadLevel()
-
-  getFirst(player).y += 1
-})
