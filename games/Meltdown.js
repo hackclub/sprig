@@ -6,7 +6,7 @@ https://sprig.hackclub.com/gallery/getting_started
 @description: Manage your heat, grab coolant, and press I to lava-hop across gaps to reach the exit!
 @author: Aryan jha
 @tags: ['puzzle', 'strategy']
-@addedOn: 2025-12-13
+@addedOn: 2026-12-30
 */
 
 const player = "p";
