@@ -3,10 +3,10 @@ First time? Check out the tutorial game:
 https://sprig.hackclub.com/gallery/getting_started
 
 @title: Meltdown
-@description: Navigate through obstacles and avoid lava to reach the exit
+@description: Manage your heat, grab coolant, and press I to lava-hop across gaps to reach the exit!
 @author: Aryan jha
 @tags: ['puzzle', 'strategy']
-@addedOn: 2026-12-13
+@addedOn: 2025-12-13
 */
 
 const player = "p";
@@ -14,6 +14,7 @@ const wall= "w";
 const floor="f";
 const lava ="l";
 const exit ="e";
+const coolant="c";
 
 setLegend(
   [ player, bitmap`
@@ -69,7 +70,24 @@ setLegend(
     .77777777777777.
     ................`
   ],
-  [lava, bitmap`
+  [coolant, bitmap`
+................
+.....555555.....
+....58888885....
+....58444485....
+...5848888485...
+...5848558485...
+...5848558485...
+...5848888485...
+...5844444485...
+....58888885....
+.....555555.....
+......5885......
+......5555......
+................
+................
+................`],
+    [lava, bitmap`
     3333333333333333
     3399333333993333
     3999933339999333
@@ -85,8 +103,7 @@ setLegend(
     3333339999333333
     3333333993333333
     3333333333333333
-    3333333333333333`
-    ],
+    3333333333333333`],
       [exit, bitmap`
     ....44444444....
     ...4888888884...
@@ -111,6 +128,10 @@ setBackground(lava);
 
 let level = 0;
 let gamewon=false;
+let heat = 0;
+let dashReady = false;
+const maxHeat = 18;
+
 const levels = [
   map`
     wwwwww
@@ -126,54 +147,60 @@ wffffew
 wwwwwww`,
   map`
 wwwwwwww
-wpfffffw
+wpffffcw
 wffffwfw
 wffwwwew
 wwwwwwww`,
   map`
 wwwwwwww
-wfffffew
+wffffcew
 wfwfffww
 wpwfffww
 wwwwwwww`,
   map`
 wwwwwwwww
-wpwwffffw
-wfwwfwwfw
-wfwfffffw
-wfwfwfwww
-wfffwffew
+wplffwfew
+wffflwffw
 wwwwwwwww`,
   map`
 wwwwwwwwww
-wpwffffwww
-wfwfwwffew
-wfwffffwww
-wffffffwww
+wpwfflwfew
+wfwfcwwffw
+wfwffflffw
 wwwwwwwwww`,
   map`
 wwwwwwwww
-wffffffew
+wffflffew
 wffwwwwww
-wwffffffw
+wwcffflfw
 wffpwwwfw
 wfffffffw
 wwwwwwwww`,
   map`
 wwwwwwwwww
-wpwwwwwfew
-wfwwffwfww
-wfwfffwffw
+wpwwfflfew
+wfwwcfwfww
+wfwfflwffw
 wfwfffwwfw
 wffffffffw
 wwwwwwwwww`,
 ];
-function loadlevel() {
+function updateHUD(msg) {
   clearText();
+  if (msg) {
+    addText(msg, { x: 1, y: 0, color: color`3` });
+    return;
+  }
+  const status = dashReady ? "HOP!" : "HT:" + heat + "/" + maxHeat;
+  addText("LVL" + (level + 1) + " " + status, { x: 1, y: 0, color: color`L` });
+}
+function loadlevel() {
+  heat = 0;
+  dashReady = false;
   setMap(levels[level]);
-  addText("LVL" + (level + 1), { x: 1, y: 0, color: color`L` });
   const start = getFirst(player);
   addSprite(start.x, start.y, floor);
+  updateHUD();
 }
 loadlevel();
 const cracksound = tune`
@@ -273,28 +300,66 @@ const winsound= tune`
 144.92753623188406: E4~144.92753623188406,
 144.92753623188406,
 144.92753623188406: D4-144.92753623188406`;
+
+
 function move(dx, dy) {
   if (gamewon) return;
   const p = getFirst(player);
   const old = p.x;
   const oldy = p.y;
-  p.x += dx;
-  p.y += dy;
+if (dashReady) {
+    const targetX = old + dx * 2;
+    const targetY = oldy + dy * 2;
+    const targetSprites = getTile(targetX, targetY);
+    const hitWall = targetSprites.some(s => s.type === wall);
+
+   if (!hitWall && targetX >= 0 && targetX < width() && targetY >= 0 && targetY < height()) {
+      p.x = targetX;
+      p.y = targetY;
+      heat += 2;
+      dashReady = false;
+    } else {
+      dashReady = false;
+      updateHUD("blocked!");
+      return;
+    }
+  } else {
+    p.x += dx;
+    p.y += dy;
+    if (p.x !== old || p.y !== oldy) {
+      heat += 1;
+    }
+  }
   if (p.x !== old || p.y !== oldy) {
-    clearTile(old, oldy);
-    addSprite(old, oldy, lava);
+
+    const wasOnExit = getTile(old, oldy).some(s => s.type === exit);
+    if (!wasOnExit) {
+      clearTile(old, oldy);
+      addSprite(old, oldy, lava);
+    }
     playTune(cracksound);
   }
 }
 
 setPushables({
   [player]: []
-})
+});
 
 onInput("w", () => move(0, -1));
 onInput("s", () => move(0, 1));
 onInput("a", () => move(-1, 0));
 onInput("d", () => move(1, 0));
+
+onInput("i", () => {
+  if (gamewon) return;
+  if (heat >= 2) {
+    dashReady = !dashReady;
+    playTune(cracksound)
+    updateHUD();
+  } else {
+    updateHUD("need 2+ heat!");
+  }
+});
 
 onInput("j", () => {
   if (!gamewon) {
@@ -305,8 +370,16 @@ onInput("j", () => {
 
 afterInput(() => {
   if (gamewon) return;
-
-  if (tilesWith(player, lava).length > 0) {
+    const p = getFirst(player);
+   if (tilesWith(player, coolant).length > 0) {
+    heat = 0;
+    const cSprite = getTile(p.x, p.y).find(s => s.type === coolant);
+    if (cSprite) cSprite.remove();
+    playTune(winsound);
+    updateHUD("cooled down!");
+    return;
+  }
+   if (tilesWith(player, lava).length > 0 || heat > maxHeat) {
     playTune(losesound);
     loadlevel();
     return;
@@ -325,10 +398,12 @@ afterInput(() => {
         addText("press K to replay", { x: 1, y: 5, color: color`L` });
       }
     } else {
-      clearText();
-      addText("clear all tiles!", { x: 1, y: 0, color: color`3` });
+      updateHUD("clear all tiles!");
     }
+    return;
   }
+
+  updateHUD();
 });
 
 onInput("k", () => {
