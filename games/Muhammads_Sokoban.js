@@ -27,7 +27,17 @@ const player = "p",
   portal2 = "q",
   fire = "f"
 // letters
-const y = "y", u = "u", c = "c", a = "a", n = "n", d = "k", o = "o", i = "i", t = "z", e = "!", letterE = "e" // T is already used for the vbox, and d is alreay used for the dot
+const y = "y",
+  u = "u",
+  c = "c",
+  a = "a",
+  n = "n",
+  d = "k",
+  o = "o",
+  i = "i",
+  t = "z",
+  e = "!",
+  letterE = "e" // T is already used for the vbox, and d is alreay used for the dot
 
 const sound_track = tune `
 250: E5~250,
@@ -183,7 +193,7 @@ setLegend(
 ................
 ................
 ................`],
-[background, bitmap `
+  [background, bitmap `
 1212121212121212
 2121212121212121
 1212121212121212
@@ -200,7 +210,7 @@ setLegend(
 2121212121212121
 1212121212121212
 2121212121212121`],
-[y, bitmap`
+  [y, bitmap`
 ................
 ................
 ................
@@ -217,7 +227,7 @@ setLegend(
 ......000.......
 ................
 ................`],
-[c, bitmap`
+  [c, bitmap`
 ................
 ................
 ..0000000000....
@@ -234,7 +244,7 @@ setLegend(
 ..0000000000....
 ..0000000000....
 ................`],
-[a, bitmap`
+  [a, bitmap`
 ................
 ................
 ..000000000000..
@@ -251,7 +261,7 @@ setLegend(
 ..000......000..
 ..000......000..
 ................`],
-[n, bitmap`
+  [n, bitmap`
 ................
 ................
 ................
@@ -268,7 +278,7 @@ setLegend(
 ..000.....000...
 ................
 ................`],
-[o, bitmap`
+  [o, bitmap`
 ................
 ................
 .00000000000000.
@@ -285,7 +295,7 @@ setLegend(
 .00000000000000.
 .00000000000000.
 ................`],
-[i, bitmap`
+  [i, bitmap`
 ................
 ......000.......
 ......000.......
@@ -302,7 +312,7 @@ setLegend(
 ......000.......
 ......000.......
 ................`],
-[d, bitmap`
+  [d, bitmap`
 ................
 ..0000000000....
 ..00........0...
@@ -319,7 +329,7 @@ setLegend(
 ..00......00....
 ..000000000.....
 ................`],
-[t, bitmap`
+  [t, bitmap`
 ................
 .0000000000000..
 .0000000000000..
@@ -336,7 +346,7 @@ setLegend(
 ......000.......
 ......000.......
 ................`],
-[u, bitmap `
+  [u, bitmap `
 ................
 .000........000.
 .000........000.
@@ -353,7 +363,7 @@ setLegend(
 .00000000000000.
 .00000000000000.
 ................`],
-[e, bitmap `
+  [e, bitmap `
 ......000.......
 ......000.......
 ......000.......
@@ -370,7 +380,7 @@ setLegend(
 ......000.......
 ......000.......
 ................`],
-[letterE, bitmap `
+  [letterE, bitmap `
 ................
 ...0000000000...
 ...0000000000...
@@ -387,7 +397,7 @@ setLegend(
 ...0000000000...
 ...0000000000...
 ................`],
-[portal1, bitmap `
+  [portal1, bitmap `
 1111111111111111
 1111111111111111
 1111155555511111
@@ -404,7 +414,7 @@ setLegend(
 1111155555511111
 1111111111111111
 1111111111111111`],
-[portal2, bitmap `
+  [portal2, bitmap `
 1111111111111111
 1111111111111111
 1111133333311111
@@ -421,7 +431,7 @@ setLegend(
 1111133333311111
 1111111111111111
 1111111111111111`],
-[fire, bitmap `
+  [fire, bitmap `
 .......636......
 ......63336...36
 .6....63336.....
@@ -444,7 +454,7 @@ setLegend(
 
 
 function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 
@@ -464,7 +474,7 @@ i too cant believe i managed to fix this. But if it works, it works, and i'm not
 function warp(sprite, x, y) {
   if (x < 0 || y < 0 || x >= width() || y >= height()) return // exit is off the map
   if (getTile(x, y).some(s => [player, box, vbox, wall].includes(s.type))) return // exit is blocked: wait in the portal
- 
+
   const type = sprite.type
   sprite.remove()
   addSprite(x, y, type)
@@ -473,61 +483,62 @@ async function teleport() { // need to use async otherwise sleep() wont work
   const trapCovered = tilesWith(player, fire)
   const portal1Covered = tilesWith(player, portal1);
   const portal2Covered = tilesWith(player, portal2);
-  
+
   const bportal1Covered = tilesWith(box, portal1) // I want to teleport the boxes too
   const bportal2Covered = tilesWith(box, portal2)
-  
+
   const vportal1Covered = tilesWith(vbox, portal1) // and also vboxes
   const vportal2Covered = tilesWith(vbox, portal2)
-  
+
   if (trapCovered.length >= 1) { // If you step over fire..
-setMap(map`
+    setMap(map`
 you...
 kiek!.
 ......
 ......`) // map with "you died!" text
     await sleep(4000) // Let the user see they died
-    setMap(levels[1]) // You die and start again. From level 1. (yes thats mean)
+    level = 1 // You die and start again. From level 1. (yes thats mean)
+    setMap(levels[level])
     return // don't teleport anything on the freshly loaded map
   }
- 
+
   // messy teleport logic
   if (portal1Covered.length >= 1) {
     const bp = getFirst(portal2);
     const pl = getFirst(player);
- 
+
     // go to portal2
     warp(pl, bp.x + 1, bp.y); // +1 because i dont want the plaer to exit while overlapping the portal
   }
   if (portal2Covered.length >= 1) {
     const bp = getFirst(portal1);
     const pl = getFirst(player);
- 
+
     // go to portal1
     warp(pl, bp.x + 1, bp.y);
   }
   if (bportal1Covered.length >= 1) {
     const bp = getFirst(portal2)
     const bb = bportal1Covered[0].find(s => s.type === box)
- 
+
     warp(bb, bp.x + 2, bp.y) // If we were to use + 1, and the player tried teleporting after having teleported a box, they wouldnt be able to do so because the box is already there and bot are solid
   }
   if (bportal2Covered.length >= 1) {
     const bp = getFirst(portal1)
     const bb = bportal2Covered[0].find(s => s.type === box)
- 
+
     warp(bb, bp.x + 2, bp.y)
   }
   if (vportal1Covered.length >= 1) {
     const bp = getFirst(portal2)
     const bb = vportal1Covered[0].find(s => s.type === vbox)
- 
+
     warp(bb, bp.x + 2, bp.y)
   }
   if (vportal2Covered.length >= 1) {
     const bp = getFirst(portal1)
     const bb = vportal2Covered[0].find(s => s.type === vbox)
- 
+
     warp(bb, bp.x + 2, bp.y)
   }
 }
@@ -733,14 +744,14 @@ w........w.....w
 w.p...b..w.....w
 w....fff.wfffdfw
 wwwwwwwwwwwwwwww`, // 14
-map `
+  map `
 w....q..f.w
 w.pt.w.fdfw
 w....w.f.fw
 w....w.b..w
 wh..vw....w
 fffffffffff`, // 15
-map `
+  map `
 wwwwwwwwwwwwwwww
 w....w...wwwwwww
 wpb..s........ww
@@ -755,7 +766,7 @@ w......w.......w
 w..q...w.......w
 w......h..vffffw
 wwwwwwwwwwwwwwww`, // 16
-map `
+  map `
 wwwwwwwwwww
 w.........w
 wswwwwwww.w
@@ -766,7 +777,7 @@ wswwwww..pw
 w..w..wwwww
 w..q..h.bdw
 wwwwwwwwwww`, // 17 (this one only has one box because its supposed to be a maze)
-map `
+  map `
 wwwwwwwwwwwwww
 h...........dw
 w....pf......w
@@ -804,14 +815,16 @@ onInput("k", () => {
 
 // Go to the previous level
 onInput("l", () => {
-if (level > 0) {
-  level -= 1
-  setMap(levels[level])
-}
+  clearText()
+  if (level > 0) {
+    level -= 1
+    setMap(levels[level])
+  }
 })
 onInput("i", () => { // go to the last level (press twice if on level 0)
   clearText()
-  setMap(levels[levels.length-1])
+  level = levels.length - 1
+  setMap(levels[level])
 })
 // skip a level: this is a cheat (but is also used to move past the welcome screen)
 onInput("j", () => {
