@@ -16,6 +16,7 @@ import {
 	hasLabel,
 	inferSubmissionMetadata,
 	isReviewCommitOutdated,
+	isSafeHttpsUrl,
 	parseTags,
 	readGitHubEvent,
 	removeLabel,
@@ -46,6 +47,7 @@ import {
 	getActiveReviewCommits,
 	getBranchActivityCommits,
 	hasLegacyBranchReviewWithoutSha,
+	isGitHubActionsBot,
 	normalizeBranchApps,
 	reconcileBranchActivity,
 	reconcileReviewStatus,
@@ -482,7 +484,7 @@ async function findTitleConflict(title, filename, workspace) {
 	}
 
 	const openPulls = await getOpenPulls();
-	const submissionPRs = openPulls.filter((pr) => hasLabel((pr.labels ?? []).map((l) => l.name), "Submission"));
+	const submissionPRs = openPulls.filter((pr) => hasLabel((pr.labels ?? []).map((l) => (typeof l === "string" ? l : l?.name)).filter(Boolean), "Submission"));
 	for (const pr of submissionPRs) {
 		if (pr.number === prNumber || duplicateGroupNumbers.has(pr.number)) continue;
 		const prFiles = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${pr.number}/files`);
@@ -593,14 +595,14 @@ async function getLatestReviewState({ owner, repo, token, prNumber, reviewers, b
 			if (isOutdated) outdatedCommitIds.add(commitId);
 		}
 		let headCommitAt = null;
-		if (headSha && hasLegacyBranchReviewWithoutSha(comments, branchApps)) {
+		if (headSha && /^[0-9a-f]{40}$/i.test(headSha) && hasLegacyBranchReviewWithoutSha(comments, branchApps)) {
 			try {
-				const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/check-runs?per_page=50`);
+				const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${headSha}/check-runs?per_page=50`);
 				headCommitAt = earliestCheckTimestamp(data?.check_runs);
 			} catch {}
 			if (!headCommitAt) {
 				try {
-					const statuses = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/statuses?per_page=50`);
+					const statuses = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${headSha}/statuses?per_page=50`);
 					headCommitAt = earliestCheckTimestamp(statuses);
 				} catch {}
 			}
@@ -699,11 +701,12 @@ async function notifyReReview({ prNumber, pullRequest, result, reviewState }) {
 	const extraCount = sinceCommits.length - shownCommits.length;
 	const commitLines = shownCommits.length > 0
 		? shownCommits.map((c) => {
-			const sha7 = String(c.sha ?? "").slice(0, 7) || "commit";
+			const rawSha = String(c.sha ?? "");
+			const sha7 = /^[0-9a-f]{7,40}$/i.test(rawSha) ? rawSha.slice(0, 7) : "commit";
 			const msg = sanitizeNoticeText(c.commit?.message ?? c.message ?? "Updated game");
 			return `- \`${sha7}\` ${msg}`;
 		})
-		: [`- \`${String(pullRequest.head?.sha ?? "").slice(0, 7)}\` Branch updated`];
+		: [`- \`${/^[0-9a-f]{7,40}$/i.test(String(pullRequest.head?.sha ?? "")) ? String(pullRequest.head.sha).slice(0, 7) : "commit"}\` Branch updated`];
 	if (extraCount > 0) {
 		commitLines.unshift(`- _…and ${extraCount} earlier commit${extraCount === 1 ? "" : "s"} since the last review._`);
 	}
@@ -724,11 +727,13 @@ async function notifyReReview({ prNumber, pullRequest, result, reviewState }) {
 		),
 	);
 
-	const prUrl = typeof pullRequest.html_url === "string" && pullRequest.html_url.startsWith("https://github.com/") ? pullRequest.html_url : null;
+	const prUrl = Number.isInteger(prNumber) && prNumber > 0
+		? `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${prNumber}`
+		: null;
 	const headSha = typeof pullRequest.head?.sha === "string" ? pullRequest.head.sha : "";
 	const validRange = Boolean(prUrl && reReview.sinceSha && /^[0-9a-f]{40}$/.test(reReview.sinceSha) && /^[0-9a-f]{40}$/.test(headSha));
 	const links = [];
-	if (result.playUrl) links.push(`[Play in Sprig Editor](${result.playUrl})`);
+	if (result.playUrl && isSafeHttpsUrl(result.playUrl)) links.push(`[Play in Sprig Editor](${result.playUrl})`);
 	if (validRange) links.push(`[Changes since last review](${prUrl}/files/${reReview.sinceSha}..${headSha})`);
 	if (prUrl) links.push(`[PR Files](${prUrl}/files)`);
 
@@ -750,13 +755,13 @@ ${commitLines.join("\n")}
 
 ${links.join(" · ")}${tipLine}`;
 
-	const isActionsBot = (comment) =>
-		comment.user?.type === "Bot"
-		&& comment.user?.login?.replace(/\[bot\]$/i, "").toLowerCase() === "github-actions";
 	const existing = comments.find(
-		(comment) => isActionsBot(comment) && comment.body?.includes(REREVIEW_NOTICE_MARKER) && comment.body?.includes(cycleMarker),
+		(comment) =>
+			isGitHubActionsBot(comment.user)
+			&& String(comment.body ?? "").trimStart().startsWith(REREVIEW_NOTICE_MARKER)
+			&& comment.body.includes(cycleMarker),
 	);
-	if (existing) {
+	if (existing && /^\d+$/.test(String(existing.id))) {
 		await githubRequest(token, "PATCH", `/repos/${owner}/${repo}/issues/comments/${existing.id}`, { body });
 		return;
 	}

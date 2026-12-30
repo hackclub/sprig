@@ -9,13 +9,14 @@ import {
 	getBranchActivityCommits,
 	hasLegacyBranchReviewWithoutSha,
 	isBranchBot,
+	isGitHubActionsBot,
 	normalizeBranchApps,
 	parseBranchEvent,
 	reconcileBranchActivity,
 	reconcileReviewStatus,
 	selectCommitsSinceReview,
 } from "./review-state.mjs";
-import { isReviewCommitOutdated, nextActionFromState, rereviewCycleMarker, sanitizeNoticeText } from "./review-utils.mjs";
+import { isReviewCommitOutdated, isSafeHttpsUrl, nextActionFromState, rereviewCycleMarker, sanitizeNoticeText } from "./review-utils.mjs";
 
 describe("autoReviewLabelChanges", () => {
 	it("sets Ready for Playtest on passing validation for new submissions", () => {
@@ -647,6 +648,14 @@ describe("Branch activity reconciliation", () => {
 		expect(rereviewCycleMarker("abc-123<!--evil-->")).toBe("<!-- sprig-rereview-cycle:abc-123-evil- -->");
 		expect(sanitizeNoticeText("Fix @everyone `code` <!-- sprig-auto-review -->\nsecond line")).toBe("Fix @\u200beveryone 'code' &lt;!-- sprig-auto-review --&gt;");
 		expect(sanitizeNoticeText("![t](https://evil.tld/x.png) [phish](http://bad.tld)\\")).toBe("!&#91;t&#93;(https:\u200b//evil.tld/x.png) &#91;phish&#93;(http:\u200b//bad.tld)&#92;");
+		expect(sanitizeNoticeText("spoof\u202ejavascript://alert(1)")).toBe("spoofjavascript:\u200b//alert(1)");
+		expect(isSafeHttpsUrl("https://sprig.hackclub.com/editor?review=true")).toBe(true);
+		expect(isSafeHttpsUrl("javascript:alert(1)")).toBe(false);
+		expect(isSafeHttpsUrl("https://evil.tld/a)b")).toBe(false);
+		expect(isGitHubActionsBot({ login: "github-actions[bot]", type: "Bot" })).toBe(true);
+		expect(isGitHubActionsBot({ login: "github-actions", __typename: "Bot" })).toBe(true);
+		expect(isGitHubActionsBot({ login: "github-actions", type: "User" })).toBe(false);
+		expect(isGitHubActionsBot({ login: "vercel[bot]", type: "Bot" })).toBe(false);
 
 		// Same-second Branch events break ties deterministically by numeric comment ID.
 		const sameSecond = [

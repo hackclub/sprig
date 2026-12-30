@@ -102,10 +102,16 @@ export const DEFAULT_PLAYTEST_APPROVALS_NEEDED = 2;
 
 const BRANCH_BOT_SUFFIX = /\[bot\]$/i;
 const MAX_BRANCH_COMMENT_CHARS = 20_000;
-const BRANCH_PLAYTEST_RE = /<!-- branch-playtest:v1 verdict=(approve|changes) reviewer="([^"\r\n<>]{1,40})" id="([A-Z0-9]{5,20})" sha="([0-9a-f]{40})" -->/g;
-const BRANCH_APPEAL_RE = /<!-- branch-appeal:v1 outcome=(granted|denied) reviewer="([^"\r\n<>]{1,40})" -->/g;
-const BRANCH_UNDO_RE = /<!-- branch-undo:v1 what=(reopened|unpublished) reviewer="([^"\r\n<>]{1,40})" -->/g;
-const BRANCH_REVIEW_RE = /<!-- branch-review:v1 action=(approved|rejected|changes) reviewer="([^"\r\n<>]{1,40})"(?: reason="(copy|ai|other)")?(?: sha="([0-9a-f]{40})")? -->/g;
+const BRANCH_PLAYTEST_RE = /<!-- branch-playtest:v1 verdict=(approve|changes) reviewer="([^"\r\n<>\u0000-\u001f\u007f]{1,40})" id="([A-Z0-9]{5,20})" sha="([0-9a-f]{40})" -->/g;
+const BRANCH_APPEAL_RE = /<!-- branch-appeal:v1 outcome=(granted|denied) reviewer="([^"\r\n<>\u0000-\u001f\u007f]{1,40})" -->/g;
+const BRANCH_UNDO_RE = /<!-- branch-undo:v1 what=(reopened|unpublished) reviewer="([^"\r\n<>\u0000-\u001f\u007f]{1,40})" -->/g;
+const BRANCH_REVIEW_RE = /<!-- branch-review:v1 action=(approved|rejected|changes) reviewer="([^"\r\n<>\u0000-\u001f\u007f]{1,40})"(?: reason="(copy|ai|other)")?(?: sha="([0-9a-f]{40})")? -->/g;
+
+export function isGitHubActionsBot(actor) {
+	if (!actor) return false;
+	const isBot = actor.type === "Bot" || actor.__typename === "Bot";
+	return Boolean(isBot && typeof actor.login === "string" && actor.login.replace(BRANCH_BOT_SUFFIX, "").toLowerCase() === "github-actions");
+}
 
 export function normalizeBranchApps(branchApps = DEFAULT_BRANCH_APPS) {
 	if (!Array.isArray(branchApps)) return [];
@@ -359,7 +365,7 @@ export function findReReviewState({
 	const githubReviewers = [
 		...new Set(
 			entries
-				.filter((e) => e.source === "github" && e.reviewer && e.reviewer.toLowerCase() !== lowerAuthor)
+				.filter((e) => e.source === "github" && /^[A-Za-z0-9-]+$/.test(String(e.reviewer ?? "")) && e.reviewer.toLowerCase() !== lowerAuthor)
 				.map((e) => e.reviewer),
 		),
 	];

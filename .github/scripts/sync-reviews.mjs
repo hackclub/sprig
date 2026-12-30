@@ -115,14 +115,14 @@ async function resolveOutdatedCommitIds({ prNumber, reviews, comments, authorLog
 }
 
 async function getHeadCommitAt(headSha) {
-	if (!headSha) return null;
+	if (!headSha || !/^[0-9a-f]{40}$/i.test(headSha)) return null;
 	try {
-		const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/check-runs?per_page=50`);
+		const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${headSha}/check-runs?per_page=50`);
 		const fromChecks = earliestCheckTimestamp(data?.check_runs);
 		if (fromChecks) return fromChecks;
 	} catch {}
 	try {
-		const statuses = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${encodeURIComponent(headSha)}/statuses?per_page=50`);
+		const statuses = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${headSha}/statuses?per_page=50`);
 		return earliestCheckTimestamp(statuses);
 	} catch {
 		return null;
@@ -131,15 +131,10 @@ async function getHeadCommitAt(headSha) {
 
 function isLatestTriggeredEvent(triggeringComment, branch) {
 	if (!triggeringComment || !isBranchEvent(triggeringComment)) return false;
-	if (branch.lastEventId !== null && triggeringComment.id !== undefined && triggeringComment.id !== null) {
-		return String(branch.lastEventId) === String(triggeringComment.id);
+	if (branch.lastEventId === null || triggeringComment.id === undefined || triggeringComment.id === null) {
+		return false;
 	}
-	const event = parseBranchEvent(triggeringComment.body);
-	return Boolean(
-		event
-		&& event.type === branch.lastEventType
-		&& (event.action ?? event.verdict ?? event.outcome ?? event.what ?? null) === branch.lastEventAction,
-	);
+	return String(branch.lastEventId) === String(triggeringComment.id);
 }
 
 async function syncSinglePR(prNumber, { triggeringComment = null } = {}) {
@@ -250,7 +245,8 @@ async function syncAllOpenSubmissions() {
 									}
 								}
 							}
-							comments(last: 60) {
+							comments(last: 100) {
+								totalCount
 								nodes {
 									databaseId
 									body
@@ -259,6 +255,7 @@ async function syncAllOpenSubmissions() {
 								}
 							}
 							reviews(last: 50) {
+								totalCount
 								nodes {
 									state
 									author { login }
@@ -299,13 +296,27 @@ async function syncAllOpenSubmissions() {
 		for (const node of nodes) {
 			if (node.isDraft) continue;
 			const issueNumber = node.number;
-			const reviews = (node.reviews?.nodes ?? []).map((r) => ({
+			const commentNodes = (node.comments?.nodes ?? []).filter(Boolean);
+			const reviewNodes = (node.reviews?.nodes ?? []).filter(Boolean);
+			if (
+				(typeof node.comments?.totalCount === "number" && node.comments.totalCount > commentNodes.length)
+				|| (typeof node.reviews?.totalCount === "number" && node.reviews.totalCount > reviewNodes.length)
+			) {
+				// Prevent authors from pushing Branch review markers out of the GraphQL window with comment spam.
+				try {
+					await syncSinglePR(issueNumber);
+				} catch (err) {
+					console.error(`Failed to paginate and reconcile #${issueNumber}:`, err.message);
+				}
+				continue;
+			}
+			const reviews = reviewNodes.map((r) => ({
 				state: r.state,
 				user: { login: r.author?.login },
 				commit_id: r.commit?.oid,
 				submitted_at: r.submittedAt,
 			}));
-			const comments = (node.comments?.nodes ?? []).filter(Boolean).map((c) => ({ ...c, id: c.databaseId ?? null }));
+			const comments = commentNodes.map((c) => ({ ...c, id: c.databaseId ?? null }));
 			const headCommitAt = earliestCheckTimestamp(node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes);
 
 			const outdatedCommitIds = await resolveOutdatedCommitIds({
@@ -358,6 +369,7 @@ async function syncAllOpenSubmissions() {
 
 async function applyReviewStatus({ issueNumber, status, addFlags = [], removeFlags = [], clearStaleOnAction = false, hasReReview = false }) {
 	const labels = await getIssueLabels({ owner, repo, token, issueNumber });
+	if (!hasLabel(labels, "Submission")) return;
 	const flagsToRemove = new Set(removeFlags);
 	if (status === "changes_requested" || status === "approved" || (status === "dismissed" && !hasReReview) || hasLabel(labels, "Failed")) {
 		flagsToRemove.add("Needs Re-review");

@@ -93,9 +93,10 @@ export function rereviewCycleMarker(cycleKey) {
 
 /** Sanitizes untrusted commit messages and display text before embedding them in a bot comment. */
 export function sanitizeNoticeText(value, maxLen = 120) {
-	const firstLine = String(value ?? "").replace(/\r\n?/g, "\n").split("\n")[0] ?? "";
+	const raw = String(value ?? "").slice(0, 4096);
+	const firstLine = raw.replace(/\r\n?/g, "\n").split("\n")[0] ?? "";
 	const cleaned = firstLine
-		.replace(/\u0000/g, "")
+		.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
 		.replace(/\s+/g, " ")
 		.trim()
 		.replace(/\\/g, "&#92;")
@@ -106,9 +107,19 @@ export function sanitizeNoticeText(value, maxLen = 120) {
 		.replace(/\[/g, "&#91;")
 		.replace(/\]/g, "&#93;")
 		.replace(/@/g, "@\u200b")
-		.replace(/\b(https?):\/\//gi, "$1:\u200b//");
+		.replace(/\b([a-z][a-z0-9+.-]*):\/\//gi, "$1:\u200b//");
 	const chars = Array.from(cleaned);
 	return chars.length > maxLen ? `${chars.slice(0, maxLen).join("").trimEnd()}…` : cleaned;
+}
+
+export function isSafeHttpsUrl(value) {
+	if (typeof value !== "string") return false;
+	try {
+		const parsed = new URL(value);
+		return parsed.protocol === "https:" && !parsed.username && !parsed.password && !/[()\s]/.test(value);
+	} catch {
+		return false;
+	}
 }
 
 export function getRepository() {
@@ -284,9 +295,14 @@ export function nextActionFromState(state, labels) {
 
 export async function upsertBotComment({ owner, repo, token, issueNumber, marker, body }) {
 	const comments = await githubPaginated(token, `/repos/${owner}/${repo}/issues/${issueNumber}/comments`);
-	const existing = comments.find((comment) => comment.user?.type === "Bot" && comment.body?.includes(marker));
+	const existing = comments.find(
+		(comment) =>
+			comment.user?.type === "Bot"
+			&& String(comment.user?.login ?? "").replace(/\[bot\]$/i, "").toLowerCase() === "github-actions"
+			&& String(comment.body ?? "").trimStart().startsWith(marker),
+	);
 	const fullBody = body.includes(marker) ? body : `${marker}\n${body}`;
-	if (existing) {
+	if (existing && /^\d+$/.test(String(existing.id))) {
 		await githubRequest(token, "PATCH", `/repos/${owner}/${repo}/issues/comments/${existing.id}`, { body: fullBody });
 		return existing.id;
 	}
