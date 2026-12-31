@@ -31,7 +31,7 @@ export const applyTheme = (theme: ThemeType): void => {
 			'editor.foreground': page('fg-editor'),
 			'editorLineNumber.foreground': page('line-number'),
 			'editorLineNumber.activeForeground': page('fg-editor'),
-			'editor.lineHighlightBackground': dark ? '#ffffff0a' : theme === 'busker' ? '#00000008' : '#00000006',
+			'editor.lineHighlightBackground': dark ? '#ffffff0a' : '#00000006',
 			'editor.lineHighlightBorder': page('active-line'),
 			'editorIndentGuide.background1': page('indent-guide'),
 			'scrollbarSlider.background': dark ? '#ffffff1f' : '#0000001f',

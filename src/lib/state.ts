@@ -140,13 +140,12 @@ export const showCommands = signal<boolean>(false);
 export const gameRunning = signal<boolean>(false);
 export const LAST_SAVED_SESSION_ID = 'lastSavedSessionId';
 
-export type ThemeType = "dark" | "light" | "busker";
+export type ThemeType = "dark" | "light";
 export type ThemePreference = ThemeType | "system";
 export const themeNames: Record<ThemePreference, string> = {
 	system: "System",
 	light: "Light",
-	dark: "Dark",
-	busker: "Busker"
+	dark: "Dark"
 };
 /** The theme on screen, which is never "system" */
 export const theme = signal<ThemeType>("dark");
@@ -183,15 +182,6 @@ export const themes: Partial<Record<ThemeType, Theme>> = {
 		...baseTheme,
 		background: "#fafed7",
 		copyContainerText: "black"
-	},
-	"busker": {
-		...baseTheme,
-		navbarIcon: "/PENNY_HEAD.png",
-		accent: "#FFAE06",
-	 	accentDark: "#ff9d00",
-		accentLight: "#06b0ffb0",
-		fgMutedOnAccent: "#6d83ff",
-		background: "#3E29ED",
 	}
 };
 

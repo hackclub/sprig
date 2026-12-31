@@ -103,18 +103,6 @@ body {
 	--warning-panel: #ffc078;
 }
 
-:root[data-theme='busker'] {
-	--hover: #ffffff2e;
-	--bg-panel: #2c1cb8;
-	--fg-panel: #ffffff;
-	--border-panel: #5645f0;
-	--heading-panel: #ffc44d;
-	--code-panel: #1f1290;
-	--error-panel: #ffb3b3;
-	--warning-panel: #ffe08a;
-	--fg-on-accent: #1f2328;
-}
-
 @keyframes widget-in {
 	from {
 		opacity: 0;
