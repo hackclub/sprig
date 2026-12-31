@@ -10,9 +10,9 @@ export const inputKeyArgument = (node: SyntaxNode, read: ReadCode): SyntaxNode |
 	return callee && read(callee.from, callee.to) === 'onInput' ? node : null
 }
 
-const simpleEscapes: Record<string, string> = {
-	n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', '0': '\0'
-}
+const simpleEscapes = new Map<string, string>([
+	['n', '\n'], ['r', '\r'], ['t', '\t'], ['b', '\b'], ['f', '\f'], ['v', '\v'], ['0', '\0']
+])
 
 /** Decodes JavaScript string escapes so onInput('\u0077') is treated like onInput('w'). */
 export const decodeString = (text: string): string => {
@@ -37,7 +37,7 @@ export const decodeString = (text: string): string => {
 			if (text[i + 1] === '{') {
 				const end = text.indexOf('}', i + 2)
 				const code = end > i + 2 ? parseInt(text.slice(i + 2, end), 16) : NaN
-				if (!Number.isNaN(code) && code <= 0x10ffff) {
+				if (!Number.isNaN(code) && code >= 0 && code <= 0x10ffff) {
 					out += String.fromCodePoint(code)
 					i = end
 				} else {
@@ -52,10 +52,9 @@ export const decodeString = (text: string): string => {
 					out += 'u'
 				}
 			}
-		} else if (next in simpleEscapes) {
-			out += simpleEscapes[next]!
 		} else {
-			out += next
+			const escaped = simpleEscapes.get(next)
+			out += escaped ?? next
 		}
 	}
 	return out

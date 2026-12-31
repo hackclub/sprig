@@ -52,11 +52,18 @@ export const isSafeThumbnailDataUrl = (value: string): boolean => safeImageDataU
 
 export const maxGameBytes = 2 * 1024 * 1024
 const unsupportedBrowserApis = [
-	{ name: 'document.', pattern: /document\./i },
-	{ name: 'window.', pattern: /window\./i },
-	{ name: 'alert(', pattern: /alert\(/i },
-	{ name: 'fetch(', pattern: /fetch\(/i }
+	{ name: 'document.', pattern: /\bdocument\s*(?:\?\.)?(?:\.|\[)/i },
+	{ name: 'window.', pattern: /\bwindow\s*(?:\?\.)?(?:\.|\[)/i },
+	{ name: 'alert(', pattern: /\balert\s*(?:\?\.)?\(/i },
+	{ name: 'fetch(', pattern: /\bfetch\s*(?:\?\.)?\(/i }
 ]
+
+const decodeUnicodeEscapes = (code: string): string => code
+	.replace(/\\u\{([0-9a-fA-F]+)\}/g, (match, hex: string) => {
+		const codePoint = parseInt(hex, 16)
+		return codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match
+	})
+	.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
 
 /** Safe ASCII filename slug matching auto-triage's /^[a-zA-Z0-9_-]+\.js$/, or null if unsafe/empty */
 export const gameFileSlug = (title: string): string | null => {
@@ -81,11 +88,11 @@ const stripJsComments = (code: string): string => {
 /** Checks the same code limits auto-triage enforces before opening a PR */
 export const checkGameCodeForPublish = (code: string): string[] => {
 	const issues: string[] = []
-	const bytes = new TextEncoder().encode(code).byteLength
+	const bytes = code.length > maxGameBytes ? code.length : new TextEncoder().encode(code).byteLength
 	if (bytes > maxGameBytes) {
 		issues.push(`Your game is ${(bytes / 1024 / 1024).toFixed(2)} MB. Auto-review caps game files at 2 MB.`)
 	}
-	const stripped = stripJsComments(code)
+	const stripped = decodeUnicodeEscapes(stripJsComments(code))
 	const found = unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name.replace(/[. (]$/, ''))
 	if (found.length > 0) {
 		issues.push(`Auto-review blocks browser APIs in games (${[...new Set(found)].join(', ')}). Remove them before publishing.`)

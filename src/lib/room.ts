@@ -62,7 +62,7 @@ export const joinRoom = async ({ roomState, persistenceState, initialCode, onFir
 
 	await new Promise(resolve => setTimeout(resolve, initialSyncTime))
 	// Editors count a line break as one character, so positions would be off with Windows ones
-	if (text.length === 0) Y.applyUpdate(doc, roomSeedUpdate(roomState.value.roomId, initialCode.replaceAll('\r\n', '\n')))
+	if (text.length === 0) Y.applyUpdate(doc, await roomSeedUpdate(roomState.value.roomId, initialCode.replaceAll('\r\n', '\n')))
 	const code = text.toString()
 	doc.transact(() => {
 		for (let i = code.lastIndexOf('\r'); i !== -1; i = i === 0 ? -1 : code.lastIndexOf('\r', i - 1)) text.delete(i, 1)

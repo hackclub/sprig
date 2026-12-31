@@ -143,6 +143,8 @@ test('PR description and code checks match auto-triage', () => {
 	expect(checkGameCodeForPublish('// window.location.reload()\n/* fetch("/x") */\nconst x = 1')).toEqual([])
 	expect(checkGameCodeForPublish('window.alert("hi"); fetch("/x")')[0]).toMatch(/window.*alert.*fetch/)
 	expect(checkGameCodeForPublish('const s = `a ${ `b // c` } d`; fetch("/x")')[0]).toMatch(/fetch/)
+	expect(checkGameCodeForPublish('w\\u0069ndow.location.reload()')[0]).toMatch(/window/)
+	expect(checkGameCodeForPublish('window\n.location.reload()')[0]).toMatch(/window/)
 	expect(checkGameCodeForPublish('a'.repeat(maxGameBytes + 1))[0]).toMatch(/2 MB/)
 	// Multi-byte characters count as their UTF-8 byte length, not their string length
 	expect(checkGameCodeForPublish('€'.repeat(Math.ceil(maxGameBytes / 3) + 1))[0]).toMatch(/2 MB/)
