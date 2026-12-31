@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro'
 import { Timestamp } from 'firebase-admin/firestore'
-import { getFullSession, getGame, setDocument, updateDocument } from '../../../lib/game-saving/account'
-import { updateEmailListLastModifiedTime } from '../../../lib/game-saving/email'
+import { getGame, getSession, setDocument, updateDocument } from '../../../lib/game-saving/account'
+import { canEditGame } from '../../../lib/game-saving/auth'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
 	let code: string
@@ -21,19 +21,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	const game = await getGame(gameId)
 	if (!game) return new Response('Game does not exist', { status: 404 })
 
-	let trackingId = game.id
-	let trackingType = 'game'
+	const session = await getSession(cookies)
+	if (!session) return new Response('Unauthorized', { status: 401 })
+	if (!canEditGame(game, session)) return new Response(`Can't edit a game you don't own`, { status: 403 })
+
+	const trackingId = session.user.id
+	const trackingType = 'user'
 	const trackingDate = new Date().toDateString()
-
-	if (!game.unprotected) {
-		const session = await getFullSession(cookies)
-		if (!session) return new Response('Unauthorized', { status: 401 })
-		if (session.user.id !== game.ownerId) return new Response(`Can't edit a game you don't own`, { status: 403 })
-		trackingId = session.user.id
-		trackingType = 'user'
-
-		//await updateEmailListLastModifiedTime(session.user, new Date())
-	}
 
 	await updateDocument('games', gameId, {
 		code,

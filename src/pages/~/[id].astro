@@ -30,15 +30,15 @@ async function handleTutorial(game: Game) : Promise<[string[] | undefined, numbe
 }
 
 async function handlePersistenceState(isSessionFull : boolean, game : Game, tutorial : string[] | undefined, tutorialIndex : number | undefined) : Promise<PersistenceState | undefined>{
-	if (isSessionFull) {
+	if (isSessionFull && session.user.id === game.ownerId) {
 		if (game.unprotected) {
 			await firestore.collection('games').doc(game.id).update({ unprotected: false })
 			game.unprotected = false
 		}
 		if (Astro.cookies.get('sprigTempGame')?.value === game.id)
 			Astro.cookies.delete('sprigTempGame', { path: '/' })
-	} else {
-		if (!game.unprotected) return undefined;
+	} else if (!game.unprotected && session.user.id !== game.ownerId) {
+		return undefined;
 	}
 
 	return {

@@ -17,8 +17,10 @@ export const POST: APIRoute = async ({ request }) => {
 
 	const game = await getGame(roomId)
 	if (!game) return new Response('Room does not exist', { status: 404 })
-	if(game.password === "" && password === "") return new Response(JSON.stringify({game}), { status: 200 })
+	// The client needs the game document, but never needs the password hash.
+	const { password: _password, ...publicGame } = game
+	if(game.password === "" && password === "") return new Response(JSON.stringify({ game: publicGame }), { status: 200 })
 	if(game.password && bcrypt.compareSync(password, game.password)) 
-		return new Response(JSON.stringify({game}), { status: 200 })
+		return new Response(JSON.stringify({ game: publicGame }), { status: 200 })
 	return new Response('Incorrect password', { status: 401 })
 }

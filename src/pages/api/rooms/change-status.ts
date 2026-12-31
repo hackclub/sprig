@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro'
 import { Timestamp } from 'firebase-admin/firestore'
-import { getFullSession, getGame, updateDocument } from '../../../lib/game-saving/account'
+import { getGame, getSession, updateDocument } from '../../../lib/game-saving/account'
+import { canEditGame } from '../../../lib/game-saving/auth'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
 	let roomId: string
@@ -18,11 +19,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	const game = await getGame(roomId)
 	if (!game) return new Response('Room does not exist', { status: 404 })
 
-	if (!game.unprotected) {
-		const session = await getFullSession(cookies)
-		if (!session) return new Response('Unauthorized', { status: 401 })
-		if (session.user.id !== game.ownerId) return new Response(`Can't open a room you don't own`, { status: 403 })
-	}
+	const session = await getSession(cookies)
+	if (!session) return new Response('Unauthorized', { status: 401 })
+	if (!canEditGame(game, session)) return new Response(`Can't open a room you don't own`, { status: 403 })
 
 	await updateDocument('games', roomId, {
 		isRoomOpen: isRoomOpen,
