@@ -6,5 +6,5 @@ export const canEditGame = (game: Pick<Game, 'ownerId' | 'unprotected'>, session
 
 export const loginCodeTtlMs = 10 * 60 * 1000
 
-export const isLoginCodeExpired = (expiresAt: { toMillis(): number } | null | undefined, now: number): boolean =>
-	!expiresAt || expiresAt.toMillis() <= now
+export const isLoginCodeExpired = (expiresAt: { toMillis?: () => number } | null | undefined, now: number): boolean =>
+	!expiresAt || typeof expiresAt.toMillis !== 'function' || expiresAt.toMillis() <= now

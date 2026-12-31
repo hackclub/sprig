@@ -1,5 +1,84 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { parser } from "@lezer/javascript";
+
+const unsupportedBrowserApis = [
+	{ name: "document", pattern: /\bdocument\s*(?:\?\.)?(?:\.|\[)/i },
+	{ name: "window", pattern: /\bwindow\s*(?:\?\.)?(?:\.|\[)/i },
+	{ name: "alert", pattern: /\balert\s*(?:\?\.)?\(/i },
+	{ name: "fetch", pattern: /\bfetch\s*(?:\?\.)?\(/i },
+];
+const forbiddenIdentifiers = new Set(["document", "window", "alert", "fetch", "globalThis", "self", "top", "parent"]);
+
+const decodeUnicodeEscapes = (code) => code
+	.replace(/\\u\{([0-9a-fA-F]+)\}/g, (match, hex) => {
+		const codePoint = parseInt(hex, 16);
+		return codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
+	})
+	.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+	.replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+
+const parsingText = (code) => {
+	if (!code.includes("\r\n")) return { text: code, mapOffset: (offset) => offset };
+	const text = code.replace(/\r\n/g, "\n");
+	const offsets = new Uint32Array(text.length + 1);
+	let source = 0;
+	let normalized = 0;
+	while (source < code.length) {
+		offsets[normalized] = source;
+		source += code[source] === "\r" && code[source + 1] === "\n" ? 2 : 1;
+		normalized++;
+	}
+	offsets[normalized] = source;
+	return { text, mapOffset: (offset) => offsets[offset] ?? code.length };
+};
+
+const analyzeJavaScript = (code) => {
+	const comments = [];
+	const identifiers = [];
+	try {
+		const { text, mapOffset } = parsingText(code);
+		parser.parse(text).iterate({
+			enter(node) {
+				const from = mapOffset(node.from);
+				const to = mapOffset(node.to);
+				if (node.name === "LineComment" || node.name === "BlockComment") {
+					comments.push({ from, to, block: node.name === "BlockComment" });
+				} else if (node.name === "VariableName") {
+					identifiers.push(code.slice(from, to));
+				}
+			},
+		});
+		return { comments, identifiers, ok: true };
+	} catch {
+		return { comments: [], identifiers: [], ok: false };
+	}
+};
+
+/** Strips real comment nodes without executing or regex-parsing untrusted game source. */
+export function stripComments(code) {
+	const analysis = analyzeJavaScript(code);
+	if (!analysis.ok) return code;
+	let out = "";
+	let last = 0;
+	for (const comment of analysis.comments) {
+		if (comment.from < last) continue;
+		out += code.slice(last, comment.from);
+		last = comment.to;
+	}
+	return out + code.slice(last);
+}
+
+export function findUnsupportedBrowserApis(code) {
+	const analysis = analyzeJavaScript(code);
+	const stripped = decodeUnicodeEscapes(stripComments(code));
+	const found = new Set(unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name));
+	for (const identifier of analysis.identifiers) {
+		const name = decodeUnicodeEscapes(identifier);
+		if (forbiddenIdentifiers.has(name)) found.add(name);
+	}
+	return [...found];
+}
 
 export const LABELS = {
 	Submission: {

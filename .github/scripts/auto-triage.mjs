@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 import {
 	REVIEW_BOT_MARKER,
 	addLabels,
@@ -7,6 +8,7 @@ import {
 	ensureReviewLabels,
 	extractAboutAndGameplay,
 	extractAuthor,
+	findUnsupportedBrowserApis,
 	getIssueLabels,
 	getMetadataValue,
 	getRepository,
@@ -19,6 +21,7 @@ import {
 	readGitHubEvent,
 	removeLabel,
 	setStateLabel,
+	stripComments,
 	upsertBotComment,
 	validateMetadataHeader,
 } from "./review-utils.mjs";
@@ -162,12 +165,36 @@ Please check that submitted files can be accessed, or ask in #sprig on Slack (wi
 	process.exit(1);
 }
 
+async function readResponseBuffer(response, maxBytes) {
+	const declared = Number(response.headers.get("content-length"));
+	if (Number.isFinite(declared) && declared > maxBytes) return null;
+	if (!response.body) {
+		const buffer = Buffer.from(await response.arrayBuffer());
+		return buffer.byteLength <= maxBytes ? buffer : null;
+	}
+	const reader = response.body.getReader();
+	const chunks = [];
+	let total = 0;
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > maxBytes) {
+			await reader.cancel();
+			return null;
+		}
+		chunks.push(Buffer.from(value));
+	}
+	return Buffer.concat(chunks, total);
+}
+
 async function materializeSubmittedGameFiles(pullRequest, pullFiles, workspace) {
 	const headRepo = pullRequest.head.repo?.full_name ?? `${owner}/${repo}`;
 	const headSha = pullRequest.head.sha;
-	const gameFiles = pullFiles.filter((file) => /^games\/[^/]+\.js$/.test(file.filename));
+	const gameFiles = pullFiles.filter((file) => /^games\/[A-Za-z0-9_-]+\.js$/.test(file.filename));
+	const imageFiles = pullFiles.filter((file) => /^games\/img\/[A-Za-z0-9_-]+\.png$/i.test(file.filename) && file.status !== "removed");
 
-	for (const file of gameFiles) {
+	for (const file of [...gameFiles, ...imageFiles]) {
 		const targetPath = path.join(workspace, file.filename);
 		if (file.status === "removed") {
 			try {
@@ -190,9 +217,11 @@ async function materializeSubmittedGameFiles(pullRequest, pullFiles, workspace) 
 			throw new Error(`Unable to read submitted file ${file.filename} from GitHub API (${response.status}).`);
 		}
 
-		const content = await response.text();
+		const isImage = imageFiles.includes(file);
+		const content = await readResponseBuffer(response, isImage ? 5 * 1024 * 1024 : 2 * 1024 * 1024);
+		if (content === null) throw new Error(`Submitted file is too large: ${file.filename}`);
 		mkdirSync(path.dirname(targetPath), { recursive: true });
-		writeFileSync(targetPath, content, "utf8");
+		writeFileSync(targetPath, content);
 	}
 }
 
@@ -359,7 +388,7 @@ async function validateSubmission({ pullRequest, pullFiles, workspace, reviewBas
 	}
 
 	const gameBase = gameFile ? path.basename(gameFile.filename, ".js") : null;
-	screenshotUrl = validateImages(imageFiles, gameBase, owner, repo, pullRequest, addCheck);
+	screenshotUrl = await validateImages(imageFiles, gameBase, owner, repo, pullRequest, workspace, addCheck);
 
 	const ok = checks.every((check) => check.ok);
 	return {
@@ -480,18 +509,13 @@ function findMostSimilarGame(content, submittedFilename, workspace) {
 }
 
 function analyze(code) {
-	return code
-		.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")
+	return stripComments(code)
 		.replace(/bitmap`[\s\S]*?`/g, "")
 		.replace(/map`[\s\S]*?`/g, "")
 		.replace(/tune`[\s\S]*?`/g, "")
 		.replace(/\b(let|const|var)\s+\w+/g, "$1 VAR")
 		.replace(/\s+/g, "")
 		.toLowerCase();
-}
-
-function stripComments(code) {
-	return code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
 }
 
 function chunks(value) {
@@ -775,10 +799,29 @@ function validateSubmissionFiles(pullFiles, addCheck) {
 	return { jsFiles: effectiveGameFiles, imageFiles: effectiveImageFiles };
 }
 
-function validateImages(imageFiles, gameBase, owner, repo, pullRequest, addCheck) {
+async function validateImages(imageFiles, gameBase, owner, repo, pullRequest, workspace, addCheck) {
 	const checks = validateImageFiles({ imageFiles, gameBase });
 	for (const check of checks) {
 		addCheck(check.name, check.ok, check.detail);
+	}
+
+	for (const file of imageFiles.filter((file) => file.status !== "removed" && /^games\/img\/[A-Za-z0-9_-]+\.png$/i.test(file.filename))) {
+		const label = `Image content ${file.filename}`;
+		try {
+			const bytes = readFileSync(path.join(workspace, file.filename));
+			if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("Image exceeds 5 MB");
+			const image = sharp(bytes, { limitInputPixels: 16 * 1024 * 1024, pages: 1, failOn: "error" });
+			const { width = 0, height = 0, format } = await image.metadata();
+			const valid = ["png", "jpeg", "webp", "gif"].includes(format)
+				&& Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+				&& width <= 4096 && height <= 4096 && width * height <= 16 * 1024 * 1024;
+			if (!valid) throw new Error("Invalid image dimensions or format");
+			const png = await image.png().toBuffer();
+			if (png.byteLength > 5 * 1024 * 1024 * 1.4) throw new Error("Encoded PNG is too large");
+			addCheck(label, true, "Image decodes to a bounded PNG.");
+		} catch (error) {
+			addCheck(label, false, `Image must be a valid PNG, JPEG, WebP or GIF within 4096×4096 and 16 MP: ${error.message}`);
+		}
 	}
 
 	if (imageFiles.length > 0 && pullRequest?.head?.sha) {
@@ -803,8 +846,9 @@ async function validateSingleGameFile(gameFile, workspace, addCheck, warnings) {
 	}
 
 	const maxFileSize = 2 * 1024 * 1024;
-	if (content.length > maxFileSize) {
-		addCheck("File size limit", false, `The file \`${filename}\` is too large (${(content.length / 1024 / 1024).toFixed(2)}MB). Maximum allowed size is 2MB.`);
+	const contentBytes = Buffer.byteLength(content, "utf8");
+	if (contentBytes > maxFileSize) {
+		addCheck("File size limit", false, `The file \`${filename}\` is too large (${(contentBytes / 1024 / 1024).toFixed(2)}MB). Maximum allowed size is 2MB.`);
 		return { metadata, similarity, content };
 	}
 
@@ -831,8 +875,7 @@ async function validateSingleGameFile(gameFile, workspace, addCheck, warnings) {
 	metadata = await validateMetadata(content, filename, workspace);
 	for (const check of metadata.checks) addCheck(check.name, check.ok, check.detail);
 
-	const codeWithoutComments = stripComments(content);
-	const unsupportedApis = [/document\./i, /window\./i, /alert\(/i, /fetch\(/i].filter((regex) => regex.test(codeWithoutComments));
+	const unsupportedApis = findUnsupportedBrowserApis(content);
 	addCheck(
 		"Sprig-only APIs",
 		unsupportedApis.length === 0,

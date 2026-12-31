@@ -1,4 +1,6 @@
-import { scanJs } from '../js-scan'
+import { parser } from '@lezer/javascript'
+import { hasSafeImageDimensions, maxThumbnailBytes } from '../utils/image'
+export { hasSafeImageDimensions, maxThumbnailBytes, maxThumbnailDimension, maxThumbnailPixels } from '../utils/image'
 
 /** What the comment at the top of every game in the gallery says. The review bot turns down games without it. */
 export interface GameDetails {
@@ -45,23 +47,18 @@ const isRecentDate = (date: string): boolean => {
 }
 
 export const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
-export const maxThumbnailBytes = 5 * 1024 * 1024
-export const maxThumbnailDimension = 4096
-export const maxThumbnailPixels = 16 * 1024 * 1024
-export const hasSafeImageDimensions = (width: number, height: number): boolean =>
-	Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
-	&& width <= maxThumbnailDimension && height <= maxThumbnailDimension && width * height <= maxThumbnailPixels
 const safeImageDataUrl = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
 
 export const isSafeThumbnailDataUrl = (value: string): boolean => safeImageDataUrl.test(value)
 
 export const maxGameBytes = 2 * 1024 * 1024
 const unsupportedBrowserApis = [
-	{ name: 'document.', pattern: /\bdocument\s*(?:\?\.)?(?:\.|\[)/i },
-	{ name: 'window.', pattern: /\bwindow\s*(?:\?\.)?(?:\.|\[)/i },
-	{ name: 'alert(', pattern: /\balert\s*(?:\?\.)?\(/i },
-	{ name: 'fetch(', pattern: /\bfetch\s*(?:\?\.)?\(/i }
+	{ name: 'document', pattern: /\bdocument\s*(?:\?\.)?(?:\.|\[)/i },
+	{ name: 'window', pattern: /\bwindow\s*(?:\?\.)?(?:\.|\[)/i },
+	{ name: 'alert', pattern: /\balert\s*(?:\?\.)?\(/i },
+	{ name: 'fetch', pattern: /\bfetch\s*(?:\?\.)?\(/i }
 ]
+const forbiddenIdentifiers = new Set(['document', 'window', 'alert', 'fetch', 'globalThis', 'self', 'top', 'parent'])
 
 const decodeUnicodeEscapes = (code: string): string => code
 	.replace(/\\u\{([0-9a-fA-F]+)\}/g, (match, hex: string) => {
@@ -69,6 +66,60 @@ const decodeUnicodeEscapes = (code: string): string => code
 		return codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match
 	})
 	.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+	.replace(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+
+interface JsComment {
+	from: number
+	to: number
+	block: boolean
+}
+
+interface JsAnalysis {
+	comments: JsComment[]
+	identifiers: string[]
+	ok: boolean
+}
+
+/** Lezer handles LF and CR continuations but not CRLF; map normalized offsets back to the source. */
+const parsingText = (code: string): { text: string, mapOffset: (offset: number) => number } => {
+	if (!code.includes('\r\n')) return { text: code, mapOffset: offset => offset }
+	const text = code.replace(/\r\n/g, '\n')
+	const offsets = new Uint32Array(text.length + 1)
+	let source = 0
+	let normalized = 0
+	while (source < code.length) {
+		offsets[normalized] = source
+		if (code[source] === '\r' && code[source + 1] === '\n') source += 2
+		else source++
+		normalized++
+	}
+	offsets[normalized] = source
+	return { text, mapOffset: offset => offsets[offset] ?? code.length }
+}
+
+/** Uses the JavaScript grammar rather than guessing where comments and identifiers are. */
+const analyzeJs = (code: string): JsAnalysis => {
+	const comments: JsComment[] = []
+	const identifiers: string[] = []
+	try {
+		const { text, mapOffset } = parsingText(code)
+		parser.parse(text).iterate({
+			enter(node) {
+				const from = mapOffset(node.from)
+				const to = mapOffset(node.to)
+				if (node.name === 'LineComment' || node.name === 'BlockComment') {
+					comments.push({ from, to, block: node.name === 'BlockComment' })
+				} else if (node.name === 'VariableName') {
+					identifiers.push(code.slice(from, to))
+				}
+			}
+		})
+		return { comments, identifiers, ok: true }
+	} catch {
+		// Fail closed for publish checks: leaving the source intact cannot hide an API.
+		return { comments: [], identifiers: [], ok: false }
+	}
+}
 
 /** Safe ASCII filename slug matching auto-triage's /^[a-zA-Z0-9_-]+\.js$/, or null if unsafe/empty */
 export const gameFileSlug = (title: string): string | null => {
@@ -78,15 +129,16 @@ export const gameFileSlug = (title: string): string | null => {
 	return slug || null
 }
 
-/** Strips JS comments (while leaving strings/templates intact) for auto-triage API checks */
-const stripJsComments = (code: string): string => {
+/** Strips actual comment nodes, leaving strings, regexes and templates intact. */
+const stripJsComments = (code: string, analysis = analyzeJs(code)): string => {
+	if (!analysis.ok) return code
 	let out = ''
 	let last = 0
-	scanJs(code, token => {
-		if (token.kind !== 'line-comment' && token.kind !== 'block-comment') return
-		out += code.slice(last, token.from)
-		last = token.to
-	})
+	for (const comment of analysis.comments) {
+		if (comment.from < last) continue
+		out += code.slice(last, comment.from)
+		last = comment.to
+	}
 	return out + code.slice(last)
 }
 
@@ -97,10 +149,15 @@ export const checkGameCodeForPublish = (code: string): string[] => {
 	if (bytes > maxGameBytes) {
 		issues.push(`Your game is ${(bytes / 1024 / 1024).toFixed(2)} MB. Auto-review caps game files at 2 MB.`)
 	}
-	const stripped = decodeUnicodeEscapes(stripJsComments(code))
-	const found = unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name.replace(/[. (]$/, ''))
-	if (found.length > 0) {
-		issues.push(`Auto-review blocks browser APIs in games (${[...new Set(found)].join(', ')}). Remove them before publishing.`)
+	const analysis = analyzeJs(code)
+	const stripped = decodeUnicodeEscapes(stripJsComments(code, analysis))
+	const found = new Set(unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name))
+	for (const identifier of analysis.identifiers) {
+		const name = decodeUnicodeEscapes(identifier)
+		if (forbiddenIdentifiers.has(name)) found.add(name)
+	}
+	if (found.size > 0) {
+		issues.push(`Auto-review blocks browser APIs in games (${[...found].join(', ')}). Remove them before publishing.`)
 	}
 	return issues
 }
@@ -109,14 +166,12 @@ export const checkGameCodeForPublish = (code: string): string[] => {
 export const formatPullRequestBody = ({ author, description, howToPlay }: Pick<PublishForm, 'author' | 'description' | 'howToPlay'>): string =>
 	`### Author name\nAuthor: ${oneLine(author)}\n\n### About your game\n\n**What is your game about?**\n${description.trim()}\n\n**How do you play your game?**\n${howToPlay.trim()}`
 
-/** Finds real top-level block comments in linear time, ignoring comment-like text inside strings, regexes or templates */
+/** Finds real block comments, ignoring comment-like text inside strings, regexes or templates. */
 const blockComments = (code: string): { from: number, to: number, body: string }[] => {
-	const found: { from: number, to: number, body: string }[] = []
-	scanJs(code, token => {
-		if (token.kind !== 'block-comment' || code.slice(token.to - 2, token.to) !== '*/') return
-		found.push({ from: token.from, to: token.to, body: code.slice(token.from + 2, token.to - 2) })
-	})
-	return found
+	const analysis = analyzeJs(code)
+	if (!analysis.ok) return []
+	return analysis.comments.filter(comment => comment.block && code.slice(comment.to - 2, comment.to) === '*/')
+		.map(comment => ({ from: comment.from, to: comment.to, body: code.slice(comment.from + 2, comment.to - 2) }))
 }
 
 /** Finds the comment with the details, and splits it into those and everything else it says */

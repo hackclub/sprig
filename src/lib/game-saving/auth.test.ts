@@ -22,6 +22,7 @@ test('unprotected games still require their owner, including partial sessions', 
 test('login codes expire and missing expiry is rejected', () => {
 	const now = 1_000_000
 	expect(isLoginCodeExpired(null, now)).toBe(true)
+	expect(isLoginCodeExpired({}, now)).toBe(true)
 	expect(isLoginCodeExpired({ toMillis: () => now }, now)).toBe(true)
 	expect(isLoginCodeExpired({ toMillis: () => now + 1 }, now)).toBe(false)
 	expect(loginCodeTtlMs).toBe(10 * 60 * 1000)

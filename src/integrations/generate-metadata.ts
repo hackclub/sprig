@@ -234,7 +234,7 @@ const processGame = async (gameFile: string, cached?: CacheEntry): Promise<Proce
 	}
 
 	const thumbnailUpdated = !outStats || needsThumb
-		? await generateImageJson({ name, gameContentString: src, imagePath: imgPath, outputPath: outPath })
+		? await generateImageJson({ name, imagePath: imgPath, outputPath: outPath })
 		: false;
 
 	return {

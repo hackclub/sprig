@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 // The review bot's own checks, so this fails when the two disagree
-import { extractAboutAndGameplay, extractAuthor, validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
+import { extractAboutAndGameplay, extractAuthor, findUnsupportedBrowserApis, validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
 import { defaultExampleCode } from '../examples'
 import { checkForm, checkGameCodeForPublish, detailsEdit, fillForm, formatPullRequestBody, type GameDetails, gameFileSlug, hasSafeImageDimensions, isSafeThumbnailDataUrl, maxGameBytes, readDetails, readyPublishForm, suggestTags, usedKeys } from './game-details'
 
@@ -148,6 +148,12 @@ test('PR description and code checks match auto-triage', () => {
 	expect(checkGameCodeForPublish('// window.location.reload()\n/* fetch("/x") */\nconst x = 1')).toEqual([])
 	expect(checkGameCodeForPublish('window.alert("hi"); fetch("/x")')[0]).toMatch(/window.*alert.*fetch/)
 	expect(checkGameCodeForPublish('const s = `a ${ `b // c` } d`; fetch("/x")')[0]).toMatch(/fetch/)
+	const regexThenFetch = 'if (true) {}\n/[/*]/;\nfetch("/x")\n/* */'
+	expect(checkGameCodeForPublish(regexThenFetch)[0]).toMatch(/fetch/)
+	expect(findUnsupportedBrowserApis(regexThenFetch)).toContain('fetch')
+	expect(checkGameCodeForPublish('globalThis["fetch"]("/x")')[0]).toMatch(/globalThis/)
+	expect(checkGameCodeForPublish('const f = fetch; f("/x")')[0]).toMatch(/fetch/)
+	expect(findUnsupportedBrowserApis('const f = fetch; f("/x")')).toContain('fetch')
 	expect(checkGameCodeForPublish('w\\u0069ndow.location.reload()')[0]).toMatch(/window/)
 	expect(checkGameCodeForPublish('window\n.location.reload()')[0]).toMatch(/window/)
 	expect(checkGameCodeForPublish('const s = "abc\\\r\n//"; fetch("https://attacker.example")')[0]).toMatch(/fetch/)

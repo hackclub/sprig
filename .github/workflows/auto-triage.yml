@@ -40,6 +40,14 @@ jobs:
                   path: automation
                   persist-credentials: false
 
+            - name: Setup Bun for trusted automation dependencies
+              uses: oven-sh/setup-bun@v2
+
+            - name: Install trusted automation dependencies
+              run: bun install --frozen-lockfile --ignore-scripts
+              working-directory: automation
+
+            # Parsing is safe: PR-head files remain data and are never imported or executed.
             - name: Validate submission
               run: node automation/.github/scripts/auto-triage.mjs
               env:

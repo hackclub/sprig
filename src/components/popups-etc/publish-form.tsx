@@ -113,12 +113,7 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 				problems.value = { ...problems.value, thumbnail: 'Choose a PNG, JPEG, WebP or GIF picture.' }
 				return
 			}
-			// Auto-triage expects games/img/<name>.png to be a real PNG
-			if (file.type === 'image/png') {
-				setPendingImage(false)
-				update({ thumbnail: result })
-				return
-			}
+			// Decode and re-encode every image; the filename and MIME type are not proof of content.
 			try {
 				const png = await convertToPng(result)
 				if (!current()) return

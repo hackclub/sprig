@@ -54,7 +54,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 		['codeHash', '==', codeHash],
 		['userId', '==', user.id]
 	], 1);
-	const codeDocument = _codes.empty ? null : _codes.docs[0]
+	const codeDocument = _codes.empty || !Array.isArray(_codes.docs) ? null : _codes.docs[0]
 	const expiresAt = codeDocument?.data()?.expiresAt
 	const validCode = codeDocument && !isLoginCodeExpired(expiresAt, now.toMillis())
 	if (codeDocument && !validCode) await codeDocument.ref.delete()
