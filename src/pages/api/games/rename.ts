@@ -10,7 +10,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 		const body = await request.json()
 		if (typeof body.gameId !== 'string') throw 'Missing/invalid game id'
 		gameId = body.gameId
-		if (typeof body.newName !== 'string') throw 'Missing/invalid new name'
+		if (typeof body.newName !== 'string' || body.newName.length > 200) throw 'Missing/invalid new name'
 		newName = body.newName
 	} catch (error) {
 		return new Response(typeof error === 'string' ? error : 'Bad request body', { status: 400 })

@@ -9,6 +9,7 @@ import Input from '../design-system/input'
 import { getPuzzleLabFromLocalStorage } from '../../lib/game-saving/legacy-migration'
 import type { SessionInfo } from '../../lib/game-saving/account-types'
 import { isValidEmail } from '../../lib/game-saving/account-types'
+import { executeCaptcha } from '../../lib/recaptcha'
 
 interface LegacyGame {
 	name: string
@@ -146,11 +147,20 @@ export default function Migrate({ session, intitialEmail }: MigrateProps) {
 				<form onSubmit={async (event) => {
 					event.preventDefault()
 					state.value = 'loading'
+					let recaptchaToken: string | undefined
+					try {
+						if (!session?.session.full) recaptchaToken = await executeCaptcha('MIGRATE_GAME')
+					} catch {
+						state.value = 'idle'
+						alert('Could not verify the migration. Please try again.')
+						return
+					}
 
 					const res = await fetch('/api/games/migrate', {
 						method: 'POST',
 						body: JSON.stringify({
 							partialSessionEmail: session?.session.full ? undefined : email.value,
+							recaptchaToken,
 							games: allGames.value
 								.filter(game => migratingGames.value.includes(game.name))
 								.map(game => ({

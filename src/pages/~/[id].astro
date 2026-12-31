@@ -9,6 +9,7 @@ import MobileUnsupported from '../../components/popups-etc/mobile-unsupported'
 import { mobileUserAgent } from '../../lib/utils/mobile'
 import { isAccountWhitelistedToUseCollabAndSavingBetaFeatures } from '../../lib/game-saving/account'
 import { getGameTutorialContent } from '../../lib/astro-content'
+import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
 
 const session = await getSession(Astro.cookies)
 if (!session) {
@@ -71,6 +72,7 @@ if (!game) {
 	console.log(`Game not found in database for ID: ${Astro.params.id}`);
 	return Astro.redirect('/404', 302)
 }
+if (new TextEncoder().encode(game.code).byteLength > maxSprigSourceBytes) return new Response('Game is too large', { status: 413 })
 
 console.log(`Found game: ${game.id}, name: ${game.name}, unprotected: ${game.unprotected}`);
 

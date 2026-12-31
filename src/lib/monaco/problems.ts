@@ -5,6 +5,7 @@ import { errorLog, type NormalizedError, problems } from '../state'
 import { isSyntaxProblem, isUsefulProblem, type NameProblem } from './name-problems'
 import { parseModel } from './parse'
 import { languageService } from './worker'
+import { maxSprigSourceBytes } from '../utils/github-raw'
 
 const lintDelay = 400
 
@@ -72,7 +73,12 @@ export const showProblems = (model: editor.ITextModel): IDisposable => {
 	const lint = async () => {
 		const version = model.getVersionId()
 		const isCurrent = () => !model.isDisposed() && model.getVersionId() === version
-		const { code, open } = closeTemplates(model.getValue())
+		const source = model.getValue()
+		if (new TextEncoder().encode(source).byteLength > maxSprigSourceBytes) {
+			editor.setModelMarkers(model, 'sprig', [markerAt(model, 0, 1, MarkerSeverity.Error, 'This game is too large to check (maximum 2 MB).')])
+			return
+		}
+		const { code, open } = closeTemplates(source)
 		const unclosed = open.map(template => markerAt(model, template.from, template.to, MarkerSeverity.Error, openTemplateMessage(template)))
 		// Positions are the same in both, so whatever is wrong in the copy can be shown in the real code
 		// JavaScript, so TypeScript still checks the closed copy. Positions match the real code.

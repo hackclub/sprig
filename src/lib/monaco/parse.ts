@@ -2,6 +2,7 @@ import type { Tree } from '@lezer/common'
 import { parser } from '@lezer/javascript'
 import type { editor } from 'monaco-editor/editor'
 import { findTemplates, type ReadCode, type TemplateRange } from '../editor/templates'
+import { maxSprigSourceBytes } from '../utils/github-raw'
 
 interface ParsedCode {
 	version: number
@@ -20,6 +21,8 @@ export const parseModel = (model: editor.ITextModel): ParsedCode => {
 
 	const code = model.getValue()
 	const read: ReadCode = (from, to) => code.slice(from, to)
+	if (new TextEncoder().encode(code).byteLength > maxSprigSourceBytes)
+		return { version, tree: parser.parse(''), read, templates: [] }
 	const tree = parser.parse(code)
 	const result = { version, tree, read, templates: findTemplates(tree, read) }
 	parsed.set(model, result)

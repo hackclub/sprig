@@ -18,6 +18,7 @@ import {
 import type { Room } from '../lib/room'
 import { codeEditor, isNewSaveStrat, openEditor, type PersistenceState, problems, type RoomState } from '../lib/state'
 import { startSavingGame } from './big-interactive-pages/editor'
+import { maxSprigSourceBytes } from '../lib/utils/github-raw'
 import styles from './code-editor.module.css'
 
 export interface EngineProps {
@@ -52,9 +53,14 @@ const loadEngine = async (engine: EditorEngine): Promise<ComponentType<EnginePro
 }
 
 /** Joins the room if there is one. Undefined while joining, null when editing alone. */
-const useRoom = ({ roomState, persistenceState, initialCode }: CodeEditorProps) => {
+const useRoom = ({ roomState, persistenceState, initialCode }: CodeEditorProps, disabled: boolean) => {
 	const [room, setRoom] = useState<Room | null | undefined>(roomState ? undefined : null)
 	useEffect(() => {
+		if (disabled) {
+			isNewSaveStrat.value = false
+			setRoom(null)
+			return undefined
+		}
 		isNewSaveStrat.value = !!roomState
 		if (!roomState) return undefined
 		let left = false
@@ -79,17 +85,18 @@ const useRoom = ({ roomState, persistenceState, initialCode }: CodeEditorProps) 
 			left = true
 			joined?.leave()
 		}
-	}, [])
+	}, [disabled])
 	return room
 }
 
 export default function CodeEditorPane(props: CodeEditorProps) {
-	const room = useRoom(props)
+	const code = useRef(props.initialCode)
+	const sourceTooLarge = new TextEncoder().encode(code.current).byteLength > maxSprigSourceBytes
+	const room = useRoom(props, sourceTooLarge)
 	const [loaded, setLoaded] = useState<{ engine: EditorEngine, Engine: ComponentType<EngineProps> }>()
 	const [failed, setFailed] = useState(false)
 	const [ready, setReady] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
-	const code = useRef(props.initialCode)
 	const selection = useRef<FromTo | undefined>(undefined)
 	const restoreFocus = useRef(false)
 	const loadedEngine = useRef<EditorEngine | null>(null)
@@ -98,6 +105,15 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 
 	useEffect(() => { editorEngine.value ??= detectEngine() }, [])
 	useEffect(() => {
+		if (sourceTooLarge) {
+			codeEditor.value = null
+			openEditor.value = null
+			problems.value = []
+			setLoaded(undefined)
+			setReady(false)
+			setFailed(true)
+			return undefined
+		}
 		if (!engine) return undefined
 		// Already showing this engine (e.g. switching back before the other chunk loaded)
 		if (loadedEngine.current === engine && codeEditor.peek()) return undefined
@@ -131,11 +147,12 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 			else if (!codeEditor.peek()) setFailed(true)
 		})
 		return () => { cancelled = true }
-	}, [engine])
+	}, [engine, sourceTooLarge])
 
+	const unavailable = failed || sourceTooLarge
 	return (
 		<div ref={container} class={`${styles.container} ${props.class ?? ''}`}>
-			{loaded && room !== undefined && (
+			{loaded && room !== undefined && !sourceTooLarge && (
 				<loaded.Engine
 					key={loaded.engine}
 					initialCode={code.current}
@@ -169,7 +186,7 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 					</div>
 				</div>
 			)}
-			{!failed && (
+			{!unavailable && (
 				<div
 					class={`${styles.loading} ${ready ? styles.loaded : ''}`}
 					aria-label='Loading the code editor'
@@ -188,10 +205,10 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 					)}
 				</div>
 			)}
-			{failed && (
+			{unavailable && (
 				<div class={styles.failed} role='alert'>
-					The code editor didn't load. Check your internet connection and try again.
-					<button type='button' onClick={() => window.location.reload()}>Try again</button>
+					{sourceTooLarge ? 'This game is too large to edit (maximum 2 MB).' : "The code editor didn't load. Check your internet connection and try again."}
+					{!sourceTooLarge && <button type='button' onClick={() => window.location.reload()}>Try again</button>}
 				</div>
 			)}
 		</div>

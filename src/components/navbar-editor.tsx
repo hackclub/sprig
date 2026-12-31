@@ -307,6 +307,9 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 	
 	useSignalEffect(() => {
 		const userId = props.persistenceState.value.session?.user.id ?? null
+		// Tokens from the old JavaScript-readable cookie flow are revoked on first load.
+		if (previousGithubUser.current === undefined && readCookie('githubSession') && !readCookie('githubUserId'))
+			void clearGithubCredentials()
 		if (previousGithubUser.current !== userId) {
 			const hadPreviousUser = previousGithubUser.current !== undefined
 			previousGithubUser.current = userId

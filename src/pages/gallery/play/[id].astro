@@ -10,6 +10,7 @@ import fs from 'fs'
 import path from 'path'
 import Button from '../../../components/design-system/button'
 import { IoShuffle } from 'react-icons/io5'
+import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
 
 interface Props {
   game: GameMetadata;
@@ -73,6 +74,10 @@ if (type === 'document') {
         console.error("Failed to read game code:", error);
         return Astro.redirect('/404', 302)
     }
+}
+
+if (new TextEncoder().encode(code).byteLength > maxSprigSourceBytes) {
+  return new Response('Game is too large', { status: 413 });
 }
 
 const props: Props = {

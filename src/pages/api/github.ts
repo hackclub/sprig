@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 import { getSession } from '../../lib/game-saving/account'
-import { githubCredentialMatchesUser, normalizeGithubApiUrl } from '../../lib/game-saving/github-transport'
+import { githubCredentialMatchesUser, isSameOriginRequest, normalizeGithubApiUrl } from '../../lib/game-saving/github-transport'
 
 const maxProxyBodyBytes = 8 * 1024 * 1024
 
@@ -31,8 +31,7 @@ const readBody = async (request: Request): Promise<ArrayBuffer | null> => {
 }
 
 const handler: APIRoute = async ({ request, cookies }) => {
-	const origin = request.headers.get('origin')
-	if (origin && origin !== new URL(request.url).origin) return new Response('Cross-origin request blocked', { status: 403 })
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	const accessToken = cookies.get('githubSession')?.value
 	if (!accessToken) return new Response('GitHub authorization required', { status: 401 })
 	const session = await getSession(cookies)

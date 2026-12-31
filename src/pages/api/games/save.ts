@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro'
 import { Timestamp } from 'firebase-admin/firestore'
 import { getGame, getSession, setDocument, updateDocument } from '../../../lib/game-saving/account'
 import { canEditGame } from '../../../lib/game-saving/auth'
+import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
 	let code: string
@@ -17,6 +18,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	} catch (error) {
 		return new Response(typeof error === 'string' ? error : 'Bad request body', { status: 400 })
 	}
+	if (new TextEncoder().encode(code).byteLength > maxSprigSourceBytes) return new Response('Game is too large', { status: 413 })
 
 	const game = await getGame(gameId)
 	if (!game) return new Response('Game does not exist', { status: 404 })

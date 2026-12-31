@@ -18,7 +18,8 @@ EST = pytz.timezone("EST")
 # Check all required environment variables at startup
 required_env_vars = {
     'GITHUB_TOKEN': 'GitHub token for API access',
-    'SPRIG_BASE_URL': 'Base URL of the Sprig service (e.g. http://localhost:3000)'
+    'SPRIG_BASE_URL': 'Base URL of the Sprig service (e.g. http://localhost:3000)',
+    'REVIEW_UPLOAD_TOKEN': 'Shared secret for the authenticated review upload endpoint'
 }
 
 missing_vars = []
@@ -35,6 +36,7 @@ if missing_vars:
 # Store env vars in constants
 GITHUB_TOKEN = os.environ['GITHUB_TOKEN']
 SPRIG_BASE_URL = os.environ['SPRIG_BASE_URL']
+REVIEW_UPLOAD_TOKEN = os.environ['REVIEW_UPLOAD_TOKEN']
 
 parser = argparse.ArgumentParser(description="Filter items based on type (games or non-games).")
 
@@ -408,7 +410,12 @@ def upload_code_and_play(game_name, code):
     }
     try:
         print(f"Attempting to upload game to {SPRIG_BASE_URL}/~/new...")
-        response = requests.post(f"{SPRIG_BASE_URL}/~/new", json=post_data, allow_redirects=False)
+        response = requests.post(
+            f"{SPRIG_BASE_URL}/~/new",
+            json=post_data,
+            headers={"Authorization": f"Bearer {REVIEW_UPLOAD_TOKEN}"},
+            allow_redirects=False,
+        )
         
         if response.status_code == 302:
             redirect_url = response.headers.get('Location')

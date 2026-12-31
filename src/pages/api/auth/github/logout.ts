@@ -1,8 +1,10 @@
 import type { APIRoute } from 'astro'
+import { isSameOriginRequest } from '../../../../lib/game-saving/github-transport'
+import { clearGithubCookies, revokeGithubCredential } from '../../../../lib/game-saving/github-server'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-	const origin = request.headers.get('origin')
-	if (origin && origin !== new URL(request.url).origin) return new Response('Cross-origin request blocked', { status: 403 })
-	for (const name of ['githubSession', 'githubUsername', 'githubUserId']) cookies.delete(name, { path: '/' })
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
+	await revokeGithubCredential(cookies)
+	clearGithubCookies(cookies)
 	return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
 }

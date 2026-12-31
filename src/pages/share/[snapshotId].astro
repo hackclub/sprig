@@ -7,10 +7,12 @@ import type { PersistenceState } from '../../lib/state'
 import { getSession, getSnapshotData } from '../../lib/game-saving/account'
 import MobilePlayer from '../../components/big-interactive-pages/mobile-player'
 import { mobileUserAgent } from '../../lib/utils/mobile'
+import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
 
 const session = await getSession(Astro.cookies)
 const snapshotData = await getSnapshotData(Astro.params.snapshotId!)
 if (!snapshotData) return Astro.redirect('/404', 302)
+if (new TextEncoder().encode(snapshotData.code).byteLength > maxSprigSourceBytes) return new Response('Shared game is too large', { status: 413 })
 
 const persistenceState = signal<PersistenceState>({
 	kind: 'SHARED',
