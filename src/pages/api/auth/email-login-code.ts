@@ -15,8 +15,6 @@ export const POST: APIRoute = async ({ request }) => {
 	try {
 		const user = await getUserByEmail(email) ?? await makeUser(email, null)
 		const code = await makeLoginCode(user.id)
-		console.log("user: " + JSON.stringify(user))
-		console.log("code: " + code)
 		await mail(user.email, loginCodeTemplate(code))
 		//await addToEmailList(user)
 		return new Response(JSON.stringify({}), { status: 200 })
@@ -24,7 +22,7 @@ export const POST: APIRoute = async ({ request }) => {
 		console.error("error attempting to send mail")
 		console.error(error)
 		return new Response(
-			JSON.stringify({ error: "Internal Server Error", details: error instanceof Error ? error.message : error }),
+			JSON.stringify({ error: "Internal Server Error" }),
 			{ status: 500 }
 		);
 	}

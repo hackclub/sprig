@@ -21,12 +21,16 @@ const canStartRegex = (previous: Previous): boolean => {
 
 const isWord = (char: string): boolean => /[A-Za-z0-9_$]/.test(char)
 
+/** Skips an escape, treating backslash + CRLF as one JavaScript line continuation. */
+export const skipJsEscape = (code: string, start: number): number =>
+	code[start + 1] === '\r' && code[start + 2] === '\n' ? start + 3 : start + 2
+
 const skipString = (code: string, start: number): number => {
 	const quote = code[start]
 	let i = start + 1
 	while (i < code.length) {
 		const char = code[i]!
-		if (char === '\\') { i += 2; continue }
+		if (char === '\\') { i = skipJsEscape(code, i); continue }
 		if (char === quote) return i + 1
 		if (char === '\n') return i
 		i++
@@ -49,7 +53,7 @@ const skipRegex = (code: string, start: number): number | null => {
 	let inClass = false
 	while (i < code.length) {
 		const char = code[i]!
-		if (char === '\\') { i += 2; continue }
+		if (char === '\\') { i = skipJsEscape(code, i); continue }
 		if (char === '\n') return null
 		if (char === '[') inClass = true
 		else if (char === ']') inClass = false
@@ -70,7 +74,7 @@ function skipTemplate(code: string, start: number, depth = 0): number {
 	let i = start + 1
 	while (i < code.length) {
 		const char = code[i]!
-		if (char === '\\') { i += 2; continue }
+		if (char === '\\') { i = skipJsEscape(code, i); continue }
 		if (char === '`') return i + 1
 		if (char === '$' && code[i + 1] === '{') {
 			i = skipTemplateExpression(code, i + 2, depth + 1)

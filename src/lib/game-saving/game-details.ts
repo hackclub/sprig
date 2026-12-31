@@ -46,6 +46,11 @@ const isRecentDate = (date: string): boolean => {
 
 export const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 export const maxThumbnailBytes = 5 * 1024 * 1024
+export const maxThumbnailDimension = 4096
+export const maxThumbnailPixels = 16 * 1024 * 1024
+export const hasSafeImageDimensions = (width: number, height: number): boolean =>
+	Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+	&& width <= maxThumbnailDimension && height <= maxThumbnailDimension && width * height <= maxThumbnailPixels
 const safeImageDataUrl = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
 
 export const isSafeThumbnailDataUrl = (value: string): boolean => safeImageDataUrl.test(value)

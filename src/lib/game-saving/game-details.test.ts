@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 // The review bot's own checks, so this fails when the two disagree
 import { extractAboutAndGameplay, extractAuthor, validateMetadataHeader } from '../../../.github/scripts/review-utils.mjs'
 import { defaultExampleCode } from '../examples'
-import { checkForm, checkGameCodeForPublish, detailsEdit, fillForm, formatPullRequestBody, type GameDetails, gameFileSlug, isSafeThumbnailDataUrl, maxGameBytes, readDetails, readyPublishForm, suggestTags, usedKeys } from './game-details'
+import { checkForm, checkGameCodeForPublish, detailsEdit, fillForm, formatPullRequestBody, type GameDetails, gameFileSlug, hasSafeImageDimensions, isSafeThumbnailDataUrl, maxGameBytes, readDetails, readyPublishForm, suggestTags, usedKeys } from './game-details'
 
 const today = new Date().toISOString().slice(0, 10)
 const details: GameDetails = { title: 'Box Town', author: 'Sam', description: 'Push boxes around town.', tags: ['puzzle', 'retro'], addedOn: today }
@@ -126,6 +126,11 @@ test('unsafe game names and thumbnails are rejected', () => {
 	expect(isSafeThumbnailDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false)
 	expect(isSafeThumbnailDataUrl('javascript:alert(1)')).toBe(false)
 	expect(isSafeThumbnailDataUrl('https://example.com/a.png')).toBe(false)
+	expect(hasSafeImageDimensions(1024, 1024)).toBe(true)
+	expect(hasSafeImageDimensions(10000, 10000)).toBe(false)
+	expect(hasSafeImageDimensions(4096, 4097)).toBe(false)
+	expect(hasSafeImageDimensions(0, 100)).toBe(false)
+	expect(hasSafeImageDimensions(NaN, 100)).toBe(false)
 })
 
 test('PR description and code checks match auto-triage', () => {
@@ -145,6 +150,7 @@ test('PR description and code checks match auto-triage', () => {
 	expect(checkGameCodeForPublish('const s = `a ${ `b // c` } d`; fetch("/x")')[0]).toMatch(/fetch/)
 	expect(checkGameCodeForPublish('w\\u0069ndow.location.reload()')[0]).toMatch(/window/)
 	expect(checkGameCodeForPublish('window\n.location.reload()')[0]).toMatch(/window/)
+	expect(checkGameCodeForPublish('const s = "abc\\\r\n//"; fetch("https://attacker.example")')[0]).toMatch(/fetch/)
 	const nestedTemplates = 'const s = ' + '`${'.repeat(200) + 'x' + '}`'.repeat(200) + '`'
 	expect(() => checkGameCodeForPublish(nestedTemplates)).not.toThrow()
 	expect(checkGameCodeForPublish('a'.repeat(maxGameBytes + 1))[0]).toMatch(/2 MB/)

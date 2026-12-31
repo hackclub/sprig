@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
 import { IoAdd, IoCheckmark, IoImageOutline } from 'react-icons/io5'
 import { VscLoading } from 'react-icons/vsc'
-import { allowedImageTypes, checkForm, checkGameCodeForPublish, cleanTag, type FormProblems, formatDetails, isSafeThumbnailDataUrl, maxThumbnailBytes, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
+import { allowedImageTypes, checkForm, checkGameCodeForPublish, cleanTag, type FormProblems, formatDetails, hasSafeImageDimensions, isSafeThumbnailDataUrl, maxThumbnailBytes, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
 import Button from '../design-system/button'
 import styles from './publish-form.module.css'
 
@@ -68,6 +68,10 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 	const convertToPng = (dataUrl: string): Promise<string> => new Promise((resolve, reject) => {
 		const img = new Image()
 		img.onload = () => {
+			if (!hasSafeImageDimensions(img.naturalWidth, img.naturalHeight)) {
+				reject(new Error('Image dimensions are too large'))
+				return
+			}
 			const canvas = document.createElement('canvas')
 			canvas.width = img.naturalWidth
 			canvas.height = img.naturalHeight
@@ -119,7 +123,7 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 				const png = await convertToPng(result)
 				if (!current()) return
 				if (!isSafeThumbnailDataUrl(png)) throw new Error('Invalid PNG output')
-				if (png.length > maxThumbnailBytes * 1.4) {
+				if (new TextEncoder().encode(png).byteLength > maxThumbnailBytes * 1.4) {
 					setPendingImage(false)
 					problems.value = { ...problems.value, thumbnail: 'Converted PNG is too big. Keep it under 5 MB.' }
 					return

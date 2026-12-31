@@ -8,6 +8,7 @@ import { lazy } from '../utils/lazy'
 import { generateGameName } from '../words'
 import metrics from '../../../metrics'
 import { sha256Hash } from "../../lib/utils/hash";
+import { loginCodeTtlMs } from './auth';
 
 export type { User, Session, Game, LoginCode, Snapshot, SnapshotData, SessionInfo, RoomParticipant } from './account-types'
 import type { User, Game, Snapshot, SessionInfo } from './account-types'
@@ -251,9 +252,10 @@ export const makeUser = async (email: string, username: string | null): Promise<
 export const makeLoginCode = async (userId: string): Promise<string> => {
 	const code = await numberid(6)
 	await addDocument('loginCodes', {
-		code,
+		codeHash: await sha256Hash(code),
 		userId,
-		createdAt: Timestamp.now()
+		createdAt: Timestamp.now(),
+		expiresAt: Timestamp.fromMillis(Date.now() + loginCodeTtlMs)
 	});
 
 	return code

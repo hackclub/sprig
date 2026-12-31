@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canEditGame } from './auth'
+import { canEditGame, isLoginCodeExpired, loginCodeTtlMs } from './auth'
 import type { Game, SessionInfo } from './account-types'
 
 const game = (unprotected: boolean) => ({ ownerId: 'owner', unprotected }) as Pick<Game, 'ownerId' | 'unprotected'>
@@ -17,4 +17,12 @@ test('unprotected games still require their owner, including partial sessions', 
 	expect(canEditGame(game(true), session('other', true))).toBe(false)
 	expect(canEditGame(game(true), session('owner', false))).toBe(true)
 	expect(canEditGame(game(true), session('owner', true))).toBe(true)
+})
+
+test('login codes expire and missing expiry is rejected', () => {
+	const now = 1_000_000
+	expect(isLoginCodeExpired(null, now)).toBe(true)
+	expect(isLoginCodeExpired({ toMillis: () => now }, now)).toBe(true)
+	expect(isLoginCodeExpired({ toMillis: () => now + 1 }, now)).toBe(false)
+	expect(loginCodeTtlMs).toBe(10 * 60 * 1000)
 })

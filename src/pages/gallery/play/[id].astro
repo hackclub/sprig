@@ -35,6 +35,10 @@ if (type === 'document') {
         console.log("Game not found in database");
         return Astro.redirect('/404', 302);
     }
+    // Public review games are readable; protected source requires its owner.
+    if (!dbGame.unprotected && (!session?.session.full || session.user.id !== dbGame.ownerId)) {
+        return Astro.redirect('/404', 302);
+    }
     code = dbGame.code;
     game = {
         filename: id,

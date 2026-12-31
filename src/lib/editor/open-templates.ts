@@ -1,4 +1,4 @@
-import { scanJs } from '../js-scan'
+import { scanJs, skipJsEscape } from '../js-scan'
 
 const kinds = /(?:^|[^\w$.])(map|bitmap|tune|color)\s*$/
 const tagEnd = /(?:map|bitmap|tune|color)\s*$/
@@ -64,7 +64,7 @@ export const closeTemplates = (code: string): { code: string, open: OpenTemplate
 		const kind = code.slice(Math.max(0, from - 21), from - 1).match(kinds)?.[1]
 		if (!kind) return
 		let end = from
-		while (end < code.length && code[end] !== '`') end += code[end] === '\\' ? 2 : 1
+		while (end < code.length && code[end] !== '`') end = code[end] === '\\' ? skipJsEscape(code, end) : end + 1
 		if (end < code.length && !swallowsCode(code.slice(from, end))) return end + 1
 		const last = contentEnd(code, from, kind)
 		const lineLength = code.slice(from, last).indexOf('\n')

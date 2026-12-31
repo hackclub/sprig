@@ -3,6 +3,8 @@ import { getSession, getUserByEmail, makeOrUpdateSession, findDocument, updateDo
 import { isValidEmail } from '../../../lib/game-saving/email'
 import {DevEmail} from "../../../lib/game-saving/auth-helper";
 import { Timestamp } from 'firebase-admin/firestore';
+import { sha256Hash } from '../../../lib/utils/hash';
+import { isLoginCodeExpired } from '../../../lib/game-saving/auth';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
 	const session = await getSession(cookies)
@@ -47,12 +49,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 		return new Response(JSON.stringify({ user }), { status: 200 })
 	}
 
+	const codeHash = await sha256Hash(code)
 	const _codes = await findDocument('loginCodes', [
-		['code', '==', code],
+		['codeHash', '==', codeHash],
 		['userId', '==', user.id]
 	], 1);
+	const codeDocument = _codes.empty ? null : _codes.docs[0]
+	const expiresAt = codeDocument?.data()?.expiresAt
+	const validCode = codeDocument && !isLoginCodeExpired(expiresAt, now.toMillis())
+	if (codeDocument && !validCode) await codeDocument.ref.delete()
 
-    if (_codes.empty) {
+    if (!validCode) {
 		const newFailedAttempts = failedLoginAttempts + 1;
 
 		if (newFailedAttempts >= +(process.env.MAX_ATTEMPTS ?? '3')) {
