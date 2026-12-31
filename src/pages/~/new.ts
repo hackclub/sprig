@@ -4,6 +4,7 @@ import { defaultExampleCode } from '../../lib/examples'
 import { getGalleryGames } from '../../lib/game-saving/gallery'
 import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
 import { isSameOriginRequest } from '../../lib/game-saving/github-transport'
+import { getClientIp } from '../../lib/utils/request'
 import { createRateLimiter } from '../../lib/utils/rate-limit'
 import fs from 'fs'
 import path from 'path'
@@ -82,10 +83,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 	} catch (error) {
 		return new Response(typeof error === 'string' ? error : 'Bad request body', { status: 400 })
 	}
-	const clientIp = request.headers.get('x-real-ip')
-		?? request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
-		?? 'unknown'
-	if (!reviewUploadLimiter.allow(clientIp)) return new Response('Too many review uploads. Try again later.', { status: 429 })
+	if (!reviewUploadLimiter(getClientIp(request))) return new Response('Too many review uploads. Try again later.', { status: 429 })
 
 	const game = await makeGame('review-user', true, name, code)
 	const createdGame = await getGame(game.id)

@@ -25,7 +25,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	} catch (error) {
 		return new Response(error instanceof Error ? error.message : 'Invalid report', { status: 400 })
 	}
-	if (!reportLimiter.allow(session.user.id)) return new Response('Too many bug reports. Try again later.', { status: 429 })
+	if (!reportLimiter(session.user.id)) return new Response('Too many bug reports. Try again later.', { status: 429 })
 
 	const AIRTABLE_PAT = process.env.AIRTABLE_TOKEN
 	const AIRTABLE_BASE = process.env.STUCK_AIRTABLE_BASE

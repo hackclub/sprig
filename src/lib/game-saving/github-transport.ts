@@ -1,5 +1,36 @@
 export const githubApiOrigin = 'https://api.github.com'
 
+export const githubOperations = [
+	'getUser',
+	'forkRepository',
+	'getFork',
+	'listForks',
+	'getRef',
+	'createRef',
+	'createImageBlob',
+	'createTree',
+	'getCommit',
+	'createCommit',
+	'updateRef',
+	'searchPullRequests',
+	'getPullRequest',
+	'getPullRequestFiles',
+	'createPullRequest',
+	'updatePullRequest'
+] as const
+
+export type GithubOperation = typeof githubOperations[number]
+
+export const isGithubOperation = (value: unknown): value is GithubOperation =>
+	typeof value === 'string' && (githubOperations as readonly string[]).includes(value)
+
+/** Browser requests name an operation; the server builds the GitHub URL and adds the credential. */
+export const githubOperationRequest = (operation: GithubOperation, params: Record<string, unknown> = {}): RequestInit => ({
+	method: 'POST',
+	headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+	body: JSON.stringify({ operation, params })
+})
+
 export const isSafeGithubPrUrl = (value: string | null | undefined): value is string => {
 	if (!value) return false
 	try {
@@ -10,33 +41,7 @@ export const isSafeGithubPrUrl = (value: string | null | undefined): value is st
 	}
 }
 
-/** Only GitHub's API origin is allowed through the credentialed server proxy. */
-export const normalizeGithubApiUrl = (value: string): string | null => {
-	try {
-		const url = new URL(value)
-		if (url.origin !== githubApiOrigin || url.username || url.password || url.port) return null
-		url.hash = ''
-		return url.toString()
-	} catch {
-		return null
-	}
-}
-
 export { isSameOriginRequest } from '../utils/request'
 
 export const githubCredentialMatchesUser = (authorizedUser: string | null | undefined, userId: string | null | undefined): boolean =>
 	!!authorizedUser && !!userId && authorizedUser === userId
-
-export const githubProxyUrl = (value: string): string => {
-	const url = normalizeGithubApiUrl(value)
-	if (!url) throw new Error('Unsupported GitHub API URL')
-	return `/api/github?url=${encodeURIComponent(url)}`
-}
-
-/** Browser requests carry no credential; the server adds its HttpOnly cookie's token. */
-export const withoutCredentials = (options: RequestInit): RequestInit => {
-	const headers = new Headers(options.headers)
-	headers.delete('Authorization')
-	headers.delete('Cookie')
-	return { ...options, headers }
-}

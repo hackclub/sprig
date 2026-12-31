@@ -1,8 +1,6 @@
 import type { APIRoute } from "astro";
-import {
-	fetchGitHubAccessToken,
-	fetchGitHubUser,
-} from "../../../../lib/game-saving/github";
+import { fetchGitHubAccessToken } from "../../../../lib/game-saving/github-oauth";
+import { fetchGitHubUser } from "../../../../lib/game-saving/github";
 import {
 	getSession,
 } from "../../../../lib/game-saving/account";

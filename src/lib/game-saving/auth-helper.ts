@@ -1,5 +1,6 @@
 import { type Signal, useComputed, useSignal, useSignalEffect } from '@preact/signals'
 import { isValidEmail } from './account-types'
+import { executeCaptcha } from '../recaptcha'
 
 export type AuthState =
 	| 'IDLE'
@@ -39,11 +40,18 @@ export const useAuthHelper = (initialState: AuthState = 'IDLE', initialEmail: st
 	const submitEmail = async () => {
 		if (![ 'EMAIL_ENTRY', 'EMAIL_INCORRECT' ].includes(state.value)) return
 		state.value = 'EMAIL_CHECKING'
+		let recaptchaToken: string
+		try {
+			recaptchaToken = await executeCaptcha('LOGIN_EMAIL')
+		} catch {
+			state.value = 'EMAIL_INCORRECT'
+			return
+		}
 
 		const res = await fetch('/api/auth/email-login-code', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ email: email.value })
+			body: JSON.stringify({ email: email.value, recaptchaToken })
 		})
 		if (res.ok) {
 			state.value = 'CODE_SENT'
@@ -56,11 +64,18 @@ export const useAuthHelper = (initialState: AuthState = 'IDLE', initialEmail: st
 	const submitCode = async () => {
 		if (![ 'CODE_SENT', 'CODE_INCORRECT' ].includes(state.value)) return
 		state.value = 'CODE_CHECKING'
+		let recaptchaToken: string
+		try {
+			recaptchaToken = await executeCaptcha('LOGIN_CODE')
+		} catch {
+			state.value = 'CODE_INCORRECT'
+			return
+		}
 
 		const res = await fetch('/api/auth/submit-code', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ email: email.value, code: code.value })
+			body: JSON.stringify({ email: email.value, code: code.value, recaptchaToken })
 		})
 		if (res.ok) {
 			state.value = 'LOGGED_IN'

@@ -19,7 +19,7 @@ export async function POST({ request, cookies }: APIContext) {
 			return new Response('Invalid metric value', { status: 400 })
 		if (type !== 'increment' && type !== 'timing') return new Response('Invalid metric type', { status: 400 })
 		if (type === 'increment' && numericValue <= 0) return new Response('Invalid metric value', { status: 400 })
-		if (!metricLimiter.allow(session.user.id)) return new Response('Too many metrics. Try again later.', { status: 429 })
+		if (!metricLimiter(session.user.id)) return new Response('Too many metrics. Try again later.', { status: 429 })
 
 		if (type === 'increment') metrics.increment(metric, numericValue)
 		else metrics.timing(metric, numericValue)

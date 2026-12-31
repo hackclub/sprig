@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro'
 import { Timestamp } from 'firebase-admin/firestore'
 import { firestore, getOrCreateUserForPartialSessionEmail, getSession, makeOrUpdateSession, type User } from '../../../lib/game-saving/account'
 import { isValidEmail } from '../../../lib/game-saving/email'
-import { assessCaptcha } from '../../../lib/recaptcha'
+import { assessCaptcha } from '../../../lib/recaptcha-server'
 import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
 
 export const POST: APIRoute = async ({ request, cookies }) => {

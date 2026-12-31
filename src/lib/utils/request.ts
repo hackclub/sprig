@@ -1,3 +1,8 @@
+export const getClientIp = (request: Request): string =>
+	request.headers.get('x-real-ip')
+		?? request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
+		?? 'unknown'
+
 /** Requires a same-origin browser context for credentialed or state-changing requests. */
 export const isSameOriginRequest = (request: Request): boolean => {
 	const origin = request.headers.get('origin')

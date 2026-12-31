@@ -549,7 +549,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				throw new Error("GitHub username not found. Please re-authenticate.");
 			}
 
-			let repoOwner: string, repoName: string, branchName: string, baseSha: string;
+			let repoOwner = '', repoName = '', branchName = '', baseSha = '';
 			let renamedFrom: { game: any; image: any } | null = null;
 			if (openPR) {
 				const pullNumber = openPR.pullRequest.number;
@@ -664,7 +664,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						{ path: gamePath, content: gameCode },
 						...(imageSha ? [{ path: imagePath, sha: imageSha }] : []),
 						...oldNameFiles.map((file: any) => ({ path: file.filename, sha: null }))
-					]
+					],
+					branchName
 				);
 			} catch (error) {
 				trackFailure("github_publish.failure.tree_commit");
@@ -674,7 +675,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let codeChanged = !openPR;
 			if (openPR) {
 				try {
-					const baseTreeSha = await fetchCommitTreeSha(credential, repoOwner, repoName, baseSha);
+					const baseTreeSha = await fetchCommitTreeSha(credential, repoOwner, repoName, baseSha, branchName);
 					codeChanged = treeSha !== baseTreeSha;
 				} catch (error) {
 					trackFailure("github_publish.failure.fetch_tree_sha");
@@ -685,7 +686,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			if (codeChanged) {
 				let newCommit;
 				try {
-					newCommit = await createCommit(credential, repoOwner, repoName, `Sprig App - ${gameTitle}`, treeSha, baseSha);
+					newCommit = await createCommit(credential, repoOwner, repoName, `Sprig App - ${gameTitle}`, treeSha, baseSha, branchName);
 				} catch (error) {
 					trackFailure("github_publish.failure.commit");
 					throw new Error("Failed to create commit: " + (error instanceof Error ? error.message : String(error)));

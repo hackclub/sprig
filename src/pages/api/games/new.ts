@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro'
 import { getOrCreateUserForPartialSessionEmail, getSession, makeGame, makeOrUpdateSession, type User } from '../../../lib/game-saving/account'
 import { isValidEmail, mail, tempGameTemplate } from '../../../lib/game-saving/email'
-import { assessCaptcha } from '../../../lib/recaptcha'
+import { assessCaptcha } from '../../../lib/recaptcha-server'
 import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
 
 export const POST: APIRoute = async ({ request, cookies }) => {

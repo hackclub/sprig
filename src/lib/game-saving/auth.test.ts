@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canEditGame, isLoginCodeExpired, loginCodeTtlMs } from './auth'
+import { canEditGame, getLoginAttemptState, isLoginCodeExpired, loginCodeTtlMs, timestampMillis } from './auth'
 import type { Game, SessionInfo } from './account-types'
 
 const game = (unprotected: boolean) => ({ ownerId: 'owner', unprotected }) as Pick<Game, 'ownerId' | 'unprotected'>
@@ -25,5 +25,28 @@ test('login codes expire and missing expiry is rejected', () => {
 	expect(isLoginCodeExpired({}, now)).toBe(true)
 	expect(isLoginCodeExpired({ toMillis: () => now }, now)).toBe(true)
 	expect(isLoginCodeExpired({ toMillis: () => now + 1 }, now)).toBe(false)
+	expect(timestampMillis({ toMillis: () => Number.NaN })).toBeNull()
+	expect(timestampMillis('invalid')).toBeNull()
+	expect(timestampMillis({ toMillis: () => { throw new Error('invalid') } })).toBeNull()
 	expect(loginCodeTtlMs).toBe(10 * 60 * 1000)
+})
+
+test('login lockouts expire into a clean failed-attempt counter', () => {
+	const now = 1_000_000
+	expect(getLoginAttemptState(3, { toMillis: () => now + 1000 }, now)).toEqual({
+		failedLoginAttempts: 3,
+		lockoutRemainingMs: 1000,
+		shouldReset: false
+	})
+	expect(getLoginAttemptState(3, { toMillis: () => now - 1 }, now)).toEqual({
+		failedLoginAttempts: 0,
+		lockoutRemainingMs: 0,
+		shouldReset: true
+	})
+	expect(getLoginAttemptState(2, null, now)).toEqual({
+		failedLoginAttempts: 2,
+		lockoutRemainingMs: 0,
+		shouldReset: false
+	})
+	expect(getLoginAttemptState(3, { toMillis: () => Number.NaN }, now).shouldReset).toBe(true)
 })
