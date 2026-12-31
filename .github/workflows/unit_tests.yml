@@ -26,5 +26,5 @@ jobs:
 
       - name: Execute Unit tests
         run: |
-          bun install --frozen-lockfile
+          bun install --frozen-lockfile --ignore-scripts
           bun run test:unit
