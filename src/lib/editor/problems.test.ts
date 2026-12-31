@@ -18,8 +18,11 @@ describe('missing backticks', () => {
 			'// it\'s a map` in a comment\nconst a = "bitmap`"',
 			'map`\n.map\nmap`',
 			'map`\n  map`',
+			'map`f()map`',
+			'if (ready) /map`/.test(s)',
 			'const re = /map`/; f(`b`)',
-			'const text = `a map`; f(`b`)'
+			'const text = `a map`; f(`b`)',
+			'const text = `a ${ `map` } b`'
 		]) expect(check(code)).toEqual({ code, open: [] })
 	})
 

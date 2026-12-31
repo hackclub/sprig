@@ -28,8 +28,9 @@ export interface OpenTemplate {
 const swallowsCode = (content: string): boolean => {
 	const tag = content.match(tagEnd)
 	if (!tag) return false
-	if (tag.index! > 0 && /[\w$.]/.test(content[tag.index! - 1]!)) return false
-	let before = tag.index! - 1
+	const start = tag.index!
+	if (start > 0 && !/[\s,([=:{;]/.test(content[start - 1]!)) return false
+	let before = start - 1
 	while (before >= 0 && (content[before] === ' ' || content[before] === '\t')) before--
 	// "map" on a line of its own could also be a row of a map
 	return (before >= 0 && /[,([=:{;]/.test(content[before]!)) || /[;(),=]/.test(content)
@@ -60,10 +61,11 @@ export const closeTemplates = (code: string): { code: string, open: OpenTemplate
 	scanJs(code, token => {
 		if (token.kind !== 'backtick') return
 		const from = token.from + 1
+		const kind = code.slice(Math.max(0, from - 21), from - 1).match(kinds)?.[1]
+		if (!kind) return
 		let end = from
 		while (end < code.length && code[end] !== '`') end += code[end] === '\\' ? 2 : 1
-		const kind = code.slice(Math.max(0, from - 21), from - 1).match(kinds)?.[1]
-		if (!kind || (end < code.length && !swallowsCode(code.slice(from, end)))) return end + 1
+		if (end < code.length && !swallowsCode(code.slice(from, end))) return end + 1
 		const last = contentEnd(code, from, kind)
 		const lineLength = code.slice(from, last).indexOf('\n')
 		open.push({ from: code.lastIndexOf(kind, from - 1), to: lineLength < 0 ? last : from + lineLength, insertAt: last, kind })

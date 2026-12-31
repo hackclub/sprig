@@ -63,6 +63,14 @@ describe('writing details', () => {
 		expect(readDetails(result)).toEqual(details)
 	})
 
+	test('comment-like text in nested templates is not treated as a header', () => {
+		const code = 'const s = `x ${ `/*\n@title: T\n*/` } y`\nfoo()'
+		expect(readDetails(code)).toEqual({})
+		const result = write(code)
+		expect(result.startsWith('/*\n@title: Box Town\n')).toBe(true)
+		expect(result).toContain(code)
+	})
+
 	test('the code and other comments stay', () => {
 		expect(write('/* mine */\n/*\n@title: Old\n\nThanks to Kim\n*/\nfoo()')).toMatch(/\*\/\n\n\/\* mine \*\/\n\n\/\*\nThanks to Kim\n\*\/\nfoo\(\)$/)
 		expect(write(defaultExampleCode)).not.toContain('First time?')
@@ -134,6 +142,7 @@ test('PR description and code checks match auto-triage', () => {
 
 	expect(checkGameCodeForPublish('// window.location.reload()\n/* fetch("/x") */\nconst x = 1')).toEqual([])
 	expect(checkGameCodeForPublish('window.alert("hi"); fetch("/x")')[0]).toMatch(/window.*alert.*fetch/)
+	expect(checkGameCodeForPublish('const s = `a ${ `b // c` } d`; fetch("/x")')[0]).toMatch(/fetch/)
 	expect(checkGameCodeForPublish('a'.repeat(maxGameBytes + 1))[0]).toMatch(/2 MB/)
 	// Multi-byte characters count as their UTF-8 byte length, not their string length
 	expect(checkGameCodeForPublish('€'.repeat(Math.ceil(maxGameBytes / 3) + 1))[0]).toMatch(/2 MB/)
