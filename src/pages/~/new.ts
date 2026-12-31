@@ -95,6 +95,6 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 	const game = await makeGame('review-user', true, name, code)
 	const createdGame = await getGame(game.id)
 	if (!createdGame) return new Response(JSON.stringify({ error: 'Game creation failed' }), { status: 500 })
-	const redirectUrl = new URL(`/gallery/play/${game.id}`, SPRIG_BASE_URL).toString()
+	const redirectUrl = new URL(`/gallery/play/${game.id}?type=document`, SPRIG_BASE_URL).toString()
 	return redirect(redirectUrl, 302)
 }

@@ -420,9 +420,9 @@ def upload_code_and_play(game_name, code):
         if response.status_code == 302:
             redirect_url = response.headers.get('Location')
             if redirect_url:
-                # Extract the game ID from the redirect URL
-                game_id = redirect_url.split('/')[-1]
-                # Construct the gallery play URL with type=document
+                # Extract the game ID from the redirect path, preserving document mode.
+                parsed_redirect = urllib.parse.urlparse(redirect_url)
+                game_id = parsed_redirect.path.rstrip('/').split('/')[-1]
                 gallery_url = f"{SPRIG_BASE_URL}/gallery/play/{game_id}?type=document"
                 print(f"Opening game at {gallery_url}")
                 webbrowser.get("chrome").open(gallery_url)

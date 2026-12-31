@@ -10,6 +10,7 @@ import { javascript } from '@codemirror/lang-javascript'
 import SearchBox from '../../components/search-box'
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, runScopeHandlers } from '@codemirror/view'
 import { cursorInfo, theme } from '../state'
+import { isOversizedSource } from '../utils/github-raw'
 import { sprigCompletions, sprigHover } from './completions'
 import { foldMarker, suggestionIcon } from './icons'
 import { indentGuides } from './indent-guides'
@@ -129,6 +130,7 @@ export function createEditorState(initialCode: string, onDocChange = () => { }, 
 	return EditorState.create({
 		doc: initialCode,
 		extensions: [
+			EditorState.changeFilter.of((transaction) => !isOversizedSource(transaction.newDoc.toString())),
 			initialExtensions(onDocChange, onRunShortcut, yCollab)
 		]
 	})

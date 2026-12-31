@@ -17,6 +17,9 @@ export const normalizeSprigRawUrl = (value: string | null): string | null => {
 
 export const maxSprigSourceBytes = 2 * 1024 * 1024
 
+export const isOversizedSource = (text: string, maxBytes = maxSprigSourceBytes): boolean =>
+	text.length > maxBytes || new TextEncoder().encode(text).byteLength > maxBytes
+
 /** Reads at most maxBytes, cancelling the response instead of buffering an unbounded body. */
 export const readTextWithLimit = async (response: Response, maxBytes = maxSprigSourceBytes): Promise<string | null> => {
 	const declared = Number(response.headers.get('content-length'))

@@ -3,12 +3,12 @@ import { hasSafeImageDimensions, maxThumbnailBytes, maxThumbnailPixels } from '.
 import sharp from 'sharp'
 import { dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import metrics from '../../metrics'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
-const DEFAULT_FALLBACK_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIABQABNjN9GQAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAA0lEQVQI12P4z8BQDwAEgAF/QualzQAAAABJRU5ErkJggg=='
+export const DEFAULT_FALLBACK_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIABQABNjN9GQAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAA0lEQVQI12P4z8BQDwAEgAF/QualzQAAAABJRU5ErkJggg=='
 
 type BunRuntime = {
 	file: (path: string) => {
@@ -35,11 +35,15 @@ const readTextFile = async (filePath: string) => {
 
 const readPngBase64File = async (filePath: string) => {
 	try {
+		const info = await stat(filePath)
+		if (info.size > maxThumbnailBytes) return null
 		const bytes = bun ? Buffer.from(await bun.file(filePath).arrayBuffer()) : await readFile(filePath)
 		if (bytes.byteLength > maxThumbnailBytes) return null
-		const image = sharp(bytes, { limitInputPixels: maxThumbnailPixels, pages: 1 })
-		const { width = 0, height = 0 } = await image.metadata()
-		if (!hasSafeImageDimensions(width, height)) return null
+		const image = sharp(bytes, { limitInputPixels: maxThumbnailPixels, pages: 1, failOn: 'error' })
+		const { width = 0, height = 0, format } = await image.metadata()
+		// Check the actual format before asking libvips to decode pixels. In particular,
+		// an SVG or HEIF file renamed to .png must never reach those native decoders.
+		if (!['png', 'jpeg', 'webp', 'gif'].includes(format ?? '') || !hasSafeImageDimensions(width, height)) return null
 		const png = await image.png().toBuffer()
 		return png.byteLength <= maxThumbnailBytes * 1.4 ? png.toString('base64') : null
 	} catch {

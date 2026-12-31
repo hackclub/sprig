@@ -4,6 +4,7 @@ import type { Room } from '../room'
 import { applyChanges, deltaToEdits } from './room-edits'
 import { shareUndo } from './room-undo'
 import { rangeOf } from './templates'
+import { isOversizedSource } from '../utils/github-raw'
 
 const colorCount = 6
 
@@ -131,8 +132,21 @@ export const connectRoom = (editor: monacoEditor.IStandaloneCodeEditor, model: m
 	const { text, undoManager } = room
 	const origin = {}
 	let applyingRemote = false
+	let disconnected = false
+	const disconnectOversized = () => {
+		if (disconnected) return
+		disconnected = true
+		applyingRemote = true
+		model.setValue('')
+		applyingRemote = false
+		queueMicrotask(() => room.leave())
+	}
 	// Normally the model is created from the room, but keep them aligned if a caller wasn't
 	const shared = text.toString()
+	if (isOversizedSource(shared)) {
+		disconnectOversized()
+		return { dispose() { disconnected = true } }
+	}
 	if (model.getValue() !== shared) {
 		applyingRemote = true
 		model.setValue(shared)
@@ -141,7 +155,11 @@ export const connectRoom = (editor: monacoEditor.IStandaloneCodeEditor, model: m
 	undoManager.addTrackedOrigin(origin)
 
 	const onRoomChange = (event: Y.YTextEvent, transaction: Y.Transaction) => {
-		if (transaction.origin === origin) return
+		if (disconnected || transaction.origin === origin) return
+		if (isOversizedSource(text.toString())) {
+			disconnectOversized()
+			return
+		}
 		const edits = deltaToEdits(event.delta)
 		applyingRemote = true
 		model.applyEdits(edits.map(edit => ({ range: rangeOf(model, edit), text: edit.text })))
@@ -156,7 +174,14 @@ export const connectRoom = (editor: monacoEditor.IStandaloneCodeEditor, model: m
 	text.observe(onRoomChange)
 
 	const disposables = [
-		model.onDidChangeContent(({ changes }) => { if (!applyingRemote) applyChanges(text, changes, origin) }),
+		model.onDidChangeContent(({ changes }) => {
+			if (disconnected || applyingRemote) return
+			if (isOversizedSource(model.getValue())) {
+				disconnectOversized()
+				return
+			}
+			applyChanges(text, changes, origin)
+		}),
 		// Monaco's own undo would also undo what other people wrote
 		editor.addAction({
 			id: 'sprig.undo',

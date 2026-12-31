@@ -91,7 +91,14 @@ const useRoom = ({ roomState, persistenceState, initialCode }: CodeEditorProps, 
 
 export default function CodeEditorPane(props: CodeEditorProps) {
 	const code = useRef(props.initialCode)
-	const sourceTooLarge = new TextEncoder().encode(code.current).byteLength > maxSprigSourceBytes
+	const [liveSourceTooLarge, setLiveSourceTooLarge] = useState(false)
+	const sourceTooLarge = new TextEncoder().encode(props.initialCode).byteLength > maxSprigSourceBytes || liveSourceTooLarge
+	const updateSource = (next: string): boolean => {
+		code.current = next
+		const tooLarge = new TextEncoder().encode(next).byteLength > maxSprigSourceBytes
+		setLiveSourceTooLarge(tooLarge)
+		return tooLarge
+	}
 	const room = useRoom(props, sourceTooLarge)
 	const [loaded, setLoaded] = useState<{ engine: EditorEngine, Engine: ComponentType<EngineProps> }>()
 	const [failed, setFailed] = useState(false)
@@ -123,7 +130,7 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 			// Switching editors carries over whatever is in the current one
 			const current = codeEditor.peek()
 			if (current) {
-				code.current = current.getCode()
+				updateSource(current.getCode())
 				selection.current = current.getSelection()
 				restoreFocus.current = !!container.current?.contains(document.activeElement)
 			}
@@ -149,6 +156,23 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 		return () => { cancelled = true }
 	}, [engine, sourceTooLarge])
 
+	const handleChange = () => {
+		const next = codeEditor.peek()?.getCode() ?? code.current
+		if (updateSource(next)) {
+			codeEditor.value = null
+			return
+		}
+		props.onChange()
+	}
+	const handleReady = (editor: CodeEditor) => {
+		if (updateSource(editor.getCode())) {
+			codeEditor.value = null
+			return
+		}
+		setReady(true)
+		props.onReady(editor)
+	}
+
 	const unavailable = failed || sourceTooLarge
 	return (
 		<div ref={container} class={`${styles.container} ${props.class ?? ''}`}>
@@ -160,12 +184,9 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 					restoreFocus={restoreFocus.current}
 					room={room ?? undefined}
 					commands={props.commands}
-					onChange={props.onChange}
+					onChange={handleChange}
 					onRun={props.onRun}
-					onReady={editor => {
-						setReady(true)
-						props.onReady(editor)
-					}}
+					onReady={handleReady}
 				/>
 			)}
 			{fallbackNotice === 'lag' && ready && loaded?.engine === 'codemirror' && (

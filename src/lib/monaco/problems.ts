@@ -5,7 +5,7 @@ import { errorLog, type NormalizedError, problems } from '../state'
 import { isSyntaxProblem, isUsefulProblem, type NameProblem } from './name-problems'
 import { parseModel } from './parse'
 import { languageService } from './worker'
-import { maxSprigSourceBytes } from '../utils/github-raw'
+import { isOversizedSource } from '../utils/github-raw'
 
 const lintDelay = 400
 
@@ -74,7 +74,7 @@ export const showProblems = (model: editor.ITextModel): IDisposable => {
 		const version = model.getVersionId()
 		const isCurrent = () => !model.isDisposed() && model.getVersionId() === version
 		const source = model.getValue()
-		if (new TextEncoder().encode(source).byteLength > maxSprigSourceBytes) {
+		if (isOversizedSource(source)) {
 			editor.setModelMarkers(model, 'sprig', [markerAt(model, 0, 1, MarkerSeverity.Error, 'This game is too large to check (maximum 2 MB).')])
 			return
 		}

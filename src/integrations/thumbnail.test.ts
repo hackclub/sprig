@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { generateImageJson } from './thumbnail'
+import { DEFAULT_FALLBACK_PNG_BASE64, generateImageJson } from './thumbnail'
 
 test('thumbnail generation never executes game source', async () => {
 	const directory = await mkdtemp(join(tmpdir(), 'sprig-thumbnail-'))
@@ -19,6 +19,23 @@ test('thumbnail generation never executes game source', async () => {
 		expect(thumbnail.kind).toBe('png')
 		expect(thumbnail.data.length).toBeGreaterThan(0)
 		await expect(readFile(marker, 'utf8')).rejects.toThrow()
+	} finally {
+		await rm(directory, { recursive: true, force: true })
+	}
+})
+
+test('disguised SVG and oversized inputs fall back without decoding', async () => {
+	const directory = await mkdtemp(join(tmpdir(), 'sprig-thumbnail-'))
+	const imagePath = join(directory, 'game.png')
+	const outputPath = join(directory, 'game.json')
+	try {
+		await writeFile(imagePath, '<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="100000"><script>alert(1)</script></svg>')
+		await generateImageJson({ name: 'game', imagePath, outputPath })
+		expect(JSON.parse(await readFile(outputPath, 'utf8')).data).toBe(DEFAULT_FALLBACK_PNG_BASE64)
+
+		await writeFile(imagePath, Buffer.alloc(5 * 1024 * 1024 + 1))
+		await generateImageJson({ name: 'game', imagePath, outputPath })
+		expect(JSON.parse(await readFile(outputPath, 'utf8')).data).toBe(DEFAULT_FALLBACK_PNG_BASE64)
 	} finally {
 		await rm(directory, { recursive: true, force: true })
 	}

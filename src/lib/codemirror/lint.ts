@@ -7,6 +7,7 @@ import { inputKeyProblems } from '../editor/input-keys'
 import { closeTemplates, openTemplateMessage } from '../editor/open-templates'
 import type { SyntaxProblem } from '../engine/syntax-check'
 import { type NormalizedError, type Problem, problems } from '../state'
+import { isOversizedSource } from '../utils/github-raw'
 
 export const setRuntimeErrors = StateEffect.define<NormalizedError[]>()
 
@@ -72,9 +73,17 @@ export const sprigLint = [
 	lintGutter(),
 	linter(async view => {
 		const { state } = view
+		const source = state.doc.toString()
+		if (isOversizedSource(source)) return [{
+			from: 0,
+			to: Math.min(1, state.doc.length),
+			severity: 'error' as const,
+			source: 'sprig',
+			message: 'This game is too large to check (maximum 2 MB).'
+		}]
 		// Babel is by far the biggest thing the editor needs, so it loads after everything else
 		const { checkSyntax } = await import('../engine/syntax-check')
-		const { code, open } = closeTemplates(state.doc.toString())
+		const { code, open } = closeTemplates(source)
 		const problem = checkSyntax(code)
 		return [
 			...open.map(template => ({ from: template.from, to: template.to, severity: 'error' as const, source: 'syntax', message: openTemplateMessage(template) })),

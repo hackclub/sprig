@@ -2,17 +2,9 @@ import type { APIRoute } from "astro"
 import { getFullSession } from '../../lib/game-saving/account'
 import { isSameOriginRequest } from '../../lib/utils/request'
 import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
+import { createRateLimiter } from '../../lib/utils/rate-limit'
 
-const reportWindowMs = 60 * 60 * 1000
-const maxReportsPerWindow = 20
-let reportWindow = { startedAt: 0, count: 0 }
-
-const allowReport = (): boolean => {
-	const now = Date.now()
-	if (now - reportWindow.startedAt > reportWindowMs) reportWindow = { startedAt: now, count: 0 }
-	reportWindow.count++
-	return reportWindow.count <= maxReportsPerWindow
-}
+const reportLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 })
 
 const textField = (value: unknown, maxLength: number): value is string =>
 	typeof value === 'string' && value.length <= maxLength
@@ -21,7 +13,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	const session = await getFullSession(cookies)
 	if (!session) return new Response('Unauthorized', { status: 401 })
-	if (!allowReport()) return new Response('Too many bug reports. Try again later.', { status: 429 })
 
 	let payload: Record<string, unknown>
 	try {
@@ -34,6 +25,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	} catch (error) {
 		return new Response(error instanceof Error ? error.message : 'Invalid report', { status: 400 })
 	}
+	if (!reportLimiter.allow(session.user.id)) return new Response('Too many bug reports. Try again later.', { status: 429 })
 
 	const AIRTABLE_PAT = process.env.AIRTABLE_TOKEN
 	const AIRTABLE_BASE = process.env.STUCK_AIRTABLE_BASE
