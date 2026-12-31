@@ -3,6 +3,7 @@ import type { Awareness } from 'y-protocols/awareness'
 import { WebrtcProvider } from 'y-webrtc'
 import * as Y from 'yjs'
 import { roomSeedUpdate } from './room-seed'
+import { isOversizedSource } from './utils/github-raw'
 import { ConnectionStatus, type PersistenceState, PersistenceStateKind, type RoomParticipant, type RoomState } from './state'
 
 /** The shared document of a room, which any code editor can be connected to */
@@ -64,6 +65,13 @@ export const joinRoom = async ({ roomState, persistenceState, initialCode, onFir
 	// Editors count a line break as one character, so positions would be off with Windows ones
 	if (text.length === 0) Y.applyUpdate(doc, await roomSeedUpdate(roomState.value.roomId, initialCode.replaceAll('\r\n', '\n')))
 	const code = text.toString()
+	if (isOversizedSource(code)) {
+		// A synced room document is remote-controlled data; refuse oversized docs before editors parse them.
+		provider.destroy()
+		doc.destroy()
+		roomState.value = { ...roomState.value, connectionStatus: ConnectionStatus.DISCONNECTED }
+		throw new Error('Room document is too large')
+	}
 	doc.transact(() => {
 		for (let i = code.lastIndexOf('\r'); i !== -1; i = i === 0 ? -1 : code.lastIndexOf('\r', i - 1)) text.delete(i, 1)
 	})

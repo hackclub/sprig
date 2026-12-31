@@ -36,6 +36,7 @@ export const GET: APIRoute = async ({ request, cookies, redirect }) => {
 	if (remixId) {
 		const foundGame = getGalleryGames().find((game) => game.filename === remixId)
 		if (foundGame) {
+			if (!/^[A-Za-z0-9_-]+$/.test(remixId)) return new Response('Game not found', { status: 404 })
 			const gameContentPath = path.resolve(`./games/${remixId}.js`)
 			try {
 				code = fs.readFileSync(gameContentPath).toString()

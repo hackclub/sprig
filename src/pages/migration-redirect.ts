@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro'
+import { isSameOriginRequest } from '../lib/utils/request'
 
 /** JSON is data, not executable script; escaping < also prevents </script> breakouts. */
 export const serializeInlineJson = (value: unknown): string => (JSON.stringify(value) ?? 'null')
@@ -19,13 +20,20 @@ export const safeMigrationRedirect = (value: string | null, base: string): strin
 	}
 }
 
+const maxPuzzleLabBytes = 2 * 1024 * 1024
+
 export const POST: APIRoute = async ({ request }) => {
+	// This endpoint plants data that /migrate later offers to upload to the user's
+	// account, so a cross-site form must not be able to set it.
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
+
 	let puzzleLab: string
 	let redirect: string | null
 	try {
 		const body = await request.formData()
 		const lab = body.get('puzzle-lab')
 		if (typeof lab !== 'string') throw 'Invalid puzzle lab'
+		if (new TextEncoder().encode(lab).byteLength > maxPuzzleLabBytes) throw 'Puzzle lab data is too large'
 		puzzleLab = lab
 		const target = body.get('redirect')
 		if (typeof target !== 'string' && target !== null) throw 'Invalid redirect'

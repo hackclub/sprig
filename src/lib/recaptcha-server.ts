@@ -19,6 +19,12 @@ interface CaptchaAssessment {
 	name: string
 }
 
+/** Only tokens minted for these hostnames may be redeemed. */
+const allowedHostnames = (process.env.RECAPTCHA_ALLOWED_HOSTNAMES ?? 'sprig.hackclub.com,editor.sprig.hackclub.com,localhost,127.0.0.1')
+	.split(',')
+	.map(host => host.trim().toLowerCase().replace(/\.$/, ''))
+	.filter(Boolean)
+
 /** Server-only reCAPTCHA assessment; the API key must never enter a browser bundle. */
 export const assessCaptcha = async (token: string, expectedAction: string): Promise<number> => {
 	const res = await fetch(`https://recaptchaenterprise.googleapis.com/v1/projects/spriggety-sprig/assessments?key=${process.env.RECAPTCHA_API_KEY}`, {
@@ -37,9 +43,11 @@ export const assessCaptcha = async (token: string, expectedAction: string): Prom
 	if (!res.ok) throw new Error(`Failed to get captcha score (${res.status})`)
 
 	const assessment: CaptchaAssessment = await res.json()
-	if (!assessment.tokenProperties.valid) throw new Error('Invalid captcha token')
-	if (assessment.event.expectedAction !== expectedAction) throw new Error('Invalid captcha action')
-	if (assessment.event.siteKey !== recaptchaKeyId) throw new Error('Invalid captcha key')
+	if (!assessment.tokenProperties?.valid) throw new Error('Invalid captcha token')
+	const hostname = String(assessment.tokenProperties.hostname ?? '').toLowerCase().replace(/\.$/, '')
+	if (!allowedHostnames.includes(hostname)) throw new Error('Captcha token was not issued for this site')
+	if (assessment.event?.expectedAction !== expectedAction) throw new Error('Invalid captcha action')
+	if (assessment.event?.siteKey !== recaptchaKeyId) throw new Error('Invalid captcha key')
 
 	return assessment.riskAnalysis.score
 }

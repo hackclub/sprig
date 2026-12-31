@@ -6,12 +6,15 @@ import "./chat-syntax.css";
 import { type Signal, useSignal } from "@preact/signals";
 import { RiChatDeleteLine } from "react-icons/ri";
 import MarkdownIt from "markdown-it";
+import DOMPurify from "dompurify";
 import { nanoid } from "nanoid";
 import { useState, useEffect } from "preact/hooks";
 import { sha256Hash } from "../../lib/utils/hash";
 import { PersistenceStateKind } from "../../lib/state";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+// LLM responses and localStorage are untrusted: sanitize the rendered HTML too.
+const renderChatHtml = (content: string): string => DOMPurify.sanitize(md.render(content), { ADD_ATTR: ["target", "rel"] });
 
 interface ChatProps {
 	persistenceState: Signal<PersistenceState>;
@@ -162,7 +165,7 @@ Answer the questions that follow based on this unless new code is provided.`;
 								: styles.messageBot
 								}`}
 							dangerouslySetInnerHTML={{
-								__html: md.render(message.content),
+								__html: renderChatHtml(message.content),
 							}}
 						></div>
 					))}

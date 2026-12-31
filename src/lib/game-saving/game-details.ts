@@ -58,7 +58,7 @@ const unsupportedBrowserApis = [
 	{ name: 'alert', pattern: /\balert\s*(?:\?\.)?\(/i },
 	{ name: 'fetch', pattern: /\bfetch\s*(?:\?\.)?\(/i }
 ]
-const forbiddenIdentifiers = new Set(['document', 'window', 'alert', 'fetch', 'globalThis', 'self', 'top', 'parent'])
+const forbiddenIdentifiers = new Set(['document', 'window', 'alert', 'fetch', 'globalThis', 'self', 'top', 'parent', 'Function', 'eval'])
 
 const decodeUnicodeEscapes = (code: string): string => code
 	.replace(/\\u\{([0-9a-fA-F]+)\}/g, (match, hex: string) => {
@@ -148,8 +148,14 @@ export const checkGameCodeForPublish = (code: string): string[] => {
 	const bytes = code.length > maxGameBytes ? code.length : new TextEncoder().encode(code).byteLength
 	if (bytes > maxGameBytes) {
 		issues.push(`Your game is ${(bytes / 1024 / 1024).toFixed(2)} MB. Auto-review caps game files at 2 MB.`)
+		return issues
 	}
 	const analysis = analyzeJs(code)
+	if (!analysis.ok) {
+		// Fail closed: if the parser cannot analyze the code, do not guess with regexes.
+		issues.push('Auto-review could not analyze your code. Check for syntax errors and try again.')
+		return issues
+	}
 	const stripped = decodeUnicodeEscapes(stripJsComments(code, analysis))
 	const found = new Set(unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name))
 	for (const identifier of analysis.identifiers) {

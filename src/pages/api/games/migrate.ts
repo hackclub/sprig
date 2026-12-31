@@ -4,8 +4,10 @@ import { firestore, getOrCreateUserForPartialSessionEmail, getSession, makeOrUpd
 import { isValidEmail } from '../../../lib/game-saving/email'
 import { assessCaptcha } from '../../../lib/recaptcha-server'
 import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
+import { isSameOriginRequest } from '../../../lib/utils/request'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	let partialSessionEmail: string | null
 	let recaptchaToken: string | undefined
 	let games: { name: string, code: string }[]

@@ -8,11 +8,13 @@ import {
 import { updateEmailListLastModifiedTime } from "../../../lib/game-saving/email";
 import { Timestamp } from "firebase-admin/firestore";
 import type { RoomParticipant } from "../../../lib/state";
+import { isSameOriginRequest } from "../../../lib/utils/request";
 
 /* This route is used to start saving a game. The way this is done is update some fields on the database,
 and another service will listen to these changes and start savin the game code to the db by connecting
 to the yjs room */
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response("Cross-origin request blocked", { status: 403 });
 	let gameId: string;
 	let tutorialName: string | undefined;
 	let roomParticipants: RoomParticipant[]

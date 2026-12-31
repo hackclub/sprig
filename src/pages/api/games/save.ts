@@ -3,8 +3,10 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { getGame, getSession, setDocument, updateDocument } from '../../../lib/game-saving/account'
 import { canEditGame } from '../../../lib/game-saving/auth'
 import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
+import { isSameOriginRequest } from '../../../lib/utils/request'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	let code: string
 	let gameId: string
 	let tutorialName: string | undefined

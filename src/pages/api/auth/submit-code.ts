@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 import { Timestamp } from 'firebase-admin/firestore'
-import { findDocument, getSession, getUserByEmail, makeOrUpdateSession, updateDocument } from '../../../lib/game-saving/account'
+import { findDocument, firestore, getSession, getUserByEmail, makeOrUpdateSession, updateDocument } from '../../../lib/game-saving/account'
 import { DevEmail } from '../../../lib/game-saving/auth-helper'
 import { getLoginAttemptState, isLoginCodeExpired } from '../../../lib/game-saving/auth'
 import { isValidEmail } from '../../../lib/game-saving/email'
@@ -84,24 +84,33 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	if (codeDocument && !validCode) await codeDocument.ref.delete()
 
 	if (!validCode) {
-		const newFailedAttempts = attemptState.failedLoginAttempts + 1
 		const maxAttempts = positiveInteger(process.env.MAX_ATTEMPTS, 3)
-		if (newFailedAttempts >= maxAttempts) {
-			const lockoutDurationMs = positiveInteger(
-				process.env.PUBLIC_LOCKOUT_DURATION_MS ?? process.env.LOCKOUT_DURATION_MS,
-				900000
-			)
-			await updateDocument('users', user.id, {
-				failedLoginAttempts: newFailedAttempts,
-				lockoutUntil: Timestamp.fromMillis(nowMillis + lockoutDurationMs)
-			})
-			return new Response(
-				`Too many attempts. Account locked for ${lockoutDurationMs / 60000} minutes.`,
-				{ status: 429 }
-			)
+		const lockoutDurationMs = positiveInteger(
+			process.env.PUBLIC_LOCKOUT_DURATION_MS ?? process.env.LOCKOUT_DURATION_MS,
+			900000
+		)
+		// Increment inside a transaction so concurrent failures cannot under-count.
+		const outcome = await firestore.runTransaction(async (tx): Promise<{ locked: boolean; remainingMs: number }> => {
+			const ref = firestore.collection('users').doc(user.id)
+			const snap = await tx.get(ref)
+			const data = snap.data() ?? {}
+			const current = getLoginAttemptState(data.failedLoginAttempts, data.lockoutUntil, nowMillis)
+			if (current.lockoutRemainingMs > 0) return { locked: true, remainingMs: current.lockoutRemainingMs }
+			const attempts = current.failedLoginAttempts + 1
+			if (attempts >= maxAttempts) {
+				tx.update(ref, {
+					failedLoginAttempts: attempts,
+					lockoutUntil: Timestamp.fromMillis(nowMillis + lockoutDurationMs)
+				})
+				return { locked: true, remainingMs: lockoutDurationMs }
+			}
+			tx.update(ref, { failedLoginAttempts: attempts, lockoutUntil: null })
+			return { locked: false, remainingMs: 0 }
+		})
+		if (outcome.locked) {
+			const minutes = Math.ceil(outcome.remainingMs / 60000)
+			return new Response(`Too many attempts. Account locked for ${minutes} minute(s).`, { status: 429 })
 		}
-
-		await updateDocument('users', user.id, { failedLoginAttempts: newFailedAttempts, lockoutUntil: null })
 		return new Response('Invalid login code', { status: 401 })
 	}
 

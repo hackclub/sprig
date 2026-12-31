@@ -608,7 +608,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					}
 				}
 
-				const latestCommitSha = await fetchLatestCommitSha(credential, "hackclub", "sprig", "main");
+				let latestCommitSha = await fetchLatestCommitSha(credential, "hackclub", "sprig", "main");
 				if (!latestCommitSha) {
 					trackFailure("github_publish.failure.commit_sha");
 					throw new Error("Failed to fetch the latest commit SHA.");
@@ -622,6 +622,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						console.warn("Branch creation returned 404, repository may still be provisioning. Retrying after delay...");
 						await delay(3000);
 						try {
+							latestCommitSha = await fetchLatestCommitSha(credential, "hackclub", "sprig", "main");
 							await createBranch(credential, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
 						} catch (retryError) {
 							trackFailure("github_publish.failure.branch");

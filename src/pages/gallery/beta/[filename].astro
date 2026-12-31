@@ -16,6 +16,7 @@ import Navbar from "../../../components/navbar-main";
 const session = await getSession(Astro.cookies)
 
 const filename = Astro.params.filename ?? ''
+if (!/^[A-Za-z0-9_-]+$/.test(filename)) return Astro.redirect('/404', 302)
 const gameContentPath = path.resolve(`./games/${filename}.js`)
 let code: string
 try {

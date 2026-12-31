@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro'
 import {  deleteDocument, getFullSession, getGame } from '../../../lib/game-saving/account'
+import { isSameOriginRequest } from '../../../lib/utils/request'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	let gameId: string
 	try {
 		const body = await request.json()

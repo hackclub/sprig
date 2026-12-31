@@ -2,8 +2,10 @@ import type { APIRoute } from 'astro'
 import { Timestamp } from 'firebase-admin/firestore'
 import { getGame, getSession, updateDocument } from '../../../lib/game-saving/account'
 import { canEditGame } from '../../../lib/game-saving/auth'
+import { isSameOriginRequest } from '../../../lib/utils/request'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	let gameId: string
 	let newName: string
 	try {

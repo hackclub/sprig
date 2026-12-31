@@ -1,6 +1,19 @@
 import { Thumbnail } from '../lib/thumbnail'
 import { hasSafeImageDimensions, maxThumbnailBytes, maxThumbnailPixels } from '../lib/utils/image'
 import sharp from 'sharp'
+
+// Only PNG, JPEG, WebP and GIF are accepted below. Disable unrelated native decoders
+// before any PR-supplied image reaches libvips.
+sharp.block({ operation: [
+	'VipsForeignLoadHeifFile', 'VipsForeignLoadHeifBuffer',
+	'VipsForeignLoadSvgFile', 'VipsForeignLoadSvgBuffer',
+	'VipsForeignLoadTiffFile', 'VipsForeignLoadTiffBuffer',
+	'VipsForeignLoadVips', 'VipsForeignLoadVipsFile',
+	'VipsForeignLoadPdfFile', 'VipsForeignLoadPdfBuffer',
+	'VipsForeignLoadMagickFile', 'VipsForeignLoadMagickBuffer',
+	'VipsForeignLoadMagick7File', 'VipsForeignLoadMagick7Buffer'
+] })
+
 import { dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'

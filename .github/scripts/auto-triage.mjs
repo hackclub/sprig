@@ -386,7 +386,7 @@ async function validateSubmission({ pullRequest, pullFiles, workspace, reviewBas
 		similarity = result.similarity;
 		content = result.content ?? null;
 
-		rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${pullRequest.head.sha}/${gameFile.filename}`;
+		rawUrl = `https://raw.githubusercontent.com/${mdUrlPath(owner)}/${mdUrlPath(repo)}/${pullRequest.head.sha}/${mdUrlPath(gameFile.filename)}`;
 		
 		const buildReviewUrl = (base) => {
 			const u = new URL(base);
@@ -636,6 +636,11 @@ async function applyLabels(result) {
 	}
 }
 
+// PR-controlled values must not break out of markdown links or code spans in bot comments.
+const mdCode = (value) => String(value ?? "").replace(/`/g, "'");
+const mdUrlPath = (value) => String(value ?? "").split("/").map(encodeURIComponent).join("/");
+const mdLinkTarget = (value) => encodeURI(String(value ?? "")).replace(/[()\s]/g, "");
+
 function buildComment(result) {
 	const status = result.ok ? "✅ Auto Review: Verified" : "❌ Auto Review: Needs Fixes";
 	const metadata = result.metadata ?? {};
@@ -686,8 +691,8 @@ function buildComment(result) {
 	}
 
 	const headRepo = pullRequest.head.repo?.full_name ?? `${owner}/${repo}`;
-	const headRef = pullRequest.head.ref;
-	const editUrl = `https://github.com/${headRepo}/edit/${headRef}/${result.gameFile ?? ""}`;
+	const headRef = mdUrlPath(pullRequest.head.ref);
+	const editUrl = `https://github.com/${mdUrlPath(headRepo)}/edit/${headRef}/${mdUrlPath(result.gameFile ?? "")}`;
 
 	const failedChecks = result.checks.filter((c) => !c.ok);
 
@@ -740,12 +745,12 @@ function buildComment(result) {
 	if (result.playUrl) links.push(`- [Play in Sprig Editor](${result.playUrl})`);
 	if (result.gameFile) links.push(`- [Edit Game File](${editUrl})`);
 	if (result.similarity?.match) {
-		const similarName = result.similarity.match.replace(/^games\//, "").replace(/\.js$/, "");
+		const similarName = mdUrlPath(result.similarity.match.replace(/^games\//, "").replace(/\.js$/, ""));
 		links.push(`- [Play Similar Game (Gallery)](https://sprig.hackclub.com/gallery/${similarName})`);
 	}
 	if (result.rawUrl) links.push(`- [View Raw](${result.rawUrl})`);
 	if (result.screenshotUrl) links.push(`- [View Screenshot](${result.screenshotUrl})`);
-	links.push(`- [PR Files](${pullRequest.html_url}/files)`);
+	links.push(`- [PR Files](${mdLinkTarget(pullRequest.html_url)}/files)`);
 
 	const warningLines = result.warnings.length
 		? ["", "#### Review Flags", ...result.warnings.map((warning) => `- ⚠️ ${warning}`)]
@@ -757,10 +762,10 @@ function buildComment(result) {
 ${result.ok ? "All automated checks passed! Your game is ready for a reviewer to playtest." : "Thanks for submitting! There are just a few quick fixes needed before we can playtest your game."}
 
 #### Submission
-- Game: ${metadata.title ? `\`${metadata.title}\`` : "unknown"}
-- Author: ${metadata.author ? `\`${metadata.author}\`` : "unknown"}
-- File: ${result.gameFile ? `\`${result.gameFile}\`` : "not found"}
-- Similarity: ${formatPercent(result.similarity.score)}${result.similarity.match ? ` against \`${result.similarity.match}\`` : ""}
+- Game: ${metadata.title ? `\`${mdCode(metadata.title)}\`` : "unknown"}
+- Author: ${metadata.author ? `\`${mdCode(metadata.author)}\`` : "unknown"}
+- File: ${result.gameFile ? `\`${mdCode(result.gameFile)}\`` : "not found"}
+- Similarity: ${formatPercent(result.similarity.score)}${result.similarity.match ? ` against \`${mdCode(result.similarity.match)}\`` : ""}
 
 #### Links
 ${links.join("\n")}

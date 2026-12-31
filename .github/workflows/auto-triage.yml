@@ -34,14 +34,14 @@ jobs:
             # untrusted data. Never checkout, import, or execute PR-head code:
             # doing so could let attacker-controlled code use the job token.
             - name: Checkout trusted automation
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
               with:
                   ref: ${{ github.ref }}
                   path: automation
                   persist-credentials: false
 
             - name: Setup Bun for trusted automation dependencies
-              uses: oven-sh/setup-bun@v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
             - name: Install trusted automation dependencies
               run: bun install --frozen-lockfile --ignore-scripts

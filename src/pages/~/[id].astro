@@ -13,9 +13,11 @@ import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
 
 const session = await getSession(Astro.cookies)
 if (!session) {
-	console.log("No session found, redirecting to login");
 	return Astro.redirect(`/login?to=${Astro.request.url}`, 302)
 }
+
+// Protected game source must never be cached by shared caches.
+Astro.response.headers.set('Cache-Control', 'no-store')
 
 let persistenceState;
 let isMobile;
