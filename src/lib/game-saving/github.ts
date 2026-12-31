@@ -1,3 +1,5 @@
+import { githubProxyUrl, withoutCredentials } from './github-transport'
+
 export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class GitHubApiError extends Error {
@@ -34,7 +36,8 @@ async function fetchWithRetry(
 
 	for (let attempt = 0; attempt < retries; attempt++) {
 		try {
-			const response = await fetch(url, options);
+			const browser = typeof window !== 'undefined'
+			const response = await fetch(browser ? githubProxyUrl(url) : url, browser ? withoutCredentials(options) : options);
 			if (response.ok) return response;
 
 			lastResponse = response;
@@ -97,6 +100,7 @@ function getJsonHeaders(accessToken?: string): HeadersInit {
 export async function fetchGitHubAccessToken(
 	code: string
 ): Promise<string | null> {
+	if (typeof window !== 'undefined') throw new Error('GitHub token exchange is server-only')
 	try {
 		const response = await fetch(
 			`https://github.com/login/oauth/access_token`,
@@ -147,23 +151,6 @@ export async function validateGitHubToken(
 	});
 
 	return response.ok; // Return true if the token is valid, otherwise false
-}
-
-// Revokes the provided GitHub access token by removing it from the user's authorized applications.
-export async function revokeGitHubToken(accessToken: string): Promise<void> {
-	const response = await fetchWithRetry(
-		`https://github.com/settings/connections/applications/${
-			import.meta.env.PUBLIC_GITHUB_CLIENT_ID
-		}`,
-		{
-			method: "DELETE",
-			headers: getAuthHeaders(accessToken),
-		}
-	);
-
-	if (!response.ok) {
-		await handleResponse(response); // Handle error if token revocation fails
-	}
 }
 
 // Forks a specified repository on GitHub using the provided access token.

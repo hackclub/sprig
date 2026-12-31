@@ -1,0 +1,27 @@
+export const githubApiOrigin = 'https://api.github.com'
+
+/** Only GitHub's API origin is allowed through the credentialed server proxy. */
+export const normalizeGithubApiUrl = (value: string): string | null => {
+	try {
+		const url = new URL(value)
+		if (url.origin !== githubApiOrigin || url.username || url.password || url.port) return null
+		url.hash = ''
+		return url.toString()
+	} catch {
+		return null
+	}
+}
+
+export const githubProxyUrl = (value: string): string => {
+	const url = normalizeGithubApiUrl(value)
+	if (!url) throw new Error('Unsupported GitHub API URL')
+	return `/api/github?url=${encodeURIComponent(url)}`
+}
+
+/** Browser requests carry no credential; the server adds its HttpOnly cookie's token. */
+export const withoutCredentials = (options: RequestInit): RequestInit => {
+	const headers = new Headers(options.headers)
+	headers.delete('Authorization')
+	headers.delete('Cookie')
+	return { ...options, headers }
+}

@@ -1,4 +1,5 @@
 import { type Signal, useSignal, useSignalEffect } from "@preact/signals";
+import { useRef } from "preact/hooks";
 import {
 	codeEditor,
 	type PersistenceState,
@@ -181,19 +182,18 @@ const openGitHubAuthPopup = (userId: string | null, publishDropdown: any, readyP
 			const handleMessage = (event: MessageEvent) => {
 				if (event.origin !== window.location.origin || event.source !== authWindow) return;
 
-				const { status, message, accessToken, githubUsername } = event.data ?? {};
+				const { status, message, githubUsername } = event.data ?? {};
 
 				const timeTaken = Date.now() - startTime;
 
-				if (status === "success" && typeof accessToken === "string" && typeof githubUsername === "string") {
+				if (status === "success" && typeof githubUsername === "string") {
 					settled = true;
 					cleanup();
-					const expires = new Date(Date.now() + 7 * 864e5).toUTCString(); // 7 days
-					document.cookie = `githubSession=${encodeURIComponent(accessToken)}; expires=${expires}; path=/; SameSite=None; Secure`;
-					document.cookie = `githubUsername=${encodeURIComponent(githubUsername)}; expires=${expires}; path=/; SameSite=None; Secure`;
+					// The callback sets the token in an HttpOnly cookie; only non-sensitive
+					// username/user binding cookies are readable here.
 					githubState.value = {
 						username: githubUsername,
-						session: accessToken
+						session: "cookie"
 					};
 					publishDropdown.value = true;
 					readyPublish.value = true;
@@ -235,7 +235,7 @@ const x = (): string => {
 const constructGithubAuthUrl = (userId: string | null): string => {
 	const clientId = import.meta.env.PUBLIC_GITHUB_CLIENT_ID;
 	const redirectUri = import.meta.env.PUBLIC_GITHUB_REDIRECT_URI;
-	const scope = "repo";
+	const scope = "public_repo";
 
 	const nonce = x();
 	const attrs = [
@@ -262,20 +262,27 @@ const isSafeGitHubPrUrl = (url: string | null): url is string => {
 	}
 };
 
-const getGithubStateFromCookie = () => {
-	const username = document.cookie
-		.split('; ')
-		.find((row) => row.startsWith('githubUsername='))
-		?.split('=')[1];
-	const session = document.cookie
-		.split('; ')
-		.find((row) => row.startsWith('githubSession='))
-		?.split('=')[1];
-	if (!username || !session) return
-	return {
-		username: username as string,
-		session: session as string
+const readCookie = (name: string): string | null => {
+	try {
+		const row = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`))
+		return row ? decodeURIComponent(row.slice(name.length + 1)) : null
+	} catch {
+		return null
 	}
+}
+
+const getGithubStateFromCookie = (userId: string | null | undefined) => {
+	const username = readCookie('githubUsername')
+	const authorizedUser = readCookie('githubUserId')
+	if (!username || !authorizedUser || authorizedUser !== userId) return
+	// The actual token is HttpOnly and is used only by the same-origin API proxy.
+	return { username, session: 'cookie' }
+}
+
+const clearGithubCredentials = async () => {
+	try { await fetch('/api/auth/github/logout', { method: 'POST' }) } catch {}
+	for (const name of ['githubSession', 'githubUsername', 'githubUserId'])
+		document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax; Secure`
 }
 
 export default function EditorNavbar(props: EditorNavbarProps) {
@@ -295,9 +302,16 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 	const publishProblems = useSignal<FormProblems>({});
 	
 	const githubState = useSignal<GithubState | undefined>(undefined)
+	const previousGithubUser = useRef<string | null | undefined>(undefined)
 	
 	useSignalEffect(() => {
-		githubState.value = getGithubStateFromCookie()
+		const userId = props.persistenceState.value.session?.user.id ?? null
+		if (previousGithubUser.current !== userId) {
+			const hadPreviousUser = previousGithubUser.current !== undefined
+			previousGithubUser.current = userId
+			if (hadPreviousUser) void clearGithubCredentials()
+		}
+		githubState.value = getGithubStateFromCookie(userId)
 	})
 
 	useSignalEffect(() => {
@@ -432,7 +446,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 			reportMetric("github_publish.initiated");
 			
-			githubState.value = githubState?.value ?? getGithubStateFromCookie()
+			githubState.value = githubState?.value ?? getGithubStateFromCookie(props.persistenceState.value.session?.user.id)
 
 			const form = publishForm.value;
 			const editor = codeEditor.value;
@@ -472,8 +486,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let isValidToken = await validateGitHubToken(githubState.value.session);
 			if (!isValidToken) {
 				console.warn("Token invalid or expired. Attempting re-authentication...");
-				document.cookie = "githubSession=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=None; Secure";
-				document.cookie = "githubUsername=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=None; Secure";
+				await clearGithubCredentials();
 				githubState.value = undefined;
 
 				let reauthSuccess = false;
@@ -500,7 +513,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					throw new Error("GitHub authorization expired or was blocked. Please reconnect your account.");
 				}
 
-				githubState.value = getGithubStateFromCookie() ?? githubState.value;
+				githubState.value = getGithubStateFromCookie(props.persistenceState.value.session?.user.id) ?? githubState.value;
 
 				if (!githubState.value?.session || !(await validateGitHubToken(githubState.value.session))) {
 					trackFailure("github_publish.failure.token_reauth_failed");
@@ -514,7 +527,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			publishSuccess.value = false;
 			publishOutcome.value = "new";
 
-			const accessToken = githubState.value.session
+			const credential = githubState.value.session
 			const yourGithubUsername = githubState.value.username
 			const codeIssues = checkGameCodeForPublish(gameCode);
 			if (codeIssues.length > 0) {
@@ -528,7 +541,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let openPR: { pullRequest: any; files: any[] } | null = null;
 			if (yourGithubUsername) {
 				try {
-					openPR = await findGamePullRequest(accessToken, "hackclub", "sprig", yourGithubUsername, gamePath, githubPRUrl.value);
+					openPR = await findGamePullRequest(credential, "hackclub", "sprig", yourGithubUsername, gamePath, githubPRUrl.value);
 				} catch (error) {
 					trackFailure("github_publish.failure.find_open_pr");
 					throw new Error("Failed to check this game's pull request: " + (error instanceof Error ? error.message : String(error)));
@@ -545,7 +558,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				repoName = openPR.pullRequest.head.repo.name;
 				branchName = openPR.pullRequest.head.ref;
 				try {
-					baseSha = await fetchLatestCommitSha(accessToken, repoOwner, repoName, branchName);
+					baseSha = await fetchLatestCommitSha(credential, repoOwner, repoName, branchName);
 				} catch (error: any) {
 					if (openPR.pullRequest.state === "closed" && (error?.status === 404 || error?.message?.includes("404"))) {
 						console.warn(`Branch ${branchName} not found on closed PR #${pullNumber}, creating new PR instead.`);
@@ -584,19 +597,19 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			if (!openPR) {
 				let forkedRepo;
 				try {
-					forkedRepo = await forkRepository(accessToken, "hackclub", "sprig");
+					forkedRepo = await forkRepository(credential, "hackclub", "sprig");
 				} catch (error) {
 					trackFailure("github_publish.failure.fork");
 					console.warn("Fork might already exist. Fetching existing fork...");
 					try {
-						forkedRepo = await fetchForkedRepository(accessToken, "hackclub", "sprig", yourGithubUsername || "");
+						forkedRepo = await fetchForkedRepository(credential, "hackclub", "sprig", yourGithubUsername || "");
 					} catch (fetchError: any) {
 						trackFailure("github_publish.failure.fetch_fork");
 						throw new Error("Failed to fetch fork: " + fetchError.message);
 					}
 				}
 
-				const latestCommitSha = await fetchLatestCommitSha(accessToken, "hackclub", "sprig", "main");
+				const latestCommitSha = await fetchLatestCommitSha(credential, "hackclub", "sprig", "main");
 				if (!latestCommitSha) {
 					trackFailure("github_publish.failure.commit_sha");
 					throw new Error("Failed to fetch the latest commit SHA.");
@@ -604,13 +617,13 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 				const newBranchName = `${EDITOR_BRANCH_PREFIX}${Date.now()}`;
 				try {
-					await createBranch(accessToken, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
+					await createBranch(credential, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
 				} catch (error: any) {
 					if (error?.status === 404 || error?.message?.includes("404")) {
 						console.warn("Branch creation returned 404, repository may still be provisioning. Retrying after delay...");
 						await delay(3000);
 						try {
-							await createBranch(accessToken, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
+							await createBranch(credential, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
 						} catch (retryError) {
 							trackFailure("github_publish.failure.branch");
 							throw new Error("Failed to create branch: " + (retryError instanceof Error ? retryError.message : String(retryError)));
@@ -631,7 +644,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let imageBlobSha = null;
 			try {
 				if (imageBase64) {
-					imageBlobSha = await createBlobForImage(accessToken, repoOwner, repoName, imageBase64.split(',')[1]);
+					imageBlobSha = await createBlobForImage(credential, repoOwner, repoName, imageBase64.split(',')[1]);
 				}
 			} catch (error) {
 				trackFailure("github_publish.failure.image_blob");
@@ -644,7 +657,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let treeSha;
 			try {
 				treeSha = await createTreeAndCommit(
-					accessToken,
+					credential,
 					repoOwner,
 					repoName,
 					baseSha,
@@ -662,7 +675,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let codeChanged = !openPR;
 			if (openPR) {
 				try {
-					const baseTreeSha = await fetchCommitTreeSha(accessToken, repoOwner, repoName, baseSha);
+					const baseTreeSha = await fetchCommitTreeSha(credential, repoOwner, repoName, baseSha);
 					codeChanged = treeSha !== baseTreeSha;
 				} catch (error) {
 					trackFailure("github_publish.failure.fetch_tree_sha");
@@ -673,14 +686,14 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			if (codeChanged) {
 				let newCommit;
 				try {
-					newCommit = await createCommit(accessToken, repoOwner, repoName, `Sprig App - ${gameTitle}`, treeSha, baseSha);
+					newCommit = await createCommit(credential, repoOwner, repoName, `Sprig App - ${gameTitle}`, treeSha, baseSha);
 				} catch (error) {
 					trackFailure("github_publish.failure.commit");
 					throw new Error("Failed to create commit: " + (error instanceof Error ? error.message : String(error)));
 				}
 
 				try {
-					await updateBranch(accessToken, repoOwner, repoName, branchName, newCommit.sha, !openPR);
+					await updateBranch(credential, repoOwner, repoName, branchName, newCommit.sha, !openPR);
 				} catch (error: any) {
 					trackFailure("github_publish.failure.branch_update");
 					if (error?.status === 422 || error?.message?.includes("422")) {
@@ -700,7 +713,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 				if (pullRequest.state === "closed") {
 					try {
-						await updatePullRequest(accessToken, "hackclub", "sprig", pullRequest.number, {
+						await updatePullRequest(credential, "hackclub", "sprig", pullRequest.number, {
 							state: "open",
 							...(titleChanged ? { title: prTitle } : {}),
 							...(bodyChanged ? { body: prBody } : {}),
@@ -711,7 +724,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						closedNeedsReviewer = true;
 						if (titleChanged || bodyChanged) {
 							try {
-								await updatePullRequest(accessToken, "hackclub", "sprig", pullRequest.number, {
+								await updatePullRequest(credential, "hackclub", "sprig", pullRequest.number, {
 									...(titleChanged ? { title: prTitle } : {}),
 									...(bodyChanged ? { body: prBody } : {}),
 								});
@@ -722,7 +735,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					}
 				} else if (titleChanged || bodyChanged) {
 					try {
-						await updatePullRequest(accessToken, "hackclub", "sprig", pullRequest.number, {
+						await updatePullRequest(credential, "hackclub", "sprig", pullRequest.number, {
 							title: prTitle,
 							body: prBody,
 						});
@@ -762,7 +775,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 			try {
 				const pr = await createPullRequest(
-					accessToken,
+					credential,
 					"hackclub",
 					"sprig",
 					prTitle,

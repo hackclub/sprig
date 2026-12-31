@@ -18,7 +18,14 @@ const safe = (value: unknown): string =>
 const renderResponse = (origin: string, payload: Record<string, unknown>): Response =>
 	new Response(
 		`<script>window.opener && window.opener.postMessage(${safe(payload)}, ${safe(origin)}); window.close();</script>`,
-		{ headers: { "Content-Type": "text/html" } }
+		{
+			headers: {
+				"Content-Type": "text/html; charset=utf-8",
+				"Cache-Control": "no-store",
+				"Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+				"Referrer-Policy": "no-referrer"
+			}
+		}
 	);
 
 export const GET: APIRoute = async ({ request, cookies }) => {
@@ -83,10 +90,13 @@ export const GET: APIRoute = async ({ request, cookies }) => {
 			});
 		}
 
+		const cookieOptions = { path: "/", maxAge: 7 * 86400, sameSite: "lax" as const, secure: true };
+		cookies.set("githubSession", accessToken, { ...cookieOptions, httpOnly: true });
+		cookies.set("githubUsername", githubUser.login, cookieOptions);
+		cookies.set("githubUserId", userId, cookieOptions);
 		return renderResponse(origin, {
 			status: "success",
 			message: "GitHub authorization successful",
-			accessToken,
 			githubUsername: githubUser.login,
 		});
 	} catch (error) {
