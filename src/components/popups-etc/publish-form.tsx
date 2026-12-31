@@ -1,6 +1,6 @@
 import type { Signal } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
-import { useId, useState } from 'preact/hooks'
+import { useId, useRef, useState } from 'preact/hooks'
 import { IoAdd, IoCheckmark, IoImageOutline } from 'react-icons/io5'
 import { VscLoading } from 'react-icons/vsc'
 import { allowedImageTypes, checkForm, checkGameCodeForPublish, cleanTag, type FormProblems, formatDetails, isSafeThumbnailDataUrl, maxThumbnailBytes, popularTags, type PublishForm, suggestTags, usedKeys } from '../../lib/game-saving/game-details'
@@ -38,6 +38,13 @@ function Field({ label, hint, problem, children }: FieldProps) {
 export default function PublishFormPanel({ form, problems, code, username, busy, onPublish }: PublishFormProps) {
 	const [showProblems, setShowProblems] = useState(false)
 	const [newTag, setNewTag] = useState('')
+	const imageRequest = useRef(0)
+	const imagePending = useRef(false)
+	const [imageBusy, setImageBusy] = useState(false)
+	const setPendingImage = (pending: boolean) => {
+		imagePending.current = pending
+		setImageBusy(pending)
+	}
 	const values = form.value
 	const missing = checkForm(values)
 	const shown = { ...showProblems ? missing : {}, ...problems.value }
@@ -75,38 +82,53 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 
 	const useImage = (file: File | undefined) => {
 		if (!file) return
+		const request = ++imageRequest.current
+		const current = () => request === imageRequest.current
 		if (!allowedImageTypes.has(file.type)) {
+			setPendingImage(false)
 			problems.value = { ...problems.value, thumbnail: 'Choose a PNG, JPEG, WebP or GIF picture.' }
 			return
 		}
 		if (file.size > maxThumbnailBytes) {
+			setPendingImage(false)
 			problems.value = { ...problems.value, thumbnail: 'That picture is too big. Keep it under 5 MB.' }
 			return
 		}
+		setPendingImage(true)
 		const reader = new FileReader()
 		reader.onerror = () => {
+			if (!current()) return
+			setPendingImage(false)
 			problems.value = { ...problems.value, thumbnail: 'Couldn\'t read that picture.' }
 		}
 		reader.onload = async () => {
+			if (!current()) return
 			const result = reader.result
 			if (typeof result !== 'string' || !isSafeThumbnailDataUrl(result)) {
+				setPendingImage(false)
 				problems.value = { ...problems.value, thumbnail: 'Choose a PNG, JPEG, WebP or GIF picture.' }
 				return
 			}
 			// Auto-triage expects games/img/<name>.png to be a real PNG
 			if (file.type === 'image/png') {
+				setPendingImage(false)
 				update({ thumbnail: result })
 				return
 			}
 			try {
 				const png = await convertToPng(result)
+				if (!current()) return
 				if (!isSafeThumbnailDataUrl(png)) throw new Error('Invalid PNG output')
 				if (png.length > maxThumbnailBytes * 1.4) {
+					setPendingImage(false)
 					problems.value = { ...problems.value, thumbnail: 'Converted PNG is too big. Keep it under 5 MB.' }
 					return
 				}
+				setPendingImage(false)
 				update({ thumbnail: png })
 			} catch {
+				if (!current()) return
+				setPendingImage(false)
 				problems.value = { ...problems.value, thumbnail: 'Couldn\'t convert that picture to PNG. Try uploading a PNG.' }
 			}
 		}
@@ -122,7 +144,7 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 			noValidate
 			onSubmit={event => {
 				event.preventDefault()
-				if (busy) return
+				if (busy || imagePending.current) return
 				if (codeIssues.length > 0) return
 				if (!left) return onPublish()
 				setShowProblems(true)
@@ -211,8 +233,8 @@ export default function PublishFormPanel({ form, problems, code, username, busy,
 			)}
 
 			<footer>
-				<span class={styles.hint} role='status'>{codeIssues.length ? 'Fix the code issue above before publishing' : left ? `${left} thing${left === 1 ? '' : 's'} left to fill in` : `Ready to publish as ${username}`}</span>
-				<Button type='submit' accent disabled={codeIssues.length > 0} loading={busy} spinnyIcon={busy} {...busy ? { icon: VscLoading } : {}}>Publish</Button>
+				<span class={styles.hint} role='status'>{codeIssues.length ? 'Fix the code issue above before publishing' : imageBusy ? 'Adding your picture...' : left ? `${left} thing${left === 1 ? '' : 's'} left to fill in` : `Ready to publish as ${username}`}</span>
+				<Button type='submit' accent disabled={codeIssues.length > 0 || imageBusy} loading={busy} spinnyIcon={busy} {...busy ? { icon: VscLoading } : {}}>Publish</Button>
 			</footer>
 		</form>
 	)

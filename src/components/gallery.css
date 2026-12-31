@@ -157,7 +157,7 @@ p {
 
 @media (prefers-reduced-motion: no-preference) {
 	.game {
-		animation: sprig-pop-in var(--duration-slow) var(--ease-out) both;
+		animation: sprig-pop-in var(--duration-slow) var(--ease-out) backwards;
 	}
 
 	.game:nth-child(1) { animation-delay: 0ms; }

@@ -7,7 +7,7 @@ export interface LineRange {
  * Foldable blocks by indentation. The contents of the ranges to skip don't start or end
  * blocks, but do belong to the one around them. Lines are numbered from 1.
  */
-export const indentRanges = (lines: string[], skip: LineRange[]): LineRange[] => {
+export const indentRanges = (lines: string[], skip: LineRange[], tabSize = 4): LineRange[] => {
 	const ranges: LineRange[] = []
 	const open: { line: number, indent: number }[] = []
 	const skipped = new Set(skip.flatMap(({ start, end }) => Array.from({ length: Math.max(0, end - start) }, (_, i) => start + 1 + i)))
@@ -23,7 +23,13 @@ export const indentRanges = (lines: string[], skip: LineRange[]): LineRange[] =>
 	lines.forEach((text, i) => {
 		if (!text.trim()) return
 		if (!skipped.has(i + 1)) {
-			const indent = text.length - text.trimStart().length
+			let indent = 0
+			for (let at = 0; at < text.length; at++) {
+				const char = text[at]
+				if (char === ' ') indent++
+				else if (char === '\t') indent += tabSize - (indent % tabSize)
+				else break
+			}
 			close(indent)
 			open.push({ line: i + 1, indent })
 		}

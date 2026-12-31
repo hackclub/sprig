@@ -22,14 +22,16 @@ export const codeMirrorEditor = (view: EditorView): CodeEditor => ({
 	goToLine(line, column) {
 		narrowPane.value = 'code'
 		const target = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)))
+		const anchor = target.from + (column ? Math.min(column - 1, target.length) : target.text.length - target.text.trimStart().length)
 		view.dispatch({
-			selection: { anchor: target.from + (column ? Math.min(column - 1, target.length) : target.text.length - target.text.trimStart().length) },
-			effects: EditorView.scrollIntoView(target.from, { y: 'center' })
+			selection: { anchor },
+			effects: EditorView.scrollIntoView(anchor, { y: 'center' })
 		})
 		view.focus()
 	},
 	foldTemplates: () => foldAllTemplates(view),
 	openGoToLine() {
+		narrowPane.value = 'code'
 		view.focus()
 		gotoLine(view)
 	},

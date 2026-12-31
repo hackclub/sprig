@@ -244,6 +244,7 @@ const exitTutorial = (persistenceState: Signal<PersistenceState>, sessionId: str
 
 export default function Editor({ persistenceState, cookies, roomState, review }: EditorProps) {
 	const outputArea = useRef<HTMLDivElement>(null);
+	const latestCode = useRef<string | undefined>(undefined);
 	const [sessionId] = useState(nanoid());
 
 	useEffect(() => {
@@ -369,7 +370,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 	useEffect(() => {
 		const flushMemory = () => {
 			if (persistenceState.peek().kind !== PersistenceStateKind.IN_MEMORY) return;
-			const code = codeEditor.peek()?.getCode();
+			const code = codeEditor.peek()?.getCode() ?? latestCode.current;
 			if (code === undefined) return;
 			try {
 				localStorage.setItem("sprigMemory", code);
@@ -477,6 +478,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 						commands={commands}
 						onReady={(editor) => {
 							codeEditor.value = editor;
+							latestCode.current = editor.getCode();
 							setTimeout(() => editor.foldTemplates(), 100); // Fold after the document is parsed (gross)
 						}}
 						onRun={onRun}
@@ -484,6 +486,7 @@ export default function Editor({ persistenceState, cookies, roomState, review }:
 							// Switching editors clears the current one while the old editor can still fire
 							const code = codeEditor.value?.getCode();
 							if (code === undefined) return;
+							latestCode.current = code;
 							// Everything that shows the save state renders again when it changes, so
 							// leave it alone while it is already up to date
 							const state = persistenceState.value;

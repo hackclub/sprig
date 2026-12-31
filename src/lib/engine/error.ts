@@ -138,7 +138,7 @@ export const normalizeGameError = (gameError: GameError): NormalizedError => {
 			description: descriptionLines.join('\n'),
 			raw: gameError.error,
 			line: line ?? loc?.line ?? null,
-			column: col ?? loc?.column ?? null
+			column: col ?? (loc?.column == null ? null : loc.column + 1)
 		}
 	} else {
 		return { description: `Runtime Error: ${gameError.error}`, raw: gameError.error }

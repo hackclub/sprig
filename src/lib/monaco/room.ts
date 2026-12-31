@@ -50,7 +50,10 @@ const showCursors = (editor: monacoEditor.IStandaloneCodeEditor, model: monacoEd
 		return cursor
 	}
 
+	let disposed = false
+
 	const show = () => {
+		if (disposed) return
 		const decorations: monacoEditor.IModelDeltaDecoration[] = []
 		const present = new Set<number>()
 		for (const [client, state] of awareness.getStates()) {
@@ -83,6 +86,7 @@ const showCursors = (editor: monacoEditor.IStandaloneCodeEditor, model: monacoEd
 		// The cursor can move before the edit that moved it has reached the shared text
 		queueMicrotask(() => {
 			sharePending = false
+			if (disposed) return
 			const selection = !model.isDisposed() && editor.getSelection()
 			if (!selection) return
 			const at = (lineNumber: number, column: number) =>
@@ -94,19 +98,30 @@ const showCursors = (editor: monacoEditor.IStandaloneCodeEditor, model: monacoEd
 		})
 	}
 
+	const hasRemoteCursor = () => {
+		for (const [client, state] of awareness.getStates()) {
+			if (client !== awareness.clientID && state.cursor) return true
+		}
+		return false
+	}
+
 	awareness.on('change', show)
 	const disposables = [
 		editor.onDidFocusEditorText(shareSelection),
 		editor.onDidChangeCursorSelection(() => { if (editor.hasTextFocus()) shareSelection() }),
-		model.onDidChangeContent(() => { if (cursors.size) queueMicrotask(show) })
+		model.onDidChangeContent(() => { if (cursors.size || hasRemoteCursor()) queueMicrotask(show) })
 	]
 	show()
 
 	return {
 		dispose() {
+			disposed = true
 			awareness.off('change', show)
 			awareness.setLocalStateField('cursor', null)
 			for (const disposable of disposables) disposable.dispose()
+			selections.clear()
+			for (const { widget } of cursors.values()) editor.removeContentWidget(widget)
+			cursors.clear()
 		}
 	}
 }
@@ -116,6 +131,13 @@ export const connectRoom = (editor: monacoEditor.IStandaloneCodeEditor, model: m
 	const { text, undoManager } = room
 	const origin = {}
 	let applyingRemote = false
+	// Normally the model is created from the room, but keep them aligned if a caller wasn't
+	const shared = text.toString()
+	if (model.getValue() !== shared) {
+		applyingRemote = true
+		model.setValue(shared)
+		applyingRemote = false
+	}
 	undoManager.addTrackedOrigin(origin)
 
 	const onRoomChange = (event: Y.YTextEvent, transaction: Y.Transaction) => {

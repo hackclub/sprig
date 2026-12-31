@@ -19,6 +19,7 @@ const keyboardStep = 24
 export default function SplitHandle(props: SplitHandleProps) {
 	const dragging = useSignal(false)
 	const start = useRef({ pointer: 0, size: 0 })
+	const activePointer = useRef<number | null>(null)
 	const size = useRef(props.value)
 	size.current = props.value
 
@@ -27,8 +28,9 @@ export default function SplitHandle(props: SplitHandleProps) {
 		size.current = Math.round(Math.max(props.min, Math.min(props.max(), next)))
 		props.onResize(size.current)
 	}
-	const stop = () => {
-		if (!dragging.value) return
+	const stop = (pointerId?: number) => {
+		if (!dragging.value || (pointerId !== undefined && activePointer.current !== pointerId)) return
+		activePointer.current = null
 		dragging.value = false
 		props.onCommit(size.current)
 	}
@@ -41,21 +43,24 @@ export default function SplitHandle(props: SplitHandleProps) {
 			aria-orientation={props.orientation}
 			aria-valuenow={Math.round(props.value)}
 			aria-valuemin={props.min}
+			aria-valuemax={Math.round(props.max())}
 			title='Drag to resize, double-click to reset'
 			class={`${styles.handle} ${vertical ? styles.vertical : styles.horizontal} ${dragging.value ? styles.dragging : ''}`}
 			onPointerDown={event => {
-				if (event.button !== 0) return
+				if (event.button !== 0 || activePointer.current !== null) return
 				event.preventDefault()
 				// Keeps mouse, touch and pen drags on the handle while they cross the game's iframe
 				event.currentTarget.setPointerCapture(event.pointerId)
+				activePointer.current = event.pointerId
 				start.current = { pointer: vertical ? event.clientX : event.clientY, size: props.value }
 				dragging.value = true
 			}}
 			onPointerMove={event => {
-				if (dragging.value) resize(start.current.size + start.current.pointer - (vertical ? event.clientX : event.clientY))
+				if (dragging.value && activePointer.current === event.pointerId)
+					resize(start.current.size + start.current.pointer - (vertical ? event.clientX : event.clientY))
 			}}
-			onPointerUp={stop}
-			onLostPointerCapture={stop}
+			onPointerUp={event => stop(event.pointerId)}
+			onLostPointerCapture={event => stop(event.pointerId)}
 			onDblClick={props.onReset}
 			onKeyDown={event => {
 				const grow = vertical ? 'ArrowLeft' : 'ArrowUp'

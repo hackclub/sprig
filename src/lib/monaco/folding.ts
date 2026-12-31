@@ -12,7 +12,7 @@ export const registerFolding = () => languages.registerFoldingRangeProvider('jav
 		})).filter(({ start, end }) => end > start)
 		return [
 			...templates.map(range => ({ ...range, kind: languages.FoldingRangeKind.Region })),
-			...indentRanges(model.getLinesContent(), templates)
+			...indentRanges(model.getLinesContent(), templates, model.getOptions().tabSize)
 		]
 	}
 })

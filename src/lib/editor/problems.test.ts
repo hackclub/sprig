@@ -17,8 +17,14 @@ describe('missing backticks', () => {
 			'color`3`; tune`\n500: C4~500,\n500`',
 			'// it\'s a map` in a comment\nconst a = "bitmap`"',
 			'map`\n.map\nmap`',
+			'map`\n  map`',
+			'const re = /map`/; f(`b`)',
 			'const text = `a map`; f(`b`)'
 		]) expect(check(code)).toEqual({ code, open: [] })
+	})
+
+	test('a tag after the opening backtick is not part of the range', () => {
+		expect(closeTemplates('map`map').open[0]).toMatchObject({ from: 0, kind: 'map' })
 	})
 
 	test('a map ends where its rows do', () => {

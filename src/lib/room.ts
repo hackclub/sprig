@@ -2,6 +2,7 @@ import type { Signal } from '@preact/signals'
 import type { Awareness } from 'y-protocols/awareness'
 import { WebrtcProvider } from 'y-webrtc'
 import * as Y from 'yjs'
+import { roomSeedUpdate } from './room-seed'
 import { ConnectionStatus, type PersistenceState, PersistenceStateKind, type RoomParticipant, type RoomState } from './state'
 
 /** The shared document of a room, which any code editor can be connected to */
@@ -53,7 +54,7 @@ export const joinRoom = async ({ roomState, persistenceState, initialCode, onFir
 		}
 	})
 	awareness.on('update', () => {
-		roomState.value.participants = readParticipants(awareness)
+		roomState.value = { ...roomState.value, participants: readParticipants(awareness) }
 	})
 	doc.once('update', () => {
 		if (isOwner(persistenceState.peek())) onFirstUpdate()
@@ -61,7 +62,7 @@ export const joinRoom = async ({ roomState, persistenceState, initialCode, onFir
 
 	await new Promise(resolve => setTimeout(resolve, initialSyncTime))
 	// Editors count a line break as one character, so positions would be off with Windows ones
-	if (text.length === 0) text.insert(0, initialCode.replaceAll('\r\n', '\n'))
+	if (text.length === 0) Y.applyUpdate(doc, roomSeedUpdate(roomState.value.roomId, initialCode.replaceAll('\r\n', '\n')))
 	const code = text.toString()
 	doc.transact(() => {
 		for (let i = code.lastIndexOf('\r'); i !== -1; i = i === 0 ? -1 : code.lastIndexOf('\r', i - 1)) text.delete(i, 1)

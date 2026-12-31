@@ -9,7 +9,8 @@ export default function GameConsole() {
 
 	// Follow new output, unless you scrolled up to read something
 	useEffect(() => {
-		if (following.current && list.current) list.current.scrollTop = list.current.scrollHeight
+		if (logInfo.value.length === 0) following.current = true
+		else if (following.current && list.current) list.current.scrollTop = list.current.scrollHeight
 	}, [logInfo.value])
 
 	return (

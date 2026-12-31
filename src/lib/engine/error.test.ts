@@ -276,3 +276,10 @@ test('Safari errors from Sprig itself get no line', () => {
 
     expect(normalizeGameError({ kind: 'runtime', error }).line).toBeNull()
 })
+
+test('Babel loc fallback uses 1-based columns', () => {
+    const error = Object.assign(new SyntaxError('Unexpected token'), { loc: { line: 2, column: 4 } })
+    error.stack = 'SyntaxError: Unexpected token'
+
+    expect(normalizeGameError({ kind: 'runtime', error })).toMatchObject({ line: 2, column: 5 })
+})

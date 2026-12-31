@@ -62,6 +62,7 @@ function Palette({ view, commands }: PaletteProps) {
 					selected.value = 0
 				}}
 				onKeyDown={event => {
+					if (event.isComposing) return
 					const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
 					if (step && matches.length) selected.value = (selected.value + step + matches.length) % matches.length
 					else if (event.key === 'Enter') choose(matches[selected.value])

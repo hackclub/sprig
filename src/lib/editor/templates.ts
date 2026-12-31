@@ -13,6 +13,7 @@ export interface TemplateRange extends FromTo {
 }
 
 const kindsByTag = new Map(editorKinds.map(kind => [editors[kind].label, kind]))
+const tagKind = /(?:^|[^\w$.])(map|bitmap|tune|color)\s*$/
 
 const templateAt = (node: SyntaxNodeRef, read: ReadCode): TemplateRange | null => {
 	if (node.name !== 'TaggedTemplateExpression') return null
@@ -50,8 +51,12 @@ export const openTemplate = (code: string, { kind, from, to }: TemplateRange): v
 }
 
 /** Whether a range that was moved along with an edit still is the contents of one template */
-export const isTemplateIntact = ({ from, to }: FromTo, read: ReadCode): boolean =>
-	read(from - 1, from) === '`' && read(to, to + 1) === '`' && !read(from, to).includes('`')
+export const isTemplateIntact = ({ from, to }: FromTo, read: ReadCode, kind?: EditorKind): boolean => {
+	if (from < 1 || read(from - 1, from) !== '`' || read(to, to + 1) !== '`' || read(from, to).includes('`')) return false
+	if (kind === undefined) return true
+	const tag = read(Math.max(0, from - 21), from - 1).match(tagKind)?.[1]
+	return !!tag && kindsByTag.get(tag) === kind
+}
 
 /** Tells the open sprite, map, tune or color editor that its code changed elsewhere. Null means it's gone. */
 export const updateOpenTemplate = (editRange: FromTo | null, read: ReadCode): void => {

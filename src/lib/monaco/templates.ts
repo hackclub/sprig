@@ -126,10 +126,11 @@ export const showTemplates = (editor: monacoEditor.IStandaloneCodeEditor, model:
 	const disposables = [
 		model.onDidChangeContent(() => {
 			scheduleDecorate()
+			const open = openEditor.peek()
+			if (replacing || !open) return
 			const range = openRange.getRange(0)
-			if (replacing || !openEditor.peek()) return
 			const offsets = range && offsetsOf(model, range)
-			updateOpenTemplate(offsets && isTemplateIntact(offsets, read) ? offsets : null, read)
+			updateOpenTemplate(offsets && isTemplateIntact(offsets, read, open.kind) ? offsets : null, read)
 		}),
 		editor.onDidChangeCursorPosition(({ position }) => onTemplate.set(!!templateAt(model, model.getOffsetAt(position)))),
 		editor.onMouseDown(event => {

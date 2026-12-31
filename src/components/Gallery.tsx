@@ -36,7 +36,7 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 			.filter(game => !lowerCaseQuery
 				|| game.lowerCaseTitle.includes(lowerCaseQuery)
 				|| game.lowerCaseAuthor.includes(lowerCaseQuery))
-			.filter(game => filter.tags.every(tag => game.tags.includes(tag)));
+			.filter(game => filter.tags.every(tag => tag === "_new" ? game.isNew : game.tags.includes(tag)));
 
 		const counts: { [tags: string]: number } = {};
 		for (const game of matching) {

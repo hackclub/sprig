@@ -172,6 +172,8 @@ describe('templates', () => {
 		const second = templateRanges(state)[2]!
 		const above = state.update({ changes: { from: 0, insert: '// hi\n' } })
 		expect(mapTemplateRange(second, above.changes, above.newDoc)).toEqual({ from: second.from + 6, to: second.to + 6 })
+		expect(mapTemplateRange(second, above.changes, above.newDoc, 'bitmap')).toEqual({ from: second.from + 6, to: second.to + 6 })
+		expect(mapTemplateRange(second, above.changes, above.newDoc, 'map')).toBeNull()
 		const inside = state.update({ changes: { from: second.to, insert: '\n33' } })
 		expect(mapTemplateRange(second, inside.changes, inside.newDoc)).toEqual({ from: second.from, to: second.to + 3 })
 		const deleted = state.update({ changes: { from: second.from - 7, to: second.to + 1 } })
@@ -206,4 +208,9 @@ describe('signature help', () => {
 test('indent guides carry on through blank lines', () => {
 	const state = jsState('a(() => {\n  b()\n\n    c()\n})\n')
 	expect([1, 2, 3, 4, 5, 6].map(line => guideCount(state, line))).toEqual([0, 1, 2, 2, 0, 0])
+})
+
+test('indent guides count tabs to the next tab stop', () => {
+	const state = EditorState.create({ doc: ' \tfoo()', extensions: [javascript(), EditorState.tabSize.of(4)] })
+	expect(guideCount(state, 1)).toBe(2)
 })

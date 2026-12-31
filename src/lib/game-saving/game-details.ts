@@ -1,3 +1,5 @@
+import { scanJs } from '../js-scan'
+
 /** What the comment at the top of every game in the gallery says. The review bot turns down games without it. */
 export interface GameDetails {
 	title: string
@@ -67,35 +69,21 @@ export const gameFileSlug = (title: string): string | null => {
 /** Strips JS comments (while leaving strings/templates intact) for auto-triage API checks */
 const stripJsComments = (code: string): string => {
 	let out = ''
-	for (let i = 0; i < code.length; i++) {
-		const ch = code[i]
-		const next = code[i + 1]
-		if (ch === '/' && next === '/') {
-			const end = code.indexOf('\n', i + 2)
-			i = end < 0 ? code.length : end - 1
-		} else if (ch === '/' && next === '*') {
-			const end = code.indexOf('*/', i + 2)
-			if (end < 0) break
-			i = end + 1
-		} else if (ch === '"' || ch === "'" || ch === '`') {
-			const start = i
-			for (i++; i < code.length; i++) {
-				if (code[i] === '\\') i++
-				else if (code[i] === ch) break
-			}
-			out += code.slice(start, i + 1)
-		} else {
-			out += ch
-		}
-	}
-	return out
+	let last = 0
+	scanJs(code, token => {
+		if (token.kind !== 'line-comment' && token.kind !== 'block-comment') return
+		out += code.slice(last, token.from)
+		last = token.to
+	})
+	return out + code.slice(last)
 }
 
 /** Checks the same code limits auto-triage enforces before opening a PR */
 export const checkGameCodeForPublish = (code: string): string[] => {
 	const issues: string[] = []
-	if (code.length > maxGameBytes) {
-		issues.push(`Your game is ${(code.length / 1024 / 1024).toFixed(2)} MB. Auto-review caps game files at 2 MB.`)
+	const bytes = new TextEncoder().encode(code).byteLength
+	if (bytes > maxGameBytes) {
+		issues.push(`Your game is ${(bytes / 1024 / 1024).toFixed(2)} MB. Auto-review caps game files at 2 MB.`)
 	}
 	const stripped = stripJsComments(code)
 	const found = unsupportedBrowserApis.filter(({ pattern }) => pattern.test(stripped)).map(({ name }) => name.replace(/[. (]$/, ''))
@@ -109,27 +97,13 @@ export const checkGameCodeForPublish = (code: string): string[] => {
 export const formatPullRequestBody = ({ author, description, howToPlay }: Pick<PublishForm, 'author' | 'description' | 'howToPlay'>): string =>
 	`### Author name\nAuthor: ${oneLine(author)}\n\n### About your game\n\n**What is your game about?**\n${description.trim()}\n\n**How do you play your game?**\n${howToPlay.trim()}`
 
-/** Finds real top-level block comments in linear time, ignoring comment-like text inside strings or templates */
+/** Finds real top-level block comments in linear time, ignoring comment-like text inside strings, regexes or templates */
 const blockComments = (code: string): { from: number, to: number, body: string }[] => {
 	const found: { from: number, to: number, body: string }[] = []
-	for (let i = 0; i < code.length; i++) {
-		const ch = code[i]
-		const next = code[i + 1]
-		if (ch === '/' && next === '/') {
-			const end = code.indexOf('\n', i + 2)
-			i = end < 0 ? code.length : end
-		} else if (ch === '/' && next === '*') {
-			const end = code.indexOf('*/', i + 2)
-			if (end < 0) break
-			found.push({ from: i, to: end + 2, body: code.slice(i + 2, end) })
-			i = end + 1
-		} else if (ch === '"' || ch === "'" || ch === '`') {
-			for (i++; i < code.length; i++) {
-				if (code[i] === '\\') i++
-				else if (code[i] === ch) break
-			}
-		}
-	}
+	scanJs(code, token => {
+		if (token.kind !== 'block-comment' || code.slice(token.to - 2, token.to) !== '*/') return
+		found.push({ from: token.from, to: token.to, body: code.slice(token.from + 2, token.to - 2) })
+	})
 	return found
 }
 

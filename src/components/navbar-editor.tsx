@@ -453,6 +453,11 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				publishProblems.value = { title: gameNameMessage };
 				return;
 			}
+			const sanitizedGameTitle = gameFileSlug(gameTitle);
+			if (!sanitizedGameTitle) {
+				publishProblems.value = { title: "Use a name with letters or numbers (no slashes, '..' or leading dot)." };
+				return;
+			}
 
 			// The review bot wants these at the top of the code
 			const { range, text } = detailsEdit(editor.getCode(), form);
@@ -511,12 +516,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 			const accessToken = githubState.value.session
 			const yourGithubUsername = githubState.value.username
-			const sanitizedGameTitle = gameFileSlug(gameTitle);
-			if (!sanitizedGameTitle) {
-				publishProblems.value = { title: "Use a name with letters or numbers (no slashes, '..' or leading dot)." };
-				return;
-			}
-			const codeIssues = checkGameCodeForPublish(editor.getCode());
+			const codeIssues = checkGameCodeForPublish(gameCode);
 			if (codeIssues.length > 0) {
 				throw new Error(codeIssues.join(" "));
 			}

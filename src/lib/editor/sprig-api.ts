@@ -35,7 +35,7 @@ export const sprigApi: SprigApiEntry[] = [
 	fn('addSprite', 'addSprite(x, y, type)', 'Create a sprite.', 'addSprite(${x}, ${y}, ${type})'),
 	fn('clearTile', 'clearTile(x, y)', 'Remove every sprite from a tile.', 'clearTile(${x}, ${y})'),
 
-	fn('addText', 'addText(text, { x, y, color })', 'Draw text on the screen.', 'addText("${text}", { x: ${1}, y: ${1}, color: color`3` })'),
+	fn('addText', 'addText(text, { x, y, color })', 'Draw text on the screen.', 'addText("${text}", { x: ${1:1}, y: ${2:1}, color: color`3` })'),
 	fn('clearText', 'clearText()', 'Remove all text from the screen.', 'clearText()'),
 	fn('playTune', 'playTune(tune, times?)', 'Play a tune. Pass Infinity to loop it. Returns { end(), isPlaying() }.', 'playTune(${melody})')
 ]

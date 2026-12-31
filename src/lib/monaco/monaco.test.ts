@@ -23,6 +23,9 @@ test('types cover everything Sprig provides', () => {
 test('snippets get numbered placeholders', () => {
 	expect(toMonacoSnippet('addSprite(${x}, ${y}, ${type})')).toBe('addSprite(${1:x}, ${2:y}, ${3:type})')
 	expect(toMonacoSnippet('${name} = ${name}${}')).toBe('${1:name} = ${1:name}$0')
+	expect(toMonacoSnippet('f(${2:two}, ${a}, ${1:one}, ${a})')).toBe('f(${2:two}, ${3:a}, ${1:one}, ${3:a})')
+	expect(toMonacoSnippet(sprigApi.find(({ name }) => name === 'addText')!.snippet))
+		.toBe('addText("${3:text}", { x: ${1:1}, y: ${2:1}, color: color`3` })')
 })
 
 describe('folding', () => {
@@ -41,11 +44,23 @@ describe('folding', () => {
 		// Monaco drops ranges that only partly overlap
 		expect(fold('setLegend(\n  [ p, bitmap`\n00\n00` ]\n)')).toEqual([{ start: 1, end: 4 }])
 	})
+
+	test('measures tabs to the next tab stop', () => {
+		const lines = 'if (ready) {\n\tfoo()\n    bar()\n}'.split('\n')
+		expect(indentRanges(lines, [])).toEqual([{ start: 1, end: 3 }])
+		expect(indentRanges(lines, [], 2)).toEqual([
+			{ start: 1, end: 3 },
+			{ start: 2, end: 3 }
+		])
+	})
 })
 
 test('only names that are certainly wrong are reported', () => {
 	expect(isUsefulProblem({ code: 2304, messageText: "Cannot find name 'playr'." })).toBe(true)
 	expect(isUsefulProblem({ code: 2304, messageText: "Cannot find name 'window'." })).toBe(false)
+	expect(isUsefulProblem({ code: 2552, messageText: "Cannot find name 'Image'. Did you mean 'ImageData'?" })).toBe(false)
+	expect(isUsefulProblem({ code: 2448, messageText: "Block-scoped variable 'Image' used before its declaration." })).toBe(true)
+	expect(isUsefulProblem({ code: 2588, messageText: "Cannot assign to 'Image' because it is a constant." })).toBe(true)
 	expect(isUsefulProblem({ code: 2339, messageText: "Property 'foo' does not exist on type 'Sprite'." })).toBe(false)
 })
 

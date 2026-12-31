@@ -187,7 +187,8 @@ export const themes: Partial<Record<ThemeType, Theme>> = {
 
 export const resolveTheme = (preference: string, systemIsDark: boolean): ThemeType => {
 	if (preference === "system") return systemIsDark ? "dark" : "light";
-	return preference in themes ? preference as ThemeType : "light";
+	if (preference === "dark" || preference === "light") return preference;
+	return "light";
 };
 
 let systemTheme: MediaQueryList | undefined;
@@ -200,7 +201,7 @@ export const switchTheme = (preference: ThemePreference) => {
 		});
 	}
 	const themeType = resolveTheme(preference, systemTheme.matches);
-	themePreference.value = preference in themeNames ? preference : themeType;
+	themePreference.value = preference === "system" || preference === "light" || preference === "dark" ? preference : themeType;
 	theme.value = themeType;
 	document.documentElement.dataset.theme = themeType;
 

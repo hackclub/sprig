@@ -1,4 +1,4 @@
-import { type EditorState, RangeSetBuilder } from '@codemirror/state'
+import { countColumn, type EditorState, RangeSetBuilder } from '@codemirror/state'
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 
 const maxLookahead = 50
@@ -9,8 +9,7 @@ export const guideCount = ({ doc, tabSize }: EditorState, lineNumber: number): n
 		const { text } = doc.line(number)
 		const start = text.search(/\S/)
 		if (start === -1) continue
-		const columns = [...text.slice(0, start)].reduce((total, char) => total + (char === '\t' ? tabSize : 1), 0)
-		return Math.ceil(columns / 2)
+		return Math.ceil(countColumn(text, tabSize, start) / 2)
 	}
 	return 0
 }

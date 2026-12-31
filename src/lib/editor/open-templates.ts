@@ -1,7 +1,7 @@
+import { scanJs } from '../js-scan'
+
 const kinds = /(?:^|[^\w$.])(map|bitmap|tune|color)\s*$/
-// The next template's start inside a template: its ` was taken for the missing one
-const nextTemplate = /(^|[\s,([=:{;])(?:map|bitmap|tune|color)\s*$/
-const tokens = /\/\/.*|\/\*[^]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`/g
+const tagEnd = /(?:map|bitmap|tune|color)\s*$/
 const rowBody = /^[ \t]*([^\s`;(){}[\]=,"']*)$/
 const tuneRowBody = /^[ \t]*([\d.]+(?:[ \t]*:[^\n;()[\]=]*)?,?)$/
 
@@ -26,9 +26,13 @@ export interface OpenTemplate {
 }
 
 const swallowsCode = (content: string): boolean => {
-	const start = content.match(nextTemplate)
+	const tag = content.match(tagEnd)
+	if (!tag) return false
+	if (tag.index! > 0 && /[\w$.]/.test(content[tag.index! - 1]!)) return false
+	let before = tag.index! - 1
+	while (before >= 0 && (content[before] === ' ' || content[before] === '\t')) before--
 	// "map" on a line of its own could also be a row of a map
-	return !!start && (/[ \t,([=:{;]/.test(start[1]!) || /[;(),=]/.test(content))
+	return (before >= 0 && /[,([=:{;]/.test(content[before]!)) || /[;(),=]/.test(content)
 }
 
 /** Where the rows stop and code takes over */
@@ -53,24 +57,20 @@ const contentEnd = (code: string, from: number, kind: string): number => {
 export const closeTemplates = (code: string): { code: string, open: OpenTemplate[] } => {
 	const open: OpenTemplate[] = []
 	const replace = (at: number, text: string) => { code = code.slice(0, at) + text + code.slice(at + 1) }
-	tokens.lastIndex = 0
-	for (let match = tokens.exec(code); match; match = tokens.exec(code)) {
-		if (match[0] !== '`') continue
-		const from = match.index + 1
+	scanJs(code, token => {
+		if (token.kind !== 'backtick') return
+		const from = token.from + 1
 		let end = from
 		while (end < code.length && code[end] !== '`') end += code[end] === '\\' ? 2 : 1
 		const kind = code.slice(Math.max(0, from - 21), from - 1).match(kinds)?.[1]
-		if (!kind || (end < code.length && !swallowsCode(code.slice(from, end)))) {
-			tokens.lastIndex = end + 1
-			continue
-		}
+		if (!kind || (end < code.length && !swallowsCode(code.slice(from, end)))) return end + 1
 		const last = contentEnd(code, from, kind)
 		const lineLength = code.slice(from, last).indexOf('\n')
-		open.push({ from: code.lastIndexOf(kind, from), to: lineLength < 0 ? last : from + lineLength, insertAt: last, kind })
+		open.push({ from: code.lastIndexOf(kind, from - 1), to: lineLength < 0 ? last : from + lineLength, insertAt: last, kind })
 		if (last === from) replace(from - 1, ' ')
 		else replace(last - 1, '`')
-		tokens.lastIndex = last
-	}
+		return last
+	})
 	return { code, open }
 }
 
