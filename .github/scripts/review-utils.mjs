@@ -18,6 +18,13 @@ const decodeUnicodeEscapes = (code) => code
 	.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
 	.replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 
+export function gameFileSlug(title) {
+	const trimmed = title.trim();
+	if (!trimmed || trimmed.startsWith(".") || trimmed.includes("/") || trimmed.includes("\\") || trimmed.includes("..") || /[\x00-\x1f\x7f]/.test(trimmed)) return null;
+	const slug = trimmed.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9_-]/g, "").replace(/-+/g, "-").replace(/^[-_]+|[-_]+$/g, "");
+	return slug || null;
+}
+
 const parsingText = (code) => {
 	if (!code.includes("\r\n")) return { text: code, mapOffset: (offset) => offset };
 	const text = code.replace(/\r\n/g, "\n");

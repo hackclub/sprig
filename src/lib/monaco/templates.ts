@@ -28,9 +28,11 @@ const offsetsOf = (model: Model, range: Range): FromTo => ({
 	to: model.getOffsetAt(range.getEndPosition())
 })
 
+const maxImagePreviews = 256
+
 /** What to show in front of a template's name: the sprite or color itself if it has one */
-const preview = ({ kind }: TemplateRange, text: string): monacoEditor.InjectedTextOptions => {
-	const image = kind === 'bitmap' ? spriteClass(text) : kind === 'palette' ? swatchClass(text) : null
+const preview = ({ kind }: TemplateRange, text: string, allowImage = true): monacoEditor.InjectedTextOptions => {
+	const image = allowImage && kind === 'bitmap' ? spriteClass(text) : allowImage && kind === 'palette' ? swatchClass(text) : null
 	return {
 		content: image ? '\xa0\xa0' : '\xa0',
 		inlineClassName: image ? `${buttonClass} sprig-image ${image}` : `${buttonClass} sprig-icon codicon ${icons[kind]}`,
@@ -41,13 +43,14 @@ const preview = ({ kind }: TemplateRange, text: string): monacoEditor.InjectedTe
 
 const decorate = (model: Model): monacoEditor.IModelDeltaDecoration[] => {
 	const { templates, read } = parseModel(model)
+	const imageTemplates = new Set(templates.slice(0, maxImagePreviews))
 	return templates.map(template => ({
 		range: rangeOf(model, { from: template.nameFrom, to: template.nameTo }),
 		options: {
 			stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
 			inlineClassName: buttonClass,
 			inlineClassNameAffectsLetterSpacing: true,
-			before: preview(template, read(template.from, template.to))
+			before: preview(template, read(template.from, template.to), imageTemplates.has(template))
 		}
 	}))
 }

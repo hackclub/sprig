@@ -12,6 +12,9 @@ export const normalizeGithubApiUrl = (value: string): string | null => {
 	}
 }
 
+export const githubCredentialMatchesUser = (authorizedUser: string | null | undefined, userId: string | null | undefined): boolean =>
+	!!authorizedUser && !!userId && authorizedUser === userId
+
 export const githubProxyUrl = (value: string): string => {
 	const url = normalizeGithubApiUrl(value)
 	if (!url) throw new Error('Unsupported GitHub API URL')

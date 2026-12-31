@@ -41,6 +41,7 @@ import { chooseEngine, editorEngine, engineNames, otherEngine } from "../lib/edi
 import { onRun } from "./big-interactive-pages/editor";
 import { themeNames, themePreference } from '../lib/state';
 import { validateGitHubToken, forkRepository, createBranch, createCommit, fetchLatestCommitSha, createTreeAndCommit, createPullRequest, fetchForkedRepository, updateBranch, createBlobForImage, findGamePullRequest, recordGamePullRequest, fetchCommitTreeSha, updatePullRequest, EDITOR_BRANCH_PREFIX, delay } from "../lib/game-saving/github";
+import { githubCredentialMatchesUser } from "../lib/game-saving/github-transport";
 
 const saveName = throttle(500, async (gameId: string, newName: string) => {
 	try {
@@ -274,7 +275,7 @@ const readCookie = (name: string): string | null => {
 const getGithubStateFromCookie = (userId: string | null | undefined) => {
 	const username = readCookie('githubUsername')
 	const authorizedUser = readCookie('githubUserId')
-	if (!username || !authorizedUser || authorizedUser !== userId) return
+	if (!username || !githubCredentialMatchesUser(authorizedUser, userId)) return
 	// The actual token is HttpOnly and is used only by the same-origin API proxy.
 	return { username, session: 'cookie' }
 }
@@ -417,9 +418,14 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 		}
 
 		const lowerCaseGameName = gameName.toLowerCase();
-		const isUnique = !existingGames.some(game => game.lowerCaseTitle === lowerCaseGameName);
+		const slug = gameFileSlug(gameName);
+		if (!slug) return { valid: false, message: "Use a name with letters or numbers (no slashes, '..' or leading dot)." };
+		const lowerCaseSlug = slug.toLowerCase();
+		const isUnique = !existingGames.some(game =>
+			game.lowerCaseTitle === lowerCaseGameName || game.filename?.toLowerCase() === lowerCaseSlug
+		);
 		if (!isUnique) {
-			return { valid: false, message: "The game name already exists in the gallery. Please choose a different name." };
+			return { valid: false, message: "The game name or filename already exists in the gallery. Please choose a different name." };
 		}
 
 		return { valid: true, message: "The game name is valid and unique." };

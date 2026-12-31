@@ -112,6 +112,7 @@ test('unsafe game names and thumbnails are rejected', () => {
 	expect(gameFileSlug('Dr. Mario')).toBe('Dr-Mario')
 	expect(gameFileSlug("Cat's Quest!")).toBe('Cats-Quest')
 	expect(gameFileSlug('Box  --  Town')).toBe('Box-Town')
+	expect(gameFileSlug('Battleship!')).toBe('Battleship')
 	for (const slug of ['Box Town', 'Dr. Mario', "Cat's Quest!", '8-bit_Runner']) {
 		expect(`${gameFileSlug(slug)}.js`).toMatch(/^[a-zA-Z0-9_-]+\.js$/)
 	}

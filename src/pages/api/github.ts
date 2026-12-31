@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 import { getSession } from '../../lib/game-saving/account'
-import { normalizeGithubApiUrl } from '../../lib/game-saving/github-transport'
+import { githubCredentialMatchesUser, normalizeGithubApiUrl } from '../../lib/game-saving/github-transport'
 
 const maxProxyBodyBytes = 8 * 1024 * 1024
 
@@ -37,7 +37,7 @@ const handler: APIRoute = async ({ request, cookies }) => {
 	if (!accessToken) return new Response('GitHub authorization required', { status: 401 })
 	const session = await getSession(cookies)
 	const authorizedUser = cookies.get('githubUserId')?.value
-	if (!session?.session.full || !authorizedUser || session.user.id !== authorizedUser)
+	if (!session?.session.full || !githubCredentialMatchesUser(authorizedUser, session.user.id))
 		return new Response('GitHub authorization does not belong to this user', { status: 403 })
 	const target = normalizeGithubApiUrl(new URL(request.url).searchParams.get('url') ?? '')
 	if (!target) return new Response('Invalid GitHub API URL', { status: 400 })

@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws'
 import http from 'http'
 import * as map from 'lib0/map'
 import { StatsD } from 'node-statsd'
+import { parseSignalingMessage } from '../src/protocol.js'
 
 const wsReadyStateConnecting = 0
 const wsReadyStateOpen = 1
@@ -26,7 +27,7 @@ const options = {
 const metrics = new StatsD(options);
 
 const port = process.env.PORT || 4444
-const wss = new WebSocketServer({ noServer: true })
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
 
 const server = http.createServer((request, response) => {
   response.writeHead(200, { 'Content-Type': 'text/plain' })
@@ -59,7 +60,6 @@ const send = (conn, message) => {
  * @param {any} conn
  */
 const onconnection = conn => {
-  console.log("conn", conn)
   metrics.increment('signaling.connection', 1);
 
   /**
@@ -67,6 +67,8 @@ const onconnection = conn => {
    */
   const subscribedTopics = new Set()
   let closed = false
+  let messageCount = 0
+  let rateWindowStart = Date.now()
   // Check if connection is still alive
   let pongReceived = true
   const pingInterval = setInterval(() => {
@@ -96,15 +98,28 @@ const onconnection = conn => {
     subscribedTopics.clear()
     closed = true
   })
-  conn.on('message', /** @param {object} message */ message => {
-    if (typeof message === 'string' || message instanceof Buffer) {
-      message = JSON.parse(message)
+  conn.on('message', /** @param {object} input */ input => {
+    if (closed) return
+    const now = Date.now()
+    if (now - rateWindowStart > 10000) {
+      rateWindowStart = now
+      messageCount = 0
+    }
+    if (++messageCount > 100) {
+      conn.close(1008, 'Rate limit exceeded')
+      return
+    }
+    let message
+    try {
+      message = parseSignalingMessage(input)
+    } catch (error) {
+      conn.close(1003, error instanceof Error ? error.message : 'Invalid message')
+      return
     }
     if (message && message.type && !closed) {
       switch (message.type) {
         case 'subscribe':
           /** @type {Array<string>} */ (message.topics || []).forEach(topicName => {
-            console.log("topic", topicName)
             if (typeof topicName === 'string') {
               // add conn to topic
               const topic = map.setIfUndefined(topics, topicName, () => new Set())

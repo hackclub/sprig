@@ -1,5 +1,6 @@
 import type { NormalizedError } from '../state'
 import { runGame, runGameHeadless } from '.'
+import { freezeMessagePort } from './sandbox-realm'
 import {
 	type ParentToSandboxMessage,
 	type SandboxReadyMessage,
@@ -105,7 +106,8 @@ port.onmessage = (event: MessageEvent) => {
 }
 
 window.addEventListener('keydown', (event) => {
-	if (event.ctrlKey || event.metaKey || event.key === 'Escape') {
+	// Only return focus to the editor. Never forward run/save/publish shortcuts.
+	if (event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
 		if (channelId) {
 			post({
 				type: 'SHORTCUT_KEY',
@@ -120,6 +122,10 @@ window.addEventListener('keydown', (event) => {
 		}
 	}
 })
+
+// The game runs in this realm via new Function. Freeze the port after installing
+// its handler and before READY lets the parent send any game code.
+freezeMessagePort(port)
 
 const secret = location.hash.slice(1)
 if (secret) {

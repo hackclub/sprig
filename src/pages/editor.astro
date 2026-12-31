@@ -9,6 +9,7 @@ import { mobileUserAgent } from '../lib/utils/mobile'
 import MobileUnsupported from '../components/popups-etc/mobile-unsupported'
 import UploadWarningModal from '../components/popups-etc/upload-failed-warning'
 import { showUploadWarningModal } from '../lib/upload'
+import { readTextWithLimit } from '../lib/utils/github-raw'
 
 // Redirects for legacy Sprig URLs
 const galleryRegex = /^https:\/\/raw\.githubusercontent\.com\/hackclub\/sprig\/main\/games\/(.+)\.js$/
@@ -58,9 +59,11 @@ async function getReviewPayload(url: URL) {
 	if (!rawUrl) return { code: undefined, rawUrl: undefined, prUrl, error: 'Review link is missing a valid GitHub raw URL.' }
 
 	try {
-		const response = await fetch(rawUrl, { headers: { Accept: 'text/plain' } })
+		const response = await fetch(rawUrl, { headers: { Accept: 'text/plain' }, redirect: 'error', signal: AbortSignal.timeout(10_000) })
 		if (!response.ok) return { code: undefined, rawUrl, prUrl, error: `Could not load game code from GitHub (${response.status}).` }
-		return { code: await response.text(), rawUrl, prUrl }
+		const code = await readTextWithLimit(response)
+		if (code === null) return { code: undefined, rawUrl, prUrl, error: 'The review source is too large (maximum 2 MB).' }
+		return { code, rawUrl, prUrl }
 	} catch {
 		return { code: undefined, rawUrl, prUrl, error: 'Could not load game code from GitHub.' }
 	}

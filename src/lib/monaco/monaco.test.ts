@@ -77,6 +77,13 @@ test('template dimensions detect uneven rows', () => {
 	expect(templateDimensions('   ')).toBeNull()
 })
 
+test('preview generation rejects unbounded templates before allocating canvases', () => {
+	expect(isDrawable('0'.repeat(70_000))).toBe(false)
+	expect(isDrawable('0'.repeat(257))).toBe(false)
+	expect(templateDimensions('0'.repeat(5000))).toBeNull()
+	expect(templateDimensions('0\n'.repeat(5000))).toBeNull()
+})
+
 test('quick fixes close open templates and fix invalid input keys', () => {
 	const openCode = 'const a = map`\np.\n.g\nsetMap(a)'
 	const openFixes = findQuickFixes(openCode, parser.parse(openCode), 10, 14)

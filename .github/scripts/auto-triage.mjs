@@ -9,6 +9,7 @@ import {
 	extractAboutAndGameplay,
 	extractAuthor,
 	findUnsupportedBrowserApis,
+	gameFileSlug,
 	getIssueLabels,
 	getMetadataValue,
 	getRepository,
@@ -422,6 +423,9 @@ function validatePullRequestBody(body) {
 
 async function validateMetadata(content, filename, workspace) {
 	const { checks, values, hasHeader } = validateMetadataHeader(content, filename);
+	if (values.title && !gameFileSlug(values.title)) {
+		checks.push({ name: "Metadata title filename", ok: false, detail: "Use a title with letters or numbers so it produces a safe game filename." });
+	}
 
 	const TUTORIAL_FILES = ["getting_started.js", "maze_game_starter.js", "sprig_dodge.js"];
 	const isTutorial = TUTORIAL_FILES.some((tutFile) => {
@@ -459,12 +463,15 @@ async function validateMetadata(content, filename, workspace) {
 async function findTitleConflict(title, filename, workspace) {
 	const gamesDir = path.join(workspace, "games");
 	const normalizedTitle = normalize(title);
+	const slug = gameFileSlug(title);
+	const normalizedSlug = slug?.toLowerCase() ?? "";
 	for (const gameFile of readdirSync(gamesDir).filter((file) => file.endsWith(".js"))) {
 		if (gameFile === filename) continue;
+		if (normalizedSlug && path.basename(gameFile, ".js").toLowerCase() === normalizedSlug) return `games/${gameFile}`;
 		const content = readFileSafe(path.join(gamesDir, gameFile));
 		if (!content) continue;
 		const existingTitle = getMetadataValue(content, "title");
-		if (normalize(existingTitle) === normalizedTitle) return `games/${gameFile}`;
+		if (normalize(existingTitle) === normalizedTitle || (normalizedSlug && gameFileSlug(existingTitle)?.toLowerCase() === normalizedSlug)) return `games/${gameFile}`;
 	}
 
 	const openPulls = await getOpenPulls();
@@ -474,11 +481,12 @@ async function findTitleConflict(title, filename, workspace) {
 		const prFiles = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${pr.number}/files`);
 		for (const file of prFiles) {
 			if (file.filename.startsWith("games/") && file.filename.endsWith(".js")) {
+				if (normalizedSlug && path.basename(file.filename, ".js").toLowerCase() === normalizedSlug) return `PR #${pr.number} (${file.filename})`;
 				const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${pr.head.sha}/${file.filename}`);
 				if (res.ok) {
 					const content = await res.text();
 					const existingTitle = getMetadataValue(content, "title");
-					if (normalize(existingTitle) === normalizedTitle) return `PR #${pr.number} (${file.filename})`;
+					if (normalize(existingTitle) === normalizedTitle || (normalizedSlug && gameFileSlug(existingTitle)?.toLowerCase() === normalizedSlug)) return `PR #${pr.number} (${file.filename})`;
 				}
 			}
 		}

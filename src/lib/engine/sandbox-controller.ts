@@ -162,6 +162,7 @@ export class SandboxedGameController implements SandboxedGameControllerHandle {
 				this.options.onBitmaps?.(event.data.bitmaps)
 				break
 			case 'SHORTCUT_KEY': {
+				if (event.data.key !== 'Escape' || event.data.ctrlKey || event.data.metaKey || event.data.altKey) break
 				const syntheticEvent = new KeyboardEvent('keydown', {
 					key: event.data.key,
 					code: event.data.code,
