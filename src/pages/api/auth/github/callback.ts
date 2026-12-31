@@ -103,7 +103,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
 		console.error("GitHub OAuth callback error:", error);
 		return renderResponse(origin, {
 			status: "error",
-			message: "Error during GitHub OAuth callback: " + (error as Error).message,
+			message: "Error during GitHub OAuth callback",
 		});
 	}
 };

@@ -121,7 +121,7 @@ export async function fetchGitHubAccessToken(
 		const textResponse = await response.text();
 
 		if (!response.ok) {
-			console.error("GitHub OAuth token request failed:", textResponse);
+			console.error(`GitHub OAuth token request failed with status ${response.status}`);
 			return null;
 		}
 

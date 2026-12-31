@@ -1,6 +1,18 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+
+// Only PNG, JPEG, WebP and GIF are accepted below. Disable unrelated native decoders.
+sharp.block({ operation: [
+	"VipsForeignLoadHeifFile", "VipsForeignLoadHeifBuffer",
+	"VipsForeignLoadSvgFile", "VipsForeignLoadSvgBuffer",
+	"VipsForeignLoadTiffFile", "VipsForeignLoadTiffBuffer",
+	"VipsForeignLoadVips", "VipsForeignLoadVipsFile",
+	"VipsForeignLoadPdfFile", "VipsForeignLoadPdfBuffer",
+	"VipsForeignLoadMagickFile", "VipsForeignLoadMagickBuffer",
+	"VipsForeignLoadMagick7File", "VipsForeignLoadMagick7Buffer"
+] });
+
 import {
 	REVIEW_BOT_MARKER,
 	addLabels,

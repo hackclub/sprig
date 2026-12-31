@@ -38,7 +38,7 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 				|| game.lowerCaseAuthor.includes(lowerCaseQuery))
 			.filter(game => filter.tags.every(tag => tag === "_new" ? game.isNew : game.tags.includes(tag)));
 
-		const counts: { [tags: string]: number } = {};
+		const counts = Object.create(null) as { [tags: string]: number };
 		for (const game of matching) {
 			for (const tag of game.tags) counts[tag] = (counts[tag] ?? 0) + 1;
 		}
@@ -122,7 +122,7 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 								value={SortOrder[filter.sort]}
 								onChange={(event) => {
 									const next = (event.target! as HTMLSelectElement).value as keyof typeof SortOrder;
-									if (!next || !(next in SortOrder)) return;
+									if (!next || !Object.hasOwn(SortOrder, next)) return;
 									setFilter(_filter => ({ ..._filter, sort: SortOrder[next] }));
 								}}>
 								<option value="">Sort by...</option>

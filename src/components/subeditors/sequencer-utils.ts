@@ -108,6 +108,7 @@ export const parseBPM = (input: string): number | null => {
 const audioCtx = lazy(() => new AudioContext())
 
 export const playNote = (symbol: string, duration: number, instrument: InstrumentType): void => {
+	if (!Object.hasOwn(tones, symbol)) return
 	const hz = tones[symbol]!
 	playFrequency(hz, duration, instrument, audioCtx, audioCtx.destination)
 }

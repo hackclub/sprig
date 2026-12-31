@@ -46,7 +46,7 @@ const completeProperty = (node: SyntaxNode, context: CompletionContext, from: nu
 	if (calleeName && spriteLists.includes(calleeName))
 		return { from, options: listCompletions, validFor: /^\w*$/ }
 	if (calleeName && calleeName !== 'getFirst') return null
-	if (receiver.name === 'VariableName' && context.state.sliceDoc(receiver.from, receiver.to) in globals) return null
+	if (receiver.name === 'VariableName' && Object.hasOwn(globals, context.state.sliceDoc(receiver.from, receiver.to))) return null
 	return { from, options: spriteCompletions, validFor: /^\w*$/ }
 }
 

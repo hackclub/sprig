@@ -1,5 +1,5 @@
 const getStringConstants = (code: string): Record<string, string> => {
-	const constants: Record<string, string> = {}
+	const constants = Object.create(null) as Record<string, string>
 	const stringAssignment = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(['"`])([\s\S]*?)\2/g
 	let match: RegExpExecArray | null
 
@@ -25,7 +25,7 @@ const getStringConstants = (code: string): Record<string, string> => {
 }
 
 const getBitmapConstants = (code: string): Record<string, string> => {
-	const bitmaps: Record<string, string> = {}
+	const bitmaps = Object.create(null) as Record<string, string>
 	const bitmapAssignment = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*bitmap\s*`([\s\S]*?)`/g
 	let match: RegExpExecArray | null
 	while ((match = bitmapAssignment.exec(code))) {
@@ -101,7 +101,7 @@ const resolveSpriteKey = (expression: string, constants: Record<string, string>)
 	const value = expression.trim()
 	const quoted = value.match(/^(['"`])(.+)\1$/)
 	if (quoted?.[2]?.length === 1) return quoted[2]
-	if (constants[value]) return constants[value]
+	if (Object.hasOwn(constants, value)) return constants[value]
 	return null
 }
 
