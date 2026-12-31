@@ -4,24 +4,16 @@ import { defaultExampleCode } from '../../lib/examples'
 import { getGalleryGames } from '../../lib/game-saving/gallery'
 import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
 import { isSameOriginRequest } from '../../lib/game-saving/github-transport'
+import { createRateLimiter } from '../../lib/utils/rate-limit'
 import fs from 'fs'
 import path from 'path'
 
 const SPRIG_BASE_URL = process.env.SPRIG_BASE_URL || 'http://localhost:3000'
 const maxNameLength = 200
-const reviewWindowMs = 10 * 60 * 1000
-const maxReviewUploadsPerWindow = 60
-let reviewWindow = { startedAt: 0, count: 0 }
+const reviewUploadLimiter = createRateLimiter({ limit: 60, windowMs: 10 * 60 * 1000 })
 
 const cleanName = (value: string) => value.replaceAll('*/', '* /').replace(/\s+/g, ' ').trim().slice(0, maxNameLength)
 const createDefaultWithTitle = (title: string) => defaultExampleCode.replace('@title: ', `@title: ${cleanName(title)}`)
-
-const allowReviewUpload = (): boolean => {
-	const now = Date.now()
-	if (now - reviewWindow.startedAt > reviewWindowMs) reviewWindow = { startedAt: now, count: 0 }
-	reviewWindow.count++
-	return reviewWindow.count <= maxReviewUploadsPerWindow
-}
 
 export const GET: APIRoute = async ({ request, cookies, redirect }) => {
 	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
@@ -70,7 +62,6 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 	const expectedToken = process.env.REVIEW_UPLOAD_TOKEN
 	if (!expectedToken) return new Response('Review upload is not configured', { status: 503 })
 	if (request.headers.get('authorization') !== `Bearer ${expectedToken}`) return new Response('Unauthorized', { status: 401 })
-	if (!allowReviewUpload()) return new Response('Too many review uploads. Try again later.', { status: 429 })
 
 	let name: string | undefined
 	let code: string | undefined
@@ -91,6 +82,10 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 	} catch (error) {
 		return new Response(typeof error === 'string' ? error : 'Bad request body', { status: 400 })
 	}
+	const clientIp = request.headers.get('x-real-ip')
+		?? request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
+		?? 'unknown'
+	if (!reviewUploadLimiter.allow(clientIp)) return new Response('Too many review uploads. Try again later.', { status: 429 })
 
 	const game = await makeGame('review-user', true, name, code)
 	const createdGame = await getGame(game.id)
