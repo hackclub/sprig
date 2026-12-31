@@ -182,5 +182,39 @@ test('watchEditorLag ignores modifiers/shortcuts/unfocused/hidden/inactive and t
 	expect(dom.container.count('wheel')).toBe(0)
 	expect(dom.doc.count('visibilitychange')).toBe(0)
 	expect(dom.win.count('blur')).toBe(0)
+	expect(dom.win.count('focus')).toBe(0)
+	stop()
+})
+
+test('grants a fresh grace period when returning to a hidden tab or refocusing the window', () => {
+	const dom = createFakeDom()
+	const onLag = vi.fn()
+	const stop = watchEditorLag(dom.container as unknown as HTMLElement, onLag)
+	dom.setNow(4000)
+
+	// Tab hidden for a long time: grace starts when it becomes visible again
+	dom.doc.hidden = true
+	dom.doc.emit('visibilitychange')
+	dom.setNow(20_000)
+	dom.doc.hidden = false
+	dom.doc.emit('visibilitychange')
+	dom.container.emit('keydown', { key: 'a' })
+	expect(dom.rafs.size).toBe(0)
+	dom.setNow(22_100)
+	dom.container.emit('keydown', { key: 'a' })
+	expect(dom.rafs.size).toBe(1)
+	dom.flushRaf(300)
+	dom.flushRaf(300)
+	expect(onLag).not.toHaveBeenCalled()
+
+	// Window blur then focus after a long pause also gets a fresh grace
+	dom.win.emit('blur')
+	dom.setNow(40_000)
+	dom.win.emit('focus')
+	dom.container.emit('keydown', { key: 'a' })
+	expect(dom.rafs.size).toBe(0)
+	dom.setNow(42_100)
+	dom.container.emit('keydown', { key: 'a' })
+	expect(dom.rafs.size).toBe(1)
 	stop()
 })

@@ -123,8 +123,9 @@ export const watchEditorLag = (
 		container.removeEventListener('keydown', onKeyDown, true)
 		container.removeEventListener('input', scheduleProbe)
 		container.removeEventListener('wheel', scheduleProbe)
-		document.removeEventListener('visibilitychange', onPause)
+		document.removeEventListener('visibilitychange', onVisibilityChange)
 		window.removeEventListener('blur', onPause)
+		window.removeEventListener('focus', onResume)
 	}
 
 	const scheduleProbe = () => {
@@ -164,12 +165,22 @@ export const watchEditorLag = (
 		detector.pause(performance.now())
 	}
 
+	const onResume = () => {
+		detector.pause(performance.now())
+	}
+
+	const onVisibilityChange = () => {
+		if (document.hidden) onPause()
+		else onResume()
+	}
+
 	// Capture keydown so synchronous editor work inside the key handler is measured too
 	container.addEventListener('keydown', onKeyDown, { capture: true, passive: true })
 	container.addEventListener('input', scheduleProbe, { passive: true })
 	container.addEventListener('wheel', scheduleProbe, { passive: true })
-	document.addEventListener('visibilitychange', onPause)
+	document.addEventListener('visibilitychange', onVisibilityChange)
 	window.addEventListener('blur', onPause)
+	window.addEventListener('focus', onResume)
 
 	return stop
 }
