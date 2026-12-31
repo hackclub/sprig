@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { getFullSession, getGame, updateDocument } from "../../../lib/game-saving/account";
+import { isSafeGithubPrUrl } from "../../../lib/game-saving/github-transport";
 
 export const POST: APIRoute = async ({ request, cookies }) => {
 	try {
@@ -8,9 +9,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
 		const errors: string[] = [];
 
-		if (typeof gameId !== "string")
+		if (typeof gameId !== "string" || gameId.length > 200)
 			errors.push(`Invalid gameId: ${gameId}`);
-		if (typeof githubPR !== "string")
+		if (typeof githubPR !== "string" || githubPR.length > 2048 || !isSafeGithubPrUrl(githubPR))
 			errors.push(`Invalid githubPR: ${githubPR}`);
 		if (typeof isPublished !== "boolean")
 			errors.push(`Invalid isPublished: ${isPublished}`);

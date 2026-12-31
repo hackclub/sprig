@@ -41,7 +41,7 @@ import { chooseEngine, editorEngine, engineNames, otherEngine } from "../lib/edi
 import { onRun } from "./big-interactive-pages/editor";
 import { themeNames, themePreference } from '../lib/state';
 import { validateGitHubToken, forkRepository, createBranch, createCommit, fetchLatestCommitSha, createTreeAndCommit, createPullRequest, fetchForkedRepository, updateBranch, createBlobForImage, findGamePullRequest, recordGamePullRequest, fetchCommitTreeSha, updatePullRequest, EDITOR_BRANCH_PREFIX, delay } from "../lib/game-saving/github";
-import { githubCredentialMatchesUser } from "../lib/game-saving/github-transport";
+import { githubCredentialMatchesUser, isSafeGithubPrUrl } from "../lib/game-saving/github-transport";
 
 const saveName = throttle(500, async (gameId: string, newName: string) => {
 	try {
@@ -251,16 +251,6 @@ const constructGithubAuthUrl = (userId: string | null): string => {
 	const state = encodeURIComponent(JSON.stringify({ userId, nonce }));
 
 	return `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}`;
-};
-
-const isSafeGitHubPrUrl = (url: string | null): url is string => {
-	if (!url) return false;
-	try {
-		const parsed = new URL(url);
-		return parsed.protocol === "https:" && parsed.hostname === "github.com" && /^\/hackclub\/sprig\/pull\/\d+(?:\/.*)?$/.test(parsed.pathname);
-	} catch {
-		return false;
-	}
 };
 
 const readCookie = (name: string): string | null => {
@@ -1085,7 +1075,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											closed_updated: `Your game is up to date in pull request #${githubPRUrl.value?.match(/\/pull\/(\d+)/)?.[1] ?? ""}. Because it was closed by a reviewer, ask a reviewer to reopen it when you're ready!`,
 										}[publishOutcome.value]}
 									</p>
-									<Button onClick={() => { if (isSafeGitHubPrUrl(githubPRUrl.value)) window.open(githubPRUrl.value, "_blank", "noopener,noreferrer") }}>
+									<Button onClick={() => { if (isSafeGithubPrUrl(githubPRUrl.value)) window.open(githubPRUrl.value, "_blank", "noopener,noreferrer") }}>
 										View on GitHub
 									</Button>
 									<Button class={styles.newPRButton} onClick={() => {publishSuccess.value = false; 
@@ -1128,7 +1118,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											Reconnect GitHub
 										</Button>
 									)}
-									{isSafeGitHubPrUrl(githubPRUrl.value) && (
+									{isSafeGithubPrUrl(githubPRUrl.value) && (
 										<Button onClick={() => window.open(githubPRUrl.value!, "_blank", "noopener,noreferrer")}>
 											View on GitHub
 										</Button>

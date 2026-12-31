@@ -1,5 +1,15 @@
 export const githubApiOrigin = 'https://api.github.com'
 
+export const isSafeGithubPrUrl = (value: string | null | undefined): value is string => {
+	if (!value) return false
+	try {
+		const url = new URL(value)
+		return url.protocol === 'https:' && url.hostname === 'github.com' && /^\/hackclub\/sprig\/pull\/\d+(?:\/.*)?$/.test(url.pathname)
+	} catch {
+		return false
+	}
+}
+
 /** Only GitHub's API origin is allowed through the credentialed server proxy. */
 export const normalizeGithubApiUrl = (value: string): string | null => {
 	try {
