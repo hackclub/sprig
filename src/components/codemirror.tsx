@@ -17,7 +17,7 @@ export default function CodeMirror(props: EngineProps) {
 	latest.current = props
 
 	useEffect(() => {
-		const { room, initialCode } = latest.current
+		const { room, initialCode, initialSelection, restoreFocus } = latest.current
 		const editor = new EditorView({
 			state: createEditorState(
 				room ? room.text.toString() : initialCode,
@@ -27,6 +27,16 @@ export default function CodeMirror(props: EngineProps) {
 			),
 			parent: parent.current!
 		})
+		if (initialSelection) {
+			const max = editor.state.doc.length
+			const anchor = Math.max(0, Math.min(max, initialSelection.from))
+			const head = Math.max(0, Math.min(max, initialSelection.to))
+			editor.dispatch({
+				selection: { anchor, head },
+				effects: EditorView.scrollIntoView(head, { y: 'center' })
+			})
+			if (restoreFocus) editor.focus()
+		}
 		setView(editor)
 		latest.current.onReady(codeMirrorEditor(editor))
 		return () => editor.destroy()

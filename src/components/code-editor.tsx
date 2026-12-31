@@ -1,7 +1,20 @@
 import type { Signal } from '@preact/signals'
 import type { ComponentType } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { type CodeEditor, detectEngine, type EditorEngine, editorEngine, type PageCommand } from '../lib/editor/code-editor'
+import { IoClose } from 'react-icons/io5'
+import {
+	chooseEngine,
+	type CodeEditor,
+	confirmLagFallback,
+	detectEngine,
+	dismissFallbackNotice,
+	type EditorEngine,
+	editorEngine,
+	engineFallbackNotice,
+	type FromTo,
+	type PageCommand,
+	revertLagFallback
+} from '../lib/editor/code-editor'
 import type { Room } from '../lib/room'
 import { codeEditor, isNewSaveStrat, openEditor, type PersistenceState, problems, type RoomState } from '../lib/state'
 import { startSavingGame } from './big-interactive-pages/editor'
@@ -9,6 +22,8 @@ import styles from './code-editor.module.css'
 
 export interface EngineProps {
 	initialCode: string
+	initialSelection?: FromTo | undefined
+	restoreFocus?: boolean | undefined
 	/** Set when other people are editing the same code */
 	room: Room | undefined
 	commands: PageCommand[]
@@ -73,25 +88,44 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 	const [loaded, setLoaded] = useState<{ engine: EditorEngine, Engine: ComponentType<EngineProps> }>()
 	const [failed, setFailed] = useState(false)
 	const [ready, setReady] = useState(false)
+	const container = useRef<HTMLDivElement>(null)
 	const code = useRef(props.initialCode)
+	const selection = useRef<FromTo | undefined>(undefined)
+	const restoreFocus = useRef(false)
+	const loadedEngine = useRef<EditorEngine | null>(null)
 	const engine = editorEngine.value
+	const fallbackNotice = engineFallbackNotice.value
 
 	useEffect(() => { editorEngine.value ??= detectEngine() }, [])
 	useEffect(() => {
 		if (!engine) return undefined
+		// Already showing this engine (e.g. switching back before the other chunk loaded)
+		if (loadedEngine.current === engine && codeEditor.peek()) return undefined
 		let cancelled = false
 		loadEngine(engine).then(Engine => {
 			if (cancelled) return
 			// Switching editors carries over whatever is in the current one
-			code.current = codeEditor.peek()?.getCode() ?? code.current
+			const current = codeEditor.peek()
+			if (current) {
+				code.current = current.getCode()
+				selection.current = current.getSelection()
+				restoreFocus.current = !!container.current?.contains(document.activeElement)
+			}
 			openEditor.value = null
 			codeEditor.value = null
 			problems.value = []
+			loadedEngine.current = engine
 			setReady(false)
 			setLoaded({ engine, Engine })
+			if (engine === 'codemirror' && engineFallbackNotice.peek() === 'lag') confirmLagFallback()
 		}).catch(error => {
 			if (cancelled) return
 			console.error(error)
+			if (engine === 'codemirror' && loadedEngine.current === 'monaco' && codeEditor.peek()) {
+				// Stay on the working Monaco instance instead of leaving mismatched UI state
+				revertLagFallback()
+				return
+			}
 			// CodeMirror is much smaller, so it may well load when Monaco didn't
 			if (engine === 'monaco') editorEngine.value = 'codemirror'
 			else if (!codeEditor.peek()) setFailed(true)
@@ -100,11 +134,13 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 	}, [engine])
 
 	return (
-		<div class={`${styles.container} ${props.class ?? ''}`}>
+		<div ref={container} class={`${styles.container} ${props.class ?? ''}`}>
 			{loaded && room !== undefined && (
 				<loaded.Engine
 					key={loaded.engine}
 					initialCode={code.current}
+					initialSelection={selection.current}
+					restoreFocus={restoreFocus.current}
 					room={room ?? undefined}
 					commands={props.commands}
 					onChange={props.onChange}
@@ -114,6 +150,24 @@ export default function CodeEditorPane(props: CodeEditorProps) {
 						props.onReady(editor)
 					}}
 				/>
+			)}
+			{fallbackNotice === 'lag' && ready && loaded?.engine === 'codemirror' && (
+				<div class={styles.notice} role='status' aria-live='polite'>
+					<span>Switched to the lightweight editor because the VS Code editor was lagging.</span>
+					<div class={styles.noticeActions}>
+						<button type='button' class={styles.noticeAction} onClick={() => chooseEngine('monaco')}>
+							Switch back
+						</button>
+						<button
+							type='button'
+							class={styles.noticeClose}
+							aria-label='Dismiss'
+							onClick={dismissFallbackNotice}
+						>
+							<IoClose />
+						</button>
+					</div>
+				</div>
 			)}
 			{!failed && (
 				<div

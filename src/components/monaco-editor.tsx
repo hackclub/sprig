@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
+import { canAutoFallback, fallbackForLag } from '../lib/editor/code-editor'
+import { watchEditorLag } from '../lib/editor/lag-detector'
 import { goToProblem } from '../lib/editor/problems'
 import { monacoCodeEditor } from '../lib/monaco/adapter'
 import { showProblems } from '../lib/monaco/problems'
@@ -6,7 +8,7 @@ import { connectRoom } from '../lib/monaco/room'
 import { monaco } from '../lib/monaco/setup'
 import { showTemplates } from '../lib/monaco/templates'
 import { applyTheme } from '../lib/monaco/theme'
-import { cursorInfo, theme } from '../lib/state'
+import { cursorInfo, openEditor, theme } from '../lib/state'
 import type { EngineProps } from './code-editor'
 import styles from './monaco-editor.module.css'
 
@@ -60,13 +62,21 @@ export default function MonacoEditor(props: EngineProps) {
 	latest.current = props
 
 	useEffect(() => {
-		const { room, initialCode, commands } = latest.current
+		const { room, initialCode, initialSelection, restoreFocus, commands } = latest.current
 		applyTheme(theme.peek())
 		const uri = monaco.Uri.parse('file:///game.js')
 		monaco.editor.getModel(uri)?.dispose()
 		const model = monaco.editor.createModel(room ? room.text.toString() : initialCode, 'javascript', uri)
 		model.setEOL(monaco.editor.EndOfLineSequence.LF)
 		const editor = monaco.editor.create(parent.current!, { ...options, model })
+		if (initialSelection) {
+			const max = model.getValueLength()
+			const start = model.getPositionAt(Math.max(0, Math.min(max, initialSelection.from)))
+			const end = model.getPositionAt(Math.max(0, Math.min(max, initialSelection.to)))
+			editor.setSelection(monaco.Range.fromPositions(start, end))
+			editor.revealPositionInCenterIfOutsideViewport(end)
+			if (restoreFocus) editor.focus()
+		}
 
 		// Shows the docs next to suggestions from the start. There's no option for this.
 		const suggestions = editor.getContribution('editor.contrib.suggestController') as any
@@ -119,8 +129,13 @@ export default function MonacoEditor(props: EngineProps) {
 		// Monaco measures letters once, which is too early if the font is still loading
 		document.fonts.load('14px "Fira Mono"').then(() => monaco.editor.remeasureFonts(), console.error)
 
+		const stopLagWatch = canAutoFallback()
+			? watchEditorLag(parent.current!, () => fallbackForLag(), () => !openEditor.peek())
+			: undefined
+
 		latest.current.onReady(monacoCodeEditor(editor, model, templates))
 		return () => {
+			stopLagWatch?.()
 			for (const disposable of disposables) disposable.dispose()
 			editor.dispose()
 			model.dispose()
