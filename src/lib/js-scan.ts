@@ -63,14 +63,17 @@ const skipRegex = (code: string, start: number): number | null => {
 	return null
 }
 
-function skipTemplate(code: string, start: number): number {
+const maxTemplateDepth = 64
+
+function skipTemplate(code: string, start: number, depth = 0): number {
+	if (depth > maxTemplateDepth) return code.length
 	let i = start + 1
 	while (i < code.length) {
 		const char = code[i]!
 		if (char === '\\') { i += 2; continue }
 		if (char === '`') return i + 1
 		if (char === '$' && code[i + 1] === '{') {
-			i = skipTemplateExpression(code, i + 2)
+			i = skipTemplateExpression(code, i + 2, depth + 1)
 			continue
 		}
 		i++
@@ -78,8 +81,9 @@ function skipTemplate(code: string, start: number): number {
 	return code.length
 }
 
-function skipTemplateExpression(code: string, start: number): number {
-	let depth = 1
+function skipTemplateExpression(code: string, start: number, depth: number): number {
+	if (depth > maxTemplateDepth) return code.length
+	let braces = 1
 	let i = start
 	let previous: Previous = null
 	const parens: boolean[] = []
@@ -94,7 +98,7 @@ function skipTemplateExpression(code: string, start: number): number {
 			continue
 		}
 		if (char === '`') {
-			i = skipTemplate(code, i)
+			i = skipTemplate(code, i, depth)
 			previous = { type: 'value' }
 			continue
 		}
@@ -115,15 +119,15 @@ function skipTemplateExpression(code: string, start: number): number {
 			}
 		}
 		if (char === '{') {
-			depth++
+			braces++
 			previous = { type: 'punct', char }
 			i++
 			continue
 		}
 		if (char === '}') {
-			depth--
+			braces--
 			i++
-			if (depth === 0) return i
+			if (braces === 0) return i
 			previous = { type: 'punct', char }
 			continue
 		}

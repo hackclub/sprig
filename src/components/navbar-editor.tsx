@@ -179,13 +179,13 @@ const openGitHubAuthPopup = (userId: string | null, publishDropdown: any, readyP
 			}, 500);
 
 			const handleMessage = (event: MessageEvent) => {
-				if (event.origin !== window.location.origin) return;
+				if (event.origin !== window.location.origin || event.source !== authWindow) return;
 
 				const { status, message, accessToken, githubUsername } = event.data ?? {};
 
 				const timeTaken = Date.now() - startTime;
 
-				if (status === "success") {
+				if (status === "success" && typeof accessToken === "string" && typeof githubUsername === "string") {
 					settled = true;
 					cleanup();
 					const expires = new Date(Date.now() + 7 * 864e5).toUTCString(); // 7 days

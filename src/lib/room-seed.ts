@@ -8,7 +8,10 @@ import * as Y from 'yjs'
 export const roomSeedClientId = async (roomId: string, code: string): Promise<number> => {
 	const material = new TextEncoder().encode(`${roomId}\0${code}`)
 	const digest = await crypto.subtle.digest('SHA-256', material)
-	return new DataView(digest).getUint32(0) || 1
+	const view = new DataView(digest)
+	const high = view.getUint32(0) & 0x1fffff
+	const low = view.getUint32(4)
+	return high * 0x100000000 + low || 1
 }
 
 /** An initial Yjs update that concurrent clients with the same code can apply without duplicating it. */
