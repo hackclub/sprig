@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks'
 import SandboxedGameFrame from './sandboxed-game-frame'
 import type { SandboxedGameControllerHandle } from '../../lib/engine/sandbox-controller'
+import { readTextWithLimit } from '../../lib/utils/github-raw'
 
 interface StandaloneSandboxPlayerProps {
 	code: string
@@ -27,10 +28,10 @@ export default function StandaloneSandboxPlayer(props: StandaloneSandboxPlayerPr
 
 		const interval = window.setInterval(async () => {
 			try {
-				const response = await fetch(props.watchFile!)
+				const response = await fetch(props.watchFile!, { redirect: 'error', signal: AbortSignal.timeout(10_000) })
 				if (!response.ok) return
-				const code = await response.text()
-				if (lastCode.current === code) return
+				const code = await readTextWithLimit(response)
+				if (code === null || lastCode.current === code) return
 				run(code)
 			} catch (error) {
 				console.error(error)

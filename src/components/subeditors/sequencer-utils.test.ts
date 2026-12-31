@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { cellsToTune, getBPM, tuneToCells, type Cells } from "./sequencer-utils"
+import { cellsToTune, getBPM, parseBPM, tuneToCells, type Cells } from "./sequencer-utils"
 import { textToTune, tuneToText } from "../../../engine/src/base"
 
 test('getBPM parses the tempo from a normal tune', () => {
@@ -35,4 +35,10 @@ test('cellsToTune produces only finite values', () => {
 			}
 		}
 	}
+})
+
+test('parseBPM ignores tempos that are empty, partial or out of range', () => {
+	for (const input of ['', ' ', '-', '-5', '0', '801', '1.5', 'e']) expect(parseBPM(input), input).toBeNull()
+	expect(parseBPM('1')).toBe(1)
+	expect(parseBPM('800')).toBe(800)
 })

@@ -3,6 +3,7 @@ import { useEffect } from 'preact/hooks'
 	
 // const helperUrl = 'http://localhost:3001/migration-helper.html'
 const helperUrl = 'https://editor.sprig.hackclub.com/migration-helper.html'
+const helperOrigin = new URL(helperUrl).origin
 
 export const getPuzzleLabFromLocalStorage = (allowRedirect: boolean): Promise<string> => new Promise((resolve) => {
 	if (sessionStorage.getItem('migratedPuzzleLab')) {
@@ -28,6 +29,7 @@ export const getPuzzleLabFromLocalStorage = (allowRedirect: boolean): Promise<st
 
 	let iframe: HTMLIFrameElement
 	const listener = (event: MessageEvent<unknown>) => {
+		if (event.origin !== helperOrigin || event.source !== iframe?.contentWindow) return
 		if (event.data
 		&& typeof event.data === 'object'
 		&& 'sprig' in event.data 
@@ -68,6 +70,7 @@ export const useNeedsManualMigration = (): Signal<boolean> => {
 	useEffect(() => {
 		let iframe: HTMLIFrameElement
 		const listener = (event: MessageEvent<unknown>) => {
+			if (event.origin !== helperOrigin || event.source !== iframe?.contentWindow) return
 			if (event.data
 			&& typeof event.data === 'object'
 			&& 'sprig' in event.data 

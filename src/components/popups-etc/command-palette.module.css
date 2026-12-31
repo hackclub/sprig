@@ -1,0 +1,69 @@
+.palette {
+	width: min(600px, calc(100vw - 24px));
+	margin: 56px auto 0;
+	padding: 6px;
+	color: var(--fg-widget);
+	background: var(--bg-widget);
+	border: 1px solid var(--border-widget);
+	border-radius: 8px;
+	box-shadow: 0 8px 28px #00000059;
+	overflow: hidden;
+}
+
+.palette::backdrop {
+	background: transparent;
+}
+
+.palette input {
+	width: 100%;
+	padding: 7px 10px;
+	font: inherit;
+	font-size: 0.9rem;
+	color: inherit;
+	background: var(--bg-editor);
+	border: 1px solid var(--accent);
+	border-radius: 4px;
+	outline: none;
+}
+
+.palette ul {
+	max-height: min(400px, 60vh);
+	margin: 6px 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.palette li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 6px 10px;
+	font-size: 0.875rem;
+	border-radius: 4px;
+	cursor: pointer;
+	transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.palette li[aria-selected='true'] {
+	color: var(--fg-on-accent);
+	background: var(--accent);
+}
+
+.palette kbd {
+	flex: none;
+	font: 0.78rem var(--font-code);
+	opacity: 0.8;
+}
+
+.palette p {
+	margin: 12px 10px;
+	font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.palette {
+		animation: widget-in 120ms ease-out;
+	}
+}

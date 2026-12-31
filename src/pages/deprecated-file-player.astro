@@ -2,12 +2,17 @@
 import '../global.css'
 import StandardHead from '../components/standard-head.astro'
 import StandaloneSandboxPlayer from '../components/big-interactive-pages/standalone-sandbox-player'
+import { normalizeSprigRawUrl, readTextWithLimit } from '../lib/utils/github-raw'
 
-const file = Astro.url.searchParams.get('file') ?? ''
-const codeRes = await fetch(file)
-const code = await codeRes.text()
-const watchMs = Astro.url.searchParams.has('watch')
-	? Number(Astro.url.searchParams.get('watch') || 1000)
+const file = normalizeSprigRawUrl(Astro.url.searchParams.get('file'))
+if (!file) return new Response('A public Sprig raw GitHub file URL is required', { status: 400 })
+const codeRes = await fetch(file, { redirect: 'error', signal: AbortSignal.timeout(10_000) })
+if (!codeRes.ok) return new Response('Could not load the Sprig source file', { status: 502 })
+const code = await readTextWithLimit(codeRes)
+if (code === null) return new Response('Source file is too large', { status: 413 })
+const requestedWatchMs = Number(Astro.url.searchParams.get('watch') || 1000)
+const watchMs = Astro.url.searchParams.has('watch') && Number.isFinite(requestedWatchMs)
+	? Math.max(1000, Math.min(60_000, requestedWatchMs))
 	: undefined
 ---
 

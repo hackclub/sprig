@@ -1,0 +1,42 @@
+.handle {
+	flex: none;
+	position: relative;
+	z-index: 5;
+	background: var(--border-panel);
+	touch-action: none;
+	user-select: none;
+	outline: none;
+}
+
+/* Wider than it looks, so it is easy to grab */
+.handle::before {
+	content: '';
+	position: absolute;
+	transition: background 150ms 100ms;
+}
+
+.handle:hover::before,
+.handle:focus-visible::before,
+.dragging::before {
+	background: var(--accent);
+}
+
+.vertical {
+	width: 1px;
+	height: 100%;
+	cursor: col-resize;
+}
+
+.vertical::before {
+	inset: 0 -3px;
+}
+
+.horizontal {
+	width: 100%;
+	height: 1px;
+	cursor: row-resize;
+}
+
+.horizontal::before {
+	inset: -3px 0;
+}

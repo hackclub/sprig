@@ -93,6 +93,9 @@ export const normalizeGameError = (gameError: GameError): NormalizedError => {
 		const stack = (gameError.error.stack ? normalizeStack(gameError.error.stack) : null) ?? []
 
 		let [line, col] = findErrorLineCol(gameError.error.stack, lineOffset)
+		const safariPosition = line === null ? findSafariPosition(gameError.error, lineOffset) : null
+		if (safariPosition) [line, col] = safariPosition
+		const loc = (gameError.error as { loc?: { line?: number, column?: number } }).loc
 
 		stack.reverse()
 
@@ -123,7 +126,7 @@ export const normalizeGameError = (gameError: GameError): NormalizedError => {
 		}
 
 		// adds line number to infinite recursion
-		if (!addedLineCol && line && col && stack[0]) {
+		if (!addedLineCol && line && col && stack[0] && !safariPosition) {
 			descriptionLines.unshift(`    at ${stack[0]!.callSite} (index.ts:${line}:${col})`)
 		} else if (!addedLineCol && line && col) {
 			// might not always be eval in some edge cases - change if this is the case
@@ -134,12 +137,20 @@ export const normalizeGameError = (gameError: GameError): NormalizedError => {
 		return {
 			description: descriptionLines.join('\n'),
 			raw: gameError.error,
-			line: line,
-			column: col
+			line: line ?? loc?.line ?? null,
+			column: col ?? (loc?.column == null ? null : loc.column + 1)
 		}
 	} else {
 		return { description: `Runtime Error: ${gameError.error}`, raw: gameError.error }
 	}
+}
+
+/** Safari leaves positions in the game's code out of the stack, but does put them on the error. */
+function findSafariPosition(error: Error, lineOffset: number): [number, number] | null {
+	const { line, column, sourceURL } = error as { line?: unknown, column?: unknown, sourceURL?: unknown }
+	// Only Sprig's own files have a URL
+	if (sourceURL || typeof line !== 'number' || typeof column !== 'number' || line <= lineOffset) return null
+	return [line - lineOffset, column]
 }
 
 /*

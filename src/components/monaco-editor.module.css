@@ -1,0 +1,78 @@
+.container {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+}
+
+.container :global(.sprig-template) {
+	padding: 2px 4px 2px 0;
+	border-radius: 0 4px 4px 0;
+	color: #ffffff !important;
+	background-color: var(--accent);
+	cursor: pointer;
+	box-shadow: 0 1px 0 #00000024;
+	transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.container :global(.sprig-template:hover) {
+	background-color: var(--accent-dark);
+	filter: brightness(1.06);
+	box-shadow: 0 2px 6px #00000033;
+}
+
+/* The preview in front of the name, which together look like one button */
+.container :global(.sprig-image),
+.container :global(.sprig-icon) {
+	padding-left: 4px;
+	border-radius: 3px 0 0 3px;
+}
+
+/* White behind it, as most sprites are drawn with dark lines */
+.container :global(.sprig-image) {
+	background: var(--image), linear-gradient(#ffffff 0 0), linear-gradient(var(--accent) 0 0);
+	background-origin: content-box;
+	background-clip: content-box, content-box, border-box;
+	background-size: contain;
+	background-position: center;
+	background-repeat: no-repeat, no-repeat, repeat;
+	image-rendering: pixelated;
+}
+
+.container :global(.sprig-icon) {
+	height: 21px;
+	font-size: 13px;
+	line-height: 22px;
+	vertical-align: top;
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+.container :global(.sprig-remote-0) { --remote: #2f7fd1; }
+.container :global(.sprig-remote-1) { --remote: #c2410c; }
+.container :global(.sprig-remote-2) { --remote: #15803d; }
+.container :global(.sprig-remote-3) { --remote: #9333ea; }
+.container :global(.sprig-remote-4) { --remote: #be185d; }
+.container :global(.sprig-remote-5) { --remote: #0f766e; }
+
+.container :global(.sprig-remote-selection) {
+	background: color-mix(in srgb, var(--remote) 28%, transparent);
+}
+
+.container :global(.sprig-remote-cursor) {
+	width: 0;
+	border-left: 2px solid var(--remote);
+	pointer-events: none;
+}
+
+.container :global(.sprig-remote-cursor span) {
+	position: absolute;
+	bottom: 100%;
+	left: -2px;
+	padding: 1px 5px;
+	font-size: 11px;
+	line-height: 14px;
+	white-space: nowrap;
+	color: #ffffff;
+	background: var(--remote);
+	border-radius: 3px 3px 3px 0;
+}

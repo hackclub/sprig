@@ -17,7 +17,7 @@
 			window.parent.postMessage({
 				sprig: true,
 				puzzleLab: window.localStorage.getItem('puzzle-lab') || ''
-			}, '*')
+			}, referrer.origin)
 		</script>
 	</body>
 </html>

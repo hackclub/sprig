@@ -93,13 +93,21 @@ export const loginCodeTemplate = (code: string): EmailSpec => ({
 	].join('\n')
 })
 
+/** Emails are HTML; user-controlled names must never be interpolated raw. */
+export const escapeHtml = (value: string): string => value
+	.replace(/&/g, '&amp;')
+	.replace(/</g, '&lt;')
+	.replace(/>/g, '&gt;')
+	.replace(/"/g, '&quot;')
+	.replace(/'/g, '&#39;')
+
 export const tempGameTemplate = (user: User, game: Game): EmailSpec => {
 	const loginUrl = `https://sprig.hackclub.com/login?email=${encodeURIComponent(user.email)}&to=${encodeURIComponent(`/~/${game.id}`)}`
 	return {
 		subject: 'How to access your game | Sprig',
 		html: `
 			<p>Hi! You started working on a game in <a href="https://sprig.hackclub.com">Sprig</a>, and we made you an account if you ever want to keep working on it.</p>
-			<p>Game name: <strong>${game.name ?? 'Untitled'}</strong></p>
+			<p>Game name: <strong>${escapeHtml(game.name ?? 'Untitled')}</strong></p>
 			<p>To edit your game in the future, just head to <a href="${loginUrl}">${loginUrl}</a></p>
 			<p>Happy hacking!</p>
 			<p><small>(Not you? You can safely ignore this email and/or delete the game. Your Sprig account is safe and only you can log in.)</small></p>

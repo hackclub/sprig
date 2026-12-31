@@ -1,7 +1,7 @@
 import { normalizeGameError } from './error'
 import type { NormalizedError } from '../state'
 import type { PlayTuneRes } from '../../../engine/src/api'
-import { baseEngine, textToTune } from '../../../engine/src/base'
+import { textToTune } from '../../../engine/src/base'
 import { webEngine } from '../../../engine/src/web'
 import { playTune } from '../../../engine/src/web/tune'
 import * as Babel from "@babel/standalone"
@@ -55,13 +55,6 @@ export function transformAndThrowErrors(code: string, engineAPIKeys: string[], r
 	} catch (error: any) {
 		return normalizeGameError({ kind: "runtime", error });
 	}
-}
-
-export function _performSyntaxCheck(code: string): { error: NormalizedError | null, cleanup: () => void } {
-	const game = baseEngine();
-
-	const engineAPIKeys = Object.keys(game.api);
-	return { error: transformAndThrowErrors(code, engineAPIKeys, () => {}), cleanup: () => void 0 };
 }
 
 export function runGame(code: string, canvas: HTMLCanvasElement, onPageError: (error: NormalizedError) => void, options: RunGameOptions = {}): RunResult | undefined {

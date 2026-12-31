@@ -1,0 +1,155 @@
+.container {
+	position: relative;
+}
+
+.loading {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	background: var(--bg-editor);
+	transition: opacity var(--duration-normal) var(--ease-out);
+}
+
+.loaded {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.skeletonLines {
+	position: absolute;
+	inset: 0;
+	padding: 8px 24px 0 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+
+.skeletonRow {
+	display: flex;
+	align-items: center;
+	gap: 22px;
+	height: 12px;
+}
+
+.skeletonGutter,
+.skeletonBar {
+	position: relative;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--skeleton-base);
+	overflow: hidden;
+}
+
+.skeletonGutter {
+	flex: none;
+	width: 24px;
+}
+
+.skeletonGutter::after,
+.skeletonBar::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+	animation: sprig-shimmer 1.3s ease-in-out infinite;
+}
+
+.joining {
+	position: absolute;
+	left: 18px;
+	bottom: 16px;
+	padding: 6px 10px;
+	font-family: var(--font-code);
+	font-size: 13px;
+	color: var(--fg-editor);
+	background: color-mix(in srgb, var(--bg-editor) 88%, var(--accent));
+	border-radius: 6px;
+	animation: sprig-fade-in var(--duration-normal) var(--ease-out);
+}
+
+.failed {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 20px;
+	text-align: center;
+	color: var(--fg-editor);
+}
+
+.failed button {
+	padding: 8px 14px;
+	font: inherit;
+	color: var(--fg-on-accent);
+	background: var(--accent);
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.notice {
+	position: absolute;
+	right: 16px;
+	bottom: 12px;
+	z-index: 5;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	max-width: calc(100% - 32px);
+	padding: 8px 10px 8px 12px;
+	font-size: 0.88rem;
+	line-height: 1.35;
+	color: var(--fg-panel);
+	background: var(--bg-panel);
+	border: 1px solid var(--border-panel);
+	border-radius: 6px;
+	box-shadow: 0 4px 14px #00000038;
+	animation: sprig-slide-up var(--duration-normal) var(--ease-out);
+}
+
+.noticeActions {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+}
+
+.noticeAction {
+	padding: 4px 10px;
+	font: inherit;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--fg-on-accent);
+	background: var(--accent);
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+	transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.noticeAction:hover,
+.noticeAction:focus-visible {
+	background: var(--accent-dark);
+	outline: none;
+}
+
+.noticeClose {
+	display: flex;
+	padding: 4px;
+	font-size: 1.1rem;
+	color: inherit;
+	background: none;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.noticeClose:hover,
+.noticeClose:focus-visible {
+	background: var(--hover);
+	outline: none;
+}

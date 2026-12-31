@@ -1,8 +1,6 @@
-import type { EditorView, Decoration } from '@codemirror/view'
-import type { Range } from '@codemirror/state'
 import { type Signal, signal } from '@preact/signals'
 import { IoColorPalette, IoImage, IoMap, IoMusicalNotes } from 'react-icons/io5'
-import type { FromTo } from './codemirror/util'
+import type { CodeEditor, FromTo } from './editor/code-editor'
 
 import BitmapEditor from '../components/subeditors/bitmap-editor'
 import ColorPickerEditor from '../components/subeditors/color-picker'
@@ -18,6 +16,14 @@ export interface NormalizedError {
 	description: string
 	line?: number | null
 	column?: number | null
+}
+
+export interface Problem {
+	message: string
+	severity: 'error' | 'warning'
+	/** Both 1-based */
+	line: number
+	column: number
 }
 
 // Editor types
@@ -61,6 +67,8 @@ export interface OpenEditor {
 	kind: EditorKind
 	editRange: FromTo
 	text: string
+	/** Goes up whenever the code changed from outside the open editor */
+	revision?: number
 }
 
 export enum PersistenceStateKind {
@@ -115,22 +123,34 @@ export type GithubState = {
 	session: string
 }
 
-export const codeMirror = signal<EditorView | null>(null)
-export const codeMirrorEditorText = signal<string>('');
+export const codeEditor = signal<CodeEditor | null>(null)
 export const muted = signal<boolean>(false)
 export const errorLog = signal<NormalizedError[]>([])
+export const problems = signal<Problem[]>([])
+export const problemsOpen = signal(false)
+export const cursorInfo = signal({ line: 1, column: 1, selected: 0, cursors: 1 })
+export const narrowPane = signal<'code' | 'game'>('code')
 export const openEditor = signal<OpenEditor | null>(null)
 export const bitmaps = signal<[string, string][]>([])
 export const editSessionLength = signal<Date>(new Date());
-export const showKeyBinding = signal(false);
 export const showSaveConflictModal = signal<boolean>(false);
 export const continueSaving = signal<boolean>(true);
-export const _foldRanges = signal<FromTo[]>([]);
-export const _widgets = signal<Range<Decoration>[]>([]);
+export const showShortcuts = signal<boolean>(false);
+export const showCommands = signal<boolean>(false);
+export const gameRunning = signal<boolean>(false);
 export const LAST_SAVED_SESSION_ID = 'lastSavedSessionId';
 
-export type ThemeType = "dark" | "light" | "busker";
+export type ThemeType = "dark" | "light";
+export type ThemePreference = ThemeType | "system";
+export const themeNames: Record<ThemePreference, string> = {
+	system: "System",
+	light: "Light",
+	dark: "Dark"
+};
+/** The theme on screen, which is never "system" */
 export const theme = signal<ThemeType>("dark");
+/** What was picked in the theme menu */
+export const themePreference = signal<ThemePreference>("system");
 type Theme = {
 	navbarIcon: string,
 	accent: string,
@@ -162,23 +182,31 @@ export const themes: Partial<Record<ThemeType, Theme>> = {
 		...baseTheme,
 		background: "#fafed7",
 		copyContainerText: "black"
-	},
-	"busker": {
-		...baseTheme,
-		navbarIcon: "/PENNY_HEAD.png",
-		accent: "#FFAE06",
-	 	accentDark: "#ff9d00",
-		accentLight: "#06b0ffb0",
-		fgMutedOnAccent: "#6d83ff",
-		background: "#3E29ED",
 	}
 };
 
-export const switchTheme = (themeType: ThemeType) => {
+export const resolveTheme = (preference: string, systemIsDark: boolean): ThemeType => {
+	if (preference === "system") return systemIsDark ? "dark" : "light";
+	if (preference === "dark" || preference === "light") return preference;
+	return "light";
+};
+
+let systemTheme: MediaQueryList | undefined;
+
+export const switchTheme = (preference: ThemePreference) => {
+	if (!systemTheme) {
+		systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+		systemTheme.addEventListener("change", () => {
+			if (themePreference.value === "system") switchTheme("system");
+		});
+	}
+	const themeType = resolveTheme(preference, systemTheme.matches);
+	themePreference.value = preference === "system" || preference === "light" || preference === "dark" ? preference : themeType;
 	theme.value = themeType;
+	document.documentElement.dataset.theme = themeType;
 
 	// store the new theme value in local storage
-	localStorage.setItem("theme", themeType);
+	try { localStorage.setItem("theme", themePreference.value) } catch {}
 
 	const themeValue = themes[themeType];
 	// set the document values
@@ -198,6 +226,14 @@ export const switchTheme = (themeType: ThemeType) => {
 		copyContainer.style.color = themeValue?.copyContainerText ?? '';
 	}
 }
+
+/** Goes back to the theme picked last time, or follows the device if none was. */
+export const restoreTheme = () => {
+	let stored: string | null = null
+	try { stored = localStorage.getItem("theme") } catch {}
+	switchTheme((stored ?? "system") as ThemePreference)
+}
+
 export const isNewSaveStrat = signal<boolean>(false)
 export const screenRef = signal<HTMLCanvasElement | null>(null);
 export const gamePlayerRef = signal<SandboxedGameControllerHandle | null>(null);

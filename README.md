@@ -86,7 +86,7 @@ Learn more about how to make games with Sprig check out the [docs](https://githu
 
 ### Tech Stack
 
-Sprig's editor and site pages are built with [Astro](https://astro.build/) (SSR via `@astrojs/node`) using [Preact](https://preactjs.com/) for rendering. Perhaps somewhat unusually, we predominantly use [Preact Signals](https://preactjs.com/guide/v10/signals/) for state management. The code editor uses [CodeMirror](https://codemirror.net/). There is one legacy [Svelte](https://svelte.dev/) component on the homepage. The database is [Firebase](https://firebase.google.com/). Everything pushed to GitHub and all pull requests are automatically deployed on [Vercel](https://vercel.com/hackclub).
+Sprig's editor and site pages are built with [Astro](https://astro.build/) (SSR via `@astrojs/node`) using [Preact](https://preactjs.com/) for rendering. Perhaps somewhat unusually, we predominantly use [Preact Signals](https://preactjs.com/guide/v10/signals/) for state management. The code editor uses [Monaco](https://microsoft.github.io/monaco-editor/), the editor from VS Code, on computers and [CodeMirror](https://codemirror.net/) on phones and tablets. Both sit behind the `CodeEditor` interface in `src/lib/editor`. There is one legacy [Svelte](https://svelte.dev/) component on the homepage. The database is [Firebase](https://firebase.google.com/). Everything pushed to GitHub and all pull requests are automatically deployed on [Vercel](https://vercel.com/hackclub).
 
 ### Repo Structure
 
@@ -195,7 +195,7 @@ Now, run `bun dev` in the engine repo to start the TypeScript build process.
 
 The Sprig was developed by a team at Hack Club with assistance from Brian Silverman (who helped develop Scratch and the precursor to Lego Mindstorms), Vadim Gerasimov (engineer at Google who helped create Tetris when he was 15), and Quentin Bolsée (researcher at MIT and Vrije University Brussels), and dozens contributions from teenage open-source developers!
 
-We're also grateful for amazing open-source projects that make this possible like [Kaluma](https://kalumajs.org/), [JerryScript](https://jerryscript.net/), [uhtml](https://github.com/WebReflection/uhtml), and [CodeMirror](https://codemirror.net/).
+We're also grateful for amazing open-source projects that make this possible like [Kaluma](https://kalumajs.org/), [JerryScript](https://jerryscript.net/), [uhtml](https://github.com/WebReflection/uhtml), [CodeMirror](https://codemirror.net/), and [Monaco](https://microsoft.github.io/monaco-editor/).
 
 ## Responsibilities
 

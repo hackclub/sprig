@@ -67,6 +67,9 @@ function ToolButton(props: ToolButtonProps) {
 			onClick={() => props.onActivate?.()}
 			disabled={props.disabled ?? false}
 			ref={ref}
+			type='button'
+			aria-label={props.name}
+			aria-pressed={props.active}
 		>
 			<props.icon />
 			<div class={`${styles.tooltip} ${styles[props.tooltipSide]}`}>
@@ -276,6 +279,9 @@ export default function BitmapEditor(props: EditorProps) {
 								return (
 									<button
 										key={key}
+										type='button'
+										aria-label={`Color ${key}`}
+										aria-pressed={isActive}
 										onClick={() => color.value = [key, rgba]}
 										class={`${styles.color} ${isActive ? styles.active : ''}`}
 										style={{
@@ -299,12 +305,6 @@ export default function BitmapEditor(props: EditorProps) {
 							disabled={!moment.value.previous}
 							onActivate={() => {
 								if (!moment.value.previous) return
-								console.log('cur:')
-								console.log(pixelGridToText(moment.value.pixelGrid))
-								console.log('prev:')
-								console.log(pixelGridToText(moment.value.previous.pixelGrid))
-								console.log()
-
 								moment.value.previous.next = moment.value // We only need to populate this when traversing history
 								moment.value = moment.value.previous
 							}}

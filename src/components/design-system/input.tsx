@@ -10,6 +10,7 @@ interface InputProps {
 	maxLength?: number
 	bind?: Signal<string>
 	onChange?: (event: any) => void
+	onInput?: (event: any) => void
 	value?: string
 	readonly?: boolean
 }
@@ -23,7 +24,7 @@ export default function Input(props: InputProps) {
 			class={`${styles.input} ${props.class ?? ''}`}
 			type={props.type ?? 'text'}
 			value={value}
-			onInput={props.bind ? (e) => { props.bind!.value = e.currentTarget.value } : undefined}
+			onInput={props.bind ? (e) => { props.bind!.value = e.currentTarget.value } : props.onInput}
 			onChange={props.bind ? undefined : props.onChange}
 			autoComplete={props.autoComplete ?? 'off'}
 			placeholder={props.placeholder ?? ''}

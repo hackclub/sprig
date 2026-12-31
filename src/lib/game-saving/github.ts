@@ -1,3 +1,5 @@
+import { githubOperationRequest, type GithubOperation } from './github-transport'
+
 export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class GitHubApiError extends Error {
@@ -26,6 +28,8 @@ async function handleResponse(response: Response): Promise<any> {
 async function fetchWithRetry(
 	url: string,
 	options: RequestInit,
+	operation?: GithubOperation,
+	params: Record<string, unknown> = {},
 	retries: number = 3,
 	delayMs: number = 1000
 ): Promise<Response> {
@@ -34,7 +38,12 @@ async function fetchWithRetry(
 
 	for (let attempt = 0; attempt < retries; attempt++) {
 		try {
-			const response = await fetch(url, options);
+			const browser = typeof window !== 'undefined'
+			if (browser && !operation) throw new Error('A named GitHub operation is required in the browser')
+			const response = await fetch(
+				browser ? '/api/github' : url,
+				browser ? githubOperationRequest(operation!, params) : options
+			);
 			if (response.ok) return response;
 
 			lastResponse = response;
@@ -92,48 +101,11 @@ function getJsonHeaders(accessToken?: string): HeadersInit {
 	return headers;
 }
 
-// Fetches a GitHub OAuth access token using the provided authorization code.
-// Uses the GitHub OAuth flow to exchange a code for an access token.
-export async function fetchGitHubAccessToken(
-	code: string
-): Promise<string | null> {
-	try {
-		const response = await fetch(
-			`https://github.com/login/oauth/access_token`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Accept: "application/json",
-				},
-				body: JSON.stringify({
-					client_id: import.meta.env.PUBLIC_GITHUB_CLIENT_ID,
-					client_secret: process.env.GITHUB_CLIENT_SECRET,
-					code: code,
-				}),
-			}
-		);
-
-		const textResponse = await response.text();
-
-		if (!response.ok) {
-			console.error("GitHub OAuth token request failed:", textResponse);
-			return null;
-		}
-
-		const data = JSON.parse(textResponse);
-		return data.access_token || null;
-	} catch (error) {
-		console.error("Error fetching GitHub access token:", error);
-		return null;
-	}
-}
-
 // Fetches the authenticated GitHub user's details using the provided access token.
 export async function fetchGitHubUser(accessToken: string): Promise<any> {
 	const response = await fetchWithRetry("https://api.github.com/user", {
 		headers: getAuthHeaders(accessToken),
-	});
+	}, 'getUser');
 
 	return handleResponse(response);
 }
@@ -144,26 +116,9 @@ export async function validateGitHubToken(
 ): Promise<boolean> {
 	const response = await fetchWithRetry("https://api.github.com/user", {
 		headers: getAuthHeaders(accessToken),
-	});
+	}, 'getUser');
 
 	return response.ok; // Return true if the token is valid, otherwise false
-}
-
-// Revokes the provided GitHub access token by removing it from the user's authorized applications.
-export async function revokeGitHubToken(accessToken: string): Promise<void> {
-	const response = await fetchWithRetry(
-		`https://github.com/settings/connections/applications/${
-			import.meta.env.PUBLIC_GITHUB_CLIENT_ID
-		}`,
-		{
-			method: "DELETE",
-			headers: getAuthHeaders(accessToken),
-		}
-	);
-
-	if (!response.ok) {
-		await handleResponse(response); // Handle error if token revocation fails
-	}
 }
 
 // Forks a specified repository on GitHub using the provided access token.
@@ -177,7 +132,9 @@ export async function forkRepository(
 		{
 			method: "POST",
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'forkRepository',
+		{ owner, repo }
 	);
 
 	return handleResponse(response);
@@ -200,7 +157,9 @@ export async function createBranch(
 				ref: `refs/heads/${branchName}`,
 				sha: sha,
 			}),
-		}
+		},
+		'createRef',
+		{ owner, repo, branchName, sha }
 	);
 
 	return handleResponse(response);
@@ -213,7 +172,8 @@ export async function createCommit(
 	repo: string,
 	message: string,
 	treeSha: string,
-	parentSha: string
+	parentSha: string,
+	branchName: string
 ): Promise<any> {
 	const response = await fetchWithRetry(
 		`https://api.github.com/repos/${owner}/${repo}/git/commits`, // GitHub API endpoint to create a commit
@@ -225,7 +185,9 @@ export async function createCommit(
 				tree: treeSha,
 				parents: [parentSha],
 			}),
-		}
+		},
+		'createCommit',
+		{ owner, repo, message, treeSha, parentSha, branchName }
 	);
 
 	return handleResponse(response); // Return the created commit
@@ -260,7 +222,9 @@ export async function createPullRequest(
 					base: base,
 					body: body,
 				}),
-			}
+			},
+			'createPullRequest',
+			{ owner, repo, title, head, base, body, forkOwner }
 		);
 
 		const pullRequest = await handleResponse(response);
@@ -347,14 +311,18 @@ async function fetchPullRequestWithFiles(
 		`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}`,
 		{
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'getPullRequest',
+		{ owner, repo, pullNumber }
 	);
 	const pullRequest = await handleResponse(pullResponse);
 	const filesResponse = await fetchWithRetry(
 		`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/files?per_page=100`,
 		{
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'getPullRequestFiles',
+		{ owner, repo, pullNumber }
 	);
 	const files = await handleResponse(filesResponse);
 	return { pullRequest, files };
@@ -395,7 +363,9 @@ export async function findGamePullRequest(
 		`https://api.github.com/search/issues?q=${query}&sort=created&order=asc&per_page=100`,
 		{
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'searchPullRequests',
+		{ owner, repo, state: 'open' }
 	);
 	const results = await handleResponse(searchResponse);
 
@@ -411,7 +381,9 @@ export async function findGamePullRequest(
 				`https://api.github.com/repos/${owner}/${repo}/pulls/${item.number}`,
 				{
 					headers: getAuthHeaders(accessToken),
-				}
+				},
+				'getPullRequest',
+				{ owner, repo, pullNumber: item.number }
 			);
 			pullRequest = await handleResponse(pullResponse);
 		} catch (error: any) {
@@ -429,7 +401,9 @@ export async function findGamePullRequest(
 				`https://api.github.com/repos/${owner}/${repo}/pulls/${item.number}/files?per_page=100`,
 				{
 					headers: getAuthHeaders(accessToken),
-				}
+				},
+				'getPullRequestFiles',
+				{ owner, repo, pullNumber: item.number }
 			);
 			const files = await handleResponse(filesResponse);
 			if (files.some((file: any) => file.filename === gamePath && file.status !== "removed")) {
@@ -456,7 +430,9 @@ export async function findGamePullRequest(
 		`https://api.github.com/search/issues?q=${closedQuery}&sort=updated&order=desc&per_page=100`,
 		{
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'searchPullRequests',
+		{ owner, repo, state: 'closed' }
 	);
 	const closedResults = await handleResponse(closedSearchResponse);
 
@@ -472,7 +448,9 @@ export async function findGamePullRequest(
 				`https://api.github.com/repos/${owner}/${repo}/pulls/${item.number}`,
 				{
 					headers: getAuthHeaders(accessToken),
-				}
+				},
+				'getPullRequest',
+				{ owner, repo, pullNumber: item.number }
 			);
 			pullRequest = await handleResponse(pullResponse);
 		} catch (error: any) {
@@ -490,7 +468,9 @@ export async function findGamePullRequest(
 				`https://api.github.com/repos/${owner}/${repo}/pulls/${item.number}/files?per_page=100`,
 				{
 					headers: getAuthHeaders(accessToken),
-				}
+				},
+				'getPullRequestFiles',
+				{ owner, repo, pullNumber: item.number }
 			);
 			const files = await handleResponse(filesResponse);
 			if (files.some((file: any) => file.filename === gamePath && file.status !== "removed")) {
@@ -515,13 +495,16 @@ export async function fetchCommitTreeSha(
 	accessToken: string,
 	owner: string,
 	repo: string,
-	commitSha: string
+	commitSha: string,
+	branchName: string
 ): Promise<string> {
 	const response = await fetchWithRetry(
 		`https://api.github.com/repos/${owner}/${repo}/git/commits/${commitSha}`,
 		{
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'getCommit',
+		{ owner, repo, commitSha, branchName }
 	);
 	const data = await handleResponse(response);
 	if (!data?.tree?.sha) {
@@ -543,7 +526,9 @@ export async function updatePullRequest(
 			method: "PATCH",
 			headers: getJsonHeaders(accessToken),
 			body: JSON.stringify(updates),
-		}
+		},
+		'updatePullRequest',
+		{ owner, repo, pullNumber, updates }
 	);
 
 	return handleResponse(response);
@@ -567,7 +552,7 @@ export async function fetchLatestCommitSha(
 	const url = `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${branch}`;
 	const response = await fetchWithRetry(url, {
 		headers: getAuthHeaders(accessToken),
-	});
+	}, 'getRef', { owner, repo, branch });
 	const data = await handleResponse(response); // Return the commit SHA
 	return data.object.sha;
 }
@@ -594,7 +579,7 @@ export async function createBlob(
 			content: base64content,
 			encoding: "base64",
 		}),
-	});
+	}, 'createImageBlob', { owner, repo, content: base64content });
 	const data = await handleResponse(response); // Return the blob SHA
 	return data.sha;
 }
@@ -612,7 +597,9 @@ export async function fetchForkedRepository(
 				`https://api.github.com/repos/${yourGithubUsername}/${repo}`,
 				{
 					headers: getAuthHeaders(accessToken),
-				}
+				},
+				'getFork',
+				{ owner, repo }
 			);
 			if (directResponse.ok) {
 				const repoData = await handleResponse(directResponse);
@@ -629,7 +616,9 @@ export async function fetchForkedRepository(
 		`https://api.github.com/repos/${owner}/${repo}/forks?per_page=100`, // GitHub API endpoint to fetch forks
 		{
 			headers: getAuthHeaders(accessToken),
-		}
+		},
+		'listForks',
+		{ owner, repo }
 	);
 
 	const forks = await handleResponse(response);
@@ -649,7 +638,8 @@ export async function createTreeAndCommit(
 	owner: string,
 	repo: string,
 	baseTreeSha: string,
-	files: { path: string; content?: string; sha?: string | null }[]
+	files: { path: string; content?: string; sha?: string | null }[],
+	branchName: string
 ): Promise<string> {
 	const tree = files.map((file) => ({
 		path: file.path,
@@ -667,7 +657,9 @@ export async function createTreeAndCommit(
 				base_tree: baseTreeSha,
 				tree,
 			}),
-		}
+		},
+		'createTree',
+		{ owner, repo, baseTreeSha, files, branchName }
 	);
 
 	const treeData = await handleResponse(response); // Return the tree SHA
@@ -692,7 +684,9 @@ export async function updateBranch(
 				sha: commitSha, // Update the branch to point to the new commit
 				force: force, // false: only fast-forward, so commits pushed in the meantime aren't dropped
 			}),
-		}
+		},
+		'updateRef',
+		{ owner, repo, branchName, commitSha, force }
 	);
 
 	return handleResponse(response); // Return the updated branch reference
@@ -714,7 +708,9 @@ export async function createBlobForImage(
 				content: base64ImageContent,
 				encoding: "base64",
 			}),
-		}
+		},
+		'createImageBlob',
+		{ owner: repoOwner, repo: repoName, content: base64ImageContent }
 	);
 
 	const data = await handleResponse(response); // Return the blob SHA

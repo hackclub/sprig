@@ -173,3 +173,34 @@
 .pixel:hover {
 	box-shadow: 0 0 0 var(--pixel-size) inset var(--bg-drawing-hover);
 }
+
+@media (max-width: 760px) {
+	.container {
+		flex-direction: column;
+		height: auto;
+		min-height: 100%;
+	}
+
+	.sidebar {
+		width: 100%;
+		height: auto;
+		flex: none;
+		gap: 12px;
+	}
+
+	.artTools .toolGrid {
+		grid-template-columns: repeat(4, 1fr);
+	}
+
+	.configTools .toolGrid {
+		grid-template-columns: repeat(8, 1fr);
+	}
+
+	.canvasContainer {
+		padding: 12px 0;
+	}
+
+	.canvas {
+		--pixel-size: min(20px, calc((100vw - 40px) / 16));
+	}
+}

@@ -23,7 +23,7 @@ import {VscLoading} from "react-icons/vsc";
 import {upload, uploadState} from "../../lib/upload";
 import SandboxedGameFrame from "./sandboxed-game-frame";
 import type { SandboxedGameControllerHandle } from "../../lib/engine/sandbox-controller";
-import { logInfo } from "../popups-etc/help";
+import { appendError, clearLogs } from "../../lib/console-log";
 
 interface DesktopPlayerProps {
 	code: string
@@ -58,7 +58,7 @@ export default function DesktopPlayer(props: DesktopPlayerProps) {
 		if (!player.current) return;
 		if (cleanupRef.value) cleanupRef.value?.();
 		errorLog.value = [];
-		logInfo.value = [];
+		clearLogs();
 		player.current.run(props.code);
 
 		player.current.focus();
@@ -179,7 +179,7 @@ export default function DesktopPlayer(props: DesktopPlayerProps) {
 						}}
 						onError={(error) => {
 							console.error(error.raw);
-							errorLog.value = [...errorLog.value, error];
+							errorLog.value = appendError(errorLog.value, error);
 						}}
 					/>
 				</div>

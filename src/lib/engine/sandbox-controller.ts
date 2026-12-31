@@ -12,6 +12,8 @@ interface SandboxedGameControllerOptions {
 	onBitmaps?: (bitmaps: [string, string][]) => void
 	onStopped?: () => void
 	onReady?: () => void
+	/** The game reloaded or left its page, which ends it. A new, empty sandbox is on its way. */
+	onReload?: () => void
 }
 
 export interface SandboxedGameControllerHandle {
@@ -34,11 +36,13 @@ const randomHex = (bytes: number): string => {
 
 export class SandboxedGameController implements SandboxedGameControllerHandle {
 	private readonly channelId = randomHex(16)
-	private readonly secret = randomHex(32)
+	private secret = randomHex(32)
 	private readonly frameWindow: Window
 	private readonly queuedMessages: ParentToSandboxMessage[] = []
 	private port: MessagePort | null = null
 	private bound = false
+	private loading = true
+	private reloads = 0
 	private destroyed = false
 	private muted = false
 
@@ -50,6 +54,7 @@ export class SandboxedGameController implements SandboxedGameControllerHandle {
 		if (!frameWindow) throw new Error('Sandbox iframe is not attached')
 		this.frameWindow = frameWindow
 		window.addEventListener('message', this.handleWindowMessage)
+		iframe.addEventListener('load', this.handleLoad)
 		iframe.src = `${SANDBOX_PATH}#${this.secret}`
 	}
 
@@ -84,12 +89,32 @@ export class SandboxedGameController implements SandboxedGameControllerHandle {
 		this.stop()
 		this.destroyed = true
 		window.removeEventListener('message', this.handleWindowMessage)
+		this.iframe.removeEventListener('load', this.handleLoad)
 		this.queuedMessages.length = 0
-		if (this.port) {
-			this.port.onmessage = null
-			this.port.close()
-			this.port = null
+		this.closePort()
+	}
+
+	private closePort(): void {
+		if (!this.port) return
+		this.port.onmessage = null
+		this.port.close()
+		this.port = null
+	}
+
+	private handleLoad = (): void => {
+		if (this.loading) {
+			this.loading = false
+			return
 		}
+		// This isn't the page we opened, and it may know the old secret, so start over with a new one
+		this.closePort()
+		this.bound = false
+		this.loading = true
+		this.secret = randomHex(32)
+		window.addEventListener('message', this.handleWindowMessage)
+		// With only a new hash the browser would stay on the same page
+		this.iframe.src = `${SANDBOX_PATH}?reload=${++this.reloads}#${this.secret}`
+		this.options.onReload?.()
 	}
 
 	private send(message: ParentToSandboxMessage): void {
@@ -137,6 +162,7 @@ export class SandboxedGameController implements SandboxedGameControllerHandle {
 				this.options.onBitmaps?.(event.data.bitmaps)
 				break
 			case 'SHORTCUT_KEY': {
+				if (event.data.key !== 'Escape' || event.data.ctrlKey || event.data.metaKey || event.data.altKey) break
 				const syntheticEvent = new KeyboardEvent('keydown', {
 					key: event.data.key,
 					code: event.data.code,

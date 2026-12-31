@@ -8,10 +8,12 @@
 	outline: none;
 	width: 100%;
 	line-height: 1.2;
+	transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .textarea:focus {
-	border-color: var(--bg-btn-inactive);
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .textarea::placeholder {

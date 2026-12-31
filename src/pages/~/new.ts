@@ -2,120 +2,93 @@ import type { APIRoute } from 'astro'
 import { getSession, makeGame, getGame } from '../../lib/game-saving/account'
 import { defaultExampleCode } from '../../lib/examples'
 import { getGalleryGames } from '../../lib/game-saving/gallery'
+import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
+import { isSameOriginRequest } from '../../lib/game-saving/github-transport'
+import { getClientIp } from '../../lib/utils/request'
+import { createRateLimiter } from '../../lib/utils/rate-limit'
 import fs from 'fs'
 import path from 'path'
 
 const SPRIG_BASE_URL = process.env.SPRIG_BASE_URL || 'http://localhost:3000'
+const maxNameLength = 200
+const reviewUploadLimiter = createRateLimiter({ limit: 60, windowMs: 10 * 60 * 1000 })
 
-const createDefaultWithTitle = (title:string) =>{
-	return defaultExampleCode.replace("@title: ", `@title: ${title}`)
-}
+const cleanName = (value: string) => value.replaceAll('*/', '* /').replace(/\s+/g, ' ').trim().slice(0, maxNameLength)
+const createDefaultWithTitle = (title: string) => defaultExampleCode.replace('@title: ', `@title: ${cleanName(title)}`)
 
-export const GET: APIRoute = async ({request, cookies, redirect }) => {
+export const GET: APIRoute = async ({ request, cookies, redirect }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	const session = await getSession(cookies)
-
 	if (!session) return redirect('/editor', 302)
 
-	let name: string|undefined;
-	let remixId: string|undefined;
+	let name: string | undefined
+	let remixId: string | undefined
 	try {
-		const urlParams = new URL(request.url).searchParams;
-		if(urlParams.get("name")){
-			name = urlParams.get("name") || undefined;
-			console.log("Game name:", name)
-		}
-		if(urlParams.get("remix")){
-			remixId = urlParams.get("remix") || undefined;
-			console.log("Remixing game:", remixId)
-		}
-
+		const urlParams = new URL(request.url).searchParams
+		if (urlParams.get('name')) name = urlParams.get('name') || undefined
+		if (urlParams.get('remix')) remixId = urlParams.get('remix') || undefined
 	} catch (error) {
 		return new Response(typeof error === 'string' ? error : 'Bad request body', { status: 400 })
 	}
+	name = name ? cleanName(name) : undefined
 
-	let code: string;
+	let code: string
 	if (remixId) {
-		// Try to find the game in the gallery first
-		const games = getGalleryGames()
-		const foundGame = games.find(g => g.filename === remixId)
+		const foundGame = getGalleryGames().find((game) => game.filename === remixId)
 		if (foundGame) {
-			// Read the game code from the gallery
+			if (!/^[A-Za-z0-9_-]+$/.test(remixId)) return new Response('Game not found', { status: 404 })
 			const gameContentPath = path.resolve(`./games/${remixId}.js`)
 			try {
 				code = fs.readFileSync(gameContentPath).toString()
-				console.log("Successfully loaded gallery game code for remix")
-			} catch (error) {
-				console.error("Failed to read gallery game code:", error)
+			} catch {
 				return new Response('Failed to load game code', { status: 500 })
 			}
 		} else {
-			// Try to find the game in the database
 			const originalGame = await getGame(remixId)
-			if (!originalGame) {
-				console.error("Game not found for remix:", remixId)
+			if (!originalGame) return new Response('Game not found', { status: 404 })
+			// A remix is a new copy, not a capability to read somebody else's protected source.
+			if (!originalGame.unprotected && (!session.session.full || session.user.id !== originalGame.ownerId))
 				return new Response('Game not found', { status: 404 })
-			}
 			code = originalGame.code
-			console.log("Successfully loaded database game code for remix")
 		}
 	} else {
-		code = createDefaultWithTitle(name || "")
+		code = createDefaultWithTitle(name || '')
 	}
+	if (new TextEncoder().encode(code).byteLength > maxSprigSourceBytes) return new Response('Game is too large', { status: 413 })
 
 	const game = await makeGame(session.user.id, !session.session.full, name, code)
 	return redirect(`/~/${game.id}`, 302)
 }
 
 export const POST: APIRoute = async ({ request, redirect }) => {
-    let name: string | undefined;
-    let code: string | undefined;
+	const expectedToken = process.env.REVIEW_UPLOAD_TOKEN
+	if (!expectedToken) return new Response('Review upload is not configured', { status: 503 })
+	if (request.headers.get('authorization') !== `Bearer ${expectedToken}`) return new Response('Unauthorized', { status: 401 })
 
-    try {
-        console.log("Received request to create new game");
-        
-        if (request.headers.get('content-type')?.includes('application/json')) {
-            const body = await request.json();
-            name = body.name || undefined;
-            code = body.code || undefined;
-            console.log(`Creating game with name: ${name || 'unnamed'}, code length: ${code?.length || 0} characters`);
-        } else {
-            const formData = await request.formData();
-            name = formData.get("name") as string | undefined;
-            code = formData.get("code") as string | undefined;
-            console.log(`Creating game with name: ${name || 'unnamed'}, code length: ${code?.length || 0} characters`);
-        }
+	let name: string | undefined
+	let code: string | undefined
+	try {
+		if (request.headers.get('content-type')?.includes('application/json')) {
+			const body = await request.json()
+			name = body.name || undefined
+			code = body.code || undefined
+		} else {
+			const formData = await request.formData()
+			name = formData.get('name') as string | undefined
+			code = formData.get('code') as string | undefined
+		}
+		if (name !== undefined && typeof name !== 'string') throw 'Invalid game name'
+		if (typeof code !== 'string' || !code) throw 'No code provided'
+		name = name ? cleanName(name) : undefined
+		if (new TextEncoder().encode(code).byteLength > maxSprigSourceBytes) return new Response('Game is too large', { status: 413 })
+	} catch (error) {
+		return new Response(typeof error === 'string' ? error : 'Bad request body', { status: 400 })
+	}
+	if (!reviewUploadLimiter(getClientIp(request))) return new Response('Too many review uploads. Try again later.', { status: 429 })
 
-        if (!code) {
-            console.log("Error: No code provided in request");
-            return new Response(JSON.stringify({ error: 'No code provided' }), { status: 400 });
-        }
-
-        // Create an unprotected game that anyone can access
-        console.log("Creating game document...");
-        const game = await makeGame("review-user", true, name, code)
-        console.log(`Successfully created game with ID: ${game.id}`);
-
-        // Verify the game was actually created in the database
-        console.log("Verifying game creation in database...");
-        const createdGame = await getGame(game.id);
-        if (!createdGame) {
-            console.error("Error: Game was not found in database after creation");
-            return new Response(JSON.stringify({ error: 'Game creation failed' }), { status: 500 });
-        }
-        console.log("Game verified in database");
-
-        const redirectUrl = new URL(`/gallery/play/${game.id}`, SPRIG_BASE_URL).toString();
-        console.log(`Redirecting to play URL: ${redirectUrl}`);
-        return redirect(redirectUrl, 302)
-    } catch (error) {
-        console.error("Failed to create game:", error);
-        if (error instanceof Error) {
-            console.error("Error details:", {
-                message: error.message,
-                stack: error.stack,
-                name: error.name
-            });
-        }
-        return new Response(JSON.stringify({ error: 'Failed to create game' }), { status: 500 });
-    }
-};
+	const game = await makeGame('review-user', true, name, code)
+	const createdGame = await getGame(game.id)
+	if (!createdGame) return new Response(JSON.stringify({ error: 'Game creation failed' }), { status: 500 })
+	const redirectUrl = new URL(`/gallery/play/${game.id}?type=document`, SPRIG_BASE_URL).toString()
+	return redirect(redirectUrl, 302)
+}

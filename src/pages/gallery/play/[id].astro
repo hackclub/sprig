@@ -10,6 +10,7 @@ import fs from 'fs'
 import path from 'path'
 import Button from '../../../components/design-system/button'
 import { IoShuffle } from 'react-icons/io5'
+import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
 
 interface Props {
   game: GameMetadata;
@@ -21,7 +22,9 @@ console.log("Request URL:", Astro.request.url);
 console.log("ID from params:", Astro.params.id);
 
 const session = await getSession(Astro.cookies)
-console.log("Session status:", session ? "Found" : "Not found");
+
+// Game source pages must never be cached by shared caches.
+Astro.response.headers.set('Cache-Control', 'no-store')
 
 const id = Astro.params.id ?? ''
 const type = Astro.url.searchParams.get('type') ?? 'filename'
@@ -33,6 +36,10 @@ if (type === 'document') {
     const dbGame = await getGame(id);
     if (!dbGame) {
         console.log("Game not found in database");
+        return Astro.redirect('/404', 302);
+    }
+    // Public review games are readable; protected source requires its owner.
+    if (!dbGame.unprotected && (!session?.session.full || session.user.id !== dbGame.ownerId)) {
         return Astro.redirect('/404', 302);
     }
     code = dbGame.code;
@@ -59,6 +66,7 @@ if (type === 'document') {
     }
     game = foundGame;
 
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return Astro.redirect('/404', 302)
     // Read the game code
     const gameContentPath = path.resolve(`./games/${id}.js`)
     console.log("Attempting to read game code from:", gameContentPath);
@@ -69,6 +77,10 @@ if (type === 'document') {
         console.error("Failed to read game code:", error);
         return Astro.redirect('/404', 302)
     }
+}
+
+if (new TextEncoder().encode(code).byteLength > maxSprigSourceBytes) {
+  return new Response('Game is too large', { status: 413 });
 }
 
 const props: Props = {

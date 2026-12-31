@@ -15,6 +15,7 @@ import path from 'path'
 const session = await getSession(Astro.cookies)
 
 const filename = Astro.params.filename ?? ''
+if (!/^[A-Za-z0-9_-]+$/.test(filename)) return Astro.redirect('/404', 302)
 const gameContentPath = path.resolve(`./games/${filename}.js`)
 let code: string
 try {
@@ -64,6 +65,7 @@ const isMobile = mobileUserAgent(Astro.request.headers.get('user-agent') ?? '')
 		persistenceState={persistenceState}
 		cookies={{
 			outputAreaSize: Astro.cookies.get('outputAreaSize')?.number(),
+			helpAreaSize: Astro.cookies.get('helpPaneHeight')?.number(),
 			hideHelp: Astro.cookies.get('hideHelp')?.boolean()
 		}}
 	/>

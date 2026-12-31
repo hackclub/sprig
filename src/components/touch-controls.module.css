@@ -1,0 +1,36 @@
+.controls {
+	display: none;
+	flex: none;
+	width: 100%;
+	justify-content: space-between;
+	padding: 0 14px 14px;
+}
+
+.pad {
+	display: grid;
+	grid-template-areas: '. up .' 'left . right' '. down .';
+	grid-template-columns: repeat(3, 44px);
+	grid-auto-rows: 38px;
+}
+
+.key {
+	font: bold 0.9rem var(--font-code);
+	color: #ffffff;
+	background: #111111;
+	border: none;
+	border-radius: 6px;
+	touch-action: none;
+	user-select: none;
+	transition: background-color 100ms var(--ease-out), transform 100ms var(--ease-spring);
+}
+
+.key:active {
+	background: #444444;
+	transform: scale(0.94);
+}
+
+@media (max-width: 760px) {
+	.controls {
+		display: flex;
+	}
+}

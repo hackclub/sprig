@@ -1,4 +1,4 @@
-import { useState, useEffect } from "preact/hooks";
+import { useMemo, useState, useEffect } from "preact/hooks";
 import type { GameMetadata } from "../lib/game-saving/gallery";
 import Button from "./design-system/button";
 import Input from "./design-system/input";
@@ -20,42 +20,39 @@ type Filter = {
 }
 
 export default function Gallery({ games, tags }: { games: GameMetadata[], tags: string[] }) {
-	const [gamesState, setGamesState] = useState<GalleryGameMetadata[]>([]);
 	const [filter, setFilter] = useState<Filter>({ query: "", sort: SortOrder.TUTORIALS_AND_CHRONOLOGICAL, tags: [] })
-	const [tagCount, setTagCount] = useState<{ [tags: string]: number }>({})
+
+	// Pre-sort once without mutating the incoming prop array
+	const labeledGames = useMemo(
+		() => [...games]
+			.sort((a, b) => Date.parse(b.addedOn) - Date.parse(a.addedOn))
+			.map((game, i) => (i < 10 ? { ...game, isNew: true } : game)),
+		[games]
+	);
+
+	const { gamesState, tagCount } = useMemo(() => {
+		const lowerCaseQuery = filter.query.trim().toLowerCase();
+		const matching = labeledGames
+			.filter(game => !lowerCaseQuery
+				|| game.lowerCaseTitle.includes(lowerCaseQuery)
+				|| game.lowerCaseAuthor.includes(lowerCaseQuery))
+			.filter(game => filter.tags.every(tag => tag === "_new" ? game.isNew : game.tags.includes(tag)));
+
+		const counts = Object.create(null) as { [tags: string]: number };
+		for (const game of matching) {
+			for (const tag of game.tags) counts[tag] = (counts[tag] ?? 0) + 1;
+		}
+		return {
+			gamesState: sortGames([...matching], filter.sort).map(game => ({ ...game, show: true })) as GalleryGameMetadata[],
+			tagCount: counts
+		};
+	}, [labeledGames, filter]);
 
 	useEffect(() => {
-		const lowerCaseQuery = filter.query.toLowerCase();
-
-		// label the newest games first
-		const filteredGames = games.sort((a, b) => Date.parse(b.addedOn) - Date.parse(a.addedOn))
-			.slice(0, 10)
-			.map(game => ({ ...game, isNew: true }) as GameMetadata)
-			.concat(games.slice(10));
-
-		const _games = filteredGames.filter(
-			game => game.lowerCaseTitle.includes(lowerCaseQuery) ||
-				game.lowerCaseAuthor.includes(lowerCaseQuery)
-		) // filter by query
-			.filter(game => { // filter by tags
-				for (const tag of filter.tags) {
-					if (game.tags.indexOf(tag) === -1) return false;
-				}
-				return true;
-			});
-		setGamesState(sortGames(_games, filter.sort).map(game => ({ ...game, show: true })) as GalleryGameMetadata[]);
-
-		// set filtering text
-		const tagSelect = document.getElementById("tag-select") as HTMLSelectElement;
-		if (filter.tags.length > 1) {
-			tagSelect.selectedIndex = 2 // set filtering to multiple text
-		} else {
-			tagSelect.selectedIndex = filter.tags.length // set text accordingly
-		}
-
-		countTags(_games)
-		sortGames(gamesState, SortOrder.TUTORIALS_AND_CHRONOLOGICAL);
-	}, [filter]);
+		const tagSelect = document.getElementById("tag-select") as HTMLSelectElement | null;
+		if (!tagSelect) return;
+		tagSelect.selectedIndex = filter.tags.length > 1 ? 2 : filter.tags.length;
+	}, [filter.tags.length]);
 
 	function sortGames(games: GameMetadata[], order: SortOrder): GameMetadata[] {
 
@@ -85,14 +82,8 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 		return games;
 	}
 
-	function countTags(games: GameMetadata[]) {
-		const tags: { [tags: string]: number } = games.reduce<{ [tags: string]: number }>((acc, game) => {
-			game.tags.forEach(tag => acc[tag] ? acc[tag]++ : acc[tag] = 1)
-			return acc
-		}, {})
-
-		setTagCount(tags)
-	}
+	const isFiltered = Boolean(filter.query.trim()) || filter.tags.length > 0;
+	const clearFilters = () => setFilter(prev => ({ ...prev, query: "", tags: [] }));
 
 	return (
 		<div>
@@ -130,8 +121,9 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 							<select
 								value={SortOrder[filter.sort]}
 								onChange={(event) => {
-									console.log(" filter -> ", SortOrder[(event.target! as HTMLSelectElement).value! as keyof typeof SortOrder]);
-									setFilter(_filter => ({ ..._filter, sort: SortOrder[(event.target! as HTMLSelectElement).value! as keyof typeof SortOrder] }));
+									const next = (event.target! as HTMLSelectElement).value as keyof typeof SortOrder;
+									if (!next || !Object.hasOwn(SortOrder, next)) return;
+									setFilter(_filter => ({ ..._filter, sort: SortOrder[next] }));
 								}}>
 								<option value="">Sort by...</option>
 								<option value="CHRONOLOGICAL">Release date</option>
@@ -147,8 +139,9 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 							<IoSearch aria-hidden="true" />
 							<Input
 								value={filter.query}
-								onChange={event => {
-									setFilter(_filter => ({ ..._filter, query: event.target.value }));
+								onInput={event => {
+									const query = event.currentTarget.value;
+									setFilter(_filter => ({ ..._filter, query }));
 								}}
 								id="search-input"
 								placeholder="Search gallery"
@@ -183,8 +176,19 @@ export default function Gallery({ games, tags }: { games: GameMetadata[], tags: 
 				}}>clear tags</span>}
 			</div>
 
+			{isFiltered && (
+				<p class="results-meta" role="status">
+					Showing {gamesState.length} of {games.length} games
+				</p>
+			)}
+
 			<div id="games">
-				{gamesState.map((game) => (
+				{gamesState.length === 0 ? (
+					<div class="empty-state">
+						<p>No games match your search.</p>
+						<Button onClick={clearFilters}>Clear filters</Button>
+					</div>
+				) : gamesState.map((game) => (
 					<GalleryGame 
 						key={game.filename}
 						show={game.show}

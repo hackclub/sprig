@@ -96,9 +96,19 @@ export const getBPM = (text: string): number => {
 	return Number.isFinite(bpm) && bpm > 0 ? bpm : 120
 }
 
+export const minBPM = 1
+export const maxBPM = 800
+
+/** Reads a typed tempo. Returns null while it is empty or out of range, e.g. halfway through typing. */
+export const parseBPM = (input: string): number | null => {
+	const bpm = Number(input)
+	return input.trim() !== '' && Number.isInteger(bpm) && bpm >= minBPM && bpm <= maxBPM ? bpm : null
+}
+
 const audioCtx = lazy(() => new AudioContext())
 
 export const playNote = (symbol: string, duration: number, instrument: InstrumentType): void => {
+	if (!Object.hasOwn(tones, symbol)) return
 	const hz = tones[symbol]!
 	playFrequency(hz, duration, instrument, audioCtx, audioCtx.destination)
 }
@@ -124,7 +134,8 @@ const playBeat = (beat: number, cells: Cells, bpm: number) => {
 
 export const play = (cells: Signal<Cells>, bpm: Signal<number>, beat: Signal<number>): () => void => {
 	const stop = { current: false }
-	let _timeout: unknown | null = null
+	let _timeout: ReturnType<typeof setTimeout> | undefined
+	let disposeSchedule: (() => void) | undefined
 	const go = () => {
 		if (stop.current) return
 		playBeat(beat.value, cells.value, bpm.value)
@@ -132,8 +143,9 @@ export const play = (cells: Signal<Cells>, bpm: Signal<number>, beat: Signal<num
 			if (stop.current) return
 			beat.value = (beat.value + 1) % beats
 
-			effect(() => {
-				if (_timeout) clearTimeout(_timeout as number)
+			disposeSchedule?.()
+			disposeSchedule = effect(() => {
+				clearTimeout(_timeout)
 				const delay = ((1000 * 60) / bpm.value) - (audioCtx.outputLatency * 1000)
 				_timeout = setTimeout(go, Number.isFinite(delay) ? delay : 500)
 			})
@@ -144,5 +156,9 @@ export const play = (cells: Signal<Cells>, bpm: Signal<number>, beat: Signal<num
 	if (!Number.isFinite(bpm.value) || bpm.value <= 0) return () => {}
 	go()
 	console.log(`Latency compensation: ${Math.round(audioCtx.outputLatency * 1000)}ms`)
-	return () => { stop.current = true }
+	return () => {
+		stop.current = true
+		disposeSchedule?.()
+		clearTimeout(_timeout)
+	}
 }

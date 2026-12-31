@@ -16,6 +16,7 @@ import Navbar from "../../../components/navbar-main";
 const session = await getSession(Astro.cookies)
 
 const filename = Astro.params.filename ?? ''
+if (!/^[A-Za-z0-9_-]+$/.test(filename)) return Astro.redirect('/404', 302)
 const gameContentPath = path.resolve(`./games/${filename}.js`)
 let code: string
 try {
@@ -46,12 +47,8 @@ const hearted = isLoggedIn && await findDocument('upvotes', [
 <head>
 	<StandardHead title={(name ?? filename) || 'Untitled'} />
 	<script>
-		import {theme, switchTheme} from "../../../lib/state";
-		import type {ThemeType} from "../../../lib/state";
-		const currentTheme = localStorage.getItem("theme") ?? localStorage.getItem("isDark") ?? "light"
-		theme.value = currentTheme as ThemeType;
-
-		switchTheme(theme.value);
+		import { restoreTheme } from "../../../lib/state";
+		restoreTheme();
 	</script>
 </head>
 <body style="display: flex; flex-direction: column">

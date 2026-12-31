@@ -9,12 +9,15 @@ import MobileUnsupported from '../../components/popups-etc/mobile-unsupported'
 import { mobileUserAgent } from '../../lib/utils/mobile'
 import { isAccountWhitelistedToUseCollabAndSavingBetaFeatures } from '../../lib/game-saving/account'
 import { getGameTutorialContent } from '../../lib/astro-content'
+import { maxSprigSourceBytes } from '../../lib/utils/github-raw'
 
 const session = await getSession(Astro.cookies)
 if (!session) {
-	console.log("No session found, redirecting to login");
 	return Astro.redirect(`/login?to=${Astro.request.url}`, 302)
 }
+
+// Protected game source must never be cached by shared caches.
+Astro.response.headers.set('Cache-Control', 'no-store')
 
 let persistenceState;
 let isMobile;
@@ -30,15 +33,15 @@ async function handleTutorial(game: Game) : Promise<[string[] | undefined, numbe
 }
 
 async function handlePersistenceState(isSessionFull : boolean, game : Game, tutorial : string[] | undefined, tutorialIndex : number | undefined) : Promise<PersistenceState | undefined>{
-	if (isSessionFull) {
+	if (isSessionFull && session.user.id === game.ownerId) {
 		if (game.unprotected) {
 			await firestore.collection('games').doc(game.id).update({ unprotected: false })
 			game.unprotected = false
 		}
 		if (Astro.cookies.get('sprigTempGame')?.value === game.id)
 			Astro.cookies.delete('sprigTempGame', { path: '/' })
-	} else {
-		if (!game.unprotected) return undefined;
+	} else if (!game.unprotected && session.user.id !== game.ownerId) {
+		return undefined;
 	}
 
 	return {
@@ -71,6 +74,7 @@ if (!game) {
 	console.log(`Game not found in database for ID: ${Astro.params.id}`);
 	return Astro.redirect('/404', 302)
 }
+if (new TextEncoder().encode(game.code).byteLength > maxSprigSourceBytes) return new Response('Game is too large', { status: 413 })
 
 console.log(`Found game: ${game.id}, name: ${game.name}, unprotected: ${game.unprotected}`);
 
@@ -151,10 +155,10 @@ isMobile = mobileUserAgent(Astro.request.headers.get('user-agent') ?? '')
 			roomState={roomState}
 			cookies={{
 				outputAreaSize: Astro.cookies.get('outputAreaSize')?.number(),
-				helpAreaSize: Astro.cookies.get('helpAreaSize')?.number(),
+				helpAreaSize: Astro.cookies.get('helpPaneHeight')?.number(),
 				hideHelp: Astro.cookies.get('hideHelp')?.boolean()
 			}}
 		/>
-		{isMobile ? <MobileUnsupported /> : null}
+		{isMobile ? <MobileUnsupported client:load /> : null}
 	</body>
 </html>

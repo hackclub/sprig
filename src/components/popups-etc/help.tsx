@@ -1,52 +1,41 @@
-import {useRef} from "preact/hooks";
-import {signal, type Signal, useSignal, useSignalEffect} from "@preact/signals";
+import {useEffect, useRef} from "preact/hooks";
+import {signal, type Signal, useSignal} from "@preact/signals";
 import {IoCaretBack, IoCaretForward} from "react-icons/io5";
+import {VscChevronDown, VscChevronUp} from "react-icons/vsc";
 import styles from "./help.module.css";
 import {compiledContent} from "../../../docs/docs.md";
-import {codeMirror, isNewSaveStrat, type PersistenceState} from "../../lib/state";
+import {codeEditor, isNewSaveStrat, type PersistenceState} from "../../lib/state";
 import Button from "../design-system/button";
 import {saveGame, startSavingGame} from "../big-interactive-pages/editor";
 import ChatComponent from "./chat-component";
+import GameConsole from "../game-console";
+import { logInfo } from "../../lib/console-log";
 import { PersistenceStateKind } from "../../lib/state";
 interface HelpProps {
 	sessionId: string;
 	initialVisible?: boolean;
 	tutorialContent?: string[];
 	persistenceState: Signal<PersistenceState>;
-	defaultHelpAreaHeight: number;
-	helpAreaSize: Signal<number>;
+	hidden: Signal<boolean>;
 	showingTutorialWarning?: Signal<boolean>;
 }
-const helpHtml = compiledContent();
+// Rendering the promise itself shows "[object Promise]"
+const helpHtml = signal("");
+void compiledContent().then((html) => (helpHtml.value = html));
 
-export const logInfo = signal<Array<{
-	args: any[];
-	nums: number[];
-	isErr: boolean;
-}>>([]);
+type Tab = "tutorial" | "toolkit" | "chat" | "log";
 
 export default function Help(props: HelpProps) {
-	const showingTutorial = useSignal(props.tutorialContent !== undefined);
-	const showingChat = useSignal(false);
-	const showingLog = useSignal(false);
-	const toolkitScroll = useSignal(0);
-	const tutorialScroll = useSignal(0);
-
+	const tab = useSignal<Tab>(props.tutorialContent !== undefined ? "tutorial" : "toolkit");
+	const toolkitScroll = useRef(0);
 	const toolkitContentRef = useRef<HTMLDivElement>(null);
-	const logContentRef = useRef<HTMLDivElement>(null);
-	const tutorialContentRef = useRef<HTMLDivElement>(null);
-	const chatContentRef = useRef<HTMLDivElement>(null);
 
-	useSignalEffect(() => {
-		logInfo.value;
-		// this auto-scrolls to the bottom upon re-render
-		// timeout is to make sure it's finished rendering, otherwise it's off by one log entry
-		setTimeout(()=>{
-			if(logContentRef.current)
-				logContentRef.current.scrollTop = logContentRef.current.scrollHeight
-		}, 10)
-	})
-	
+	// Hiding an element resets its scroll position
+	useEffect(() => {
+		if (tab.value === "toolkit" && toolkitContentRef.current)
+			toolkitContentRef.current.scrollTop = toolkitScroll.current;
+	}, [tab.value, props.hidden.value]);
+
 	const tutorialHtml =
 		props.tutorialContent &&
 		(props.persistenceState?.value.kind == PersistenceStateKind.PERSISTED ||
@@ -66,7 +55,7 @@ export default function Help(props: HelpProps) {
 			else
 				saveGame(
 					props.persistenceState,
-					codeMirror.value!.state.doc.toString(),
+					codeEditor.value!.getCode(),
 					props.sessionId
 				);
 		} else if (props.persistenceState?.value.kind == PersistenceStateKind.SHARED) {
@@ -95,117 +84,58 @@ export default function Help(props: HelpProps) {
 		setTutorialIndex(tutorialIndex - 1);
 	};
 
-	// @ts-ignore
+	const loggedIn = !!props.persistenceState?.value.session?.user;
+	const tabs: { id: Tab; label: string; title?: string; disabled?: boolean }[] = [
+		...(tutorialHtml ? [{ id: "tutorial" as const, label: "Tutorial" }] : []),
+		{ id: "toolkit", label: "Toolkit" },
+		{
+			id: "chat",
+			label: "Get AI Help",
+			title: loggedIn ? "Ask AI for help with your code" : "You must be logged in to use this feature!",
+			disabled: props.persistenceState?.value.session === null,
+		},
+		{ id: "log", label: logInfo.value.length ? `Log (${logInfo.value.length})` : "Log" },
+	];
+
 	return (
 		<div class={styles.container}>
 			<div class={styles.tabs}>
-				{tutorialHtml && (
-					<div
-						role="button"
-						className={`${styles.tab} ${
-							showingTutorial.value ? styles.selected : ""
-						}`}
-						onClick={() => {
-							showingChat.value = false;
-							showingTutorial.value = true;
-							showingLog.value = false;
-							tutorialContentRef.current!.scrollTop =
-								tutorialScroll.value;
-						}}
-					>
-						Tutorial
-					</div>
-				)}
-					<div
-						role="button"
-						className={`${styles.tab} ${
-							showingTutorial.value || showingChat.value || showingLog.value
-								? ""
-								: styles.selected
-						}`}
-						onClick={() => {
-							showingChat.value = false;
-							showingTutorial.value = false;
-							showingLog.value = false;
-							setTimeout(() => {
-								toolkitContentRef.current!.scrollTop =
-									toolkitScroll.value;
-							}, 10)
-						}}
-					>
-						Toolkit
-					</div>
-
-				<div className={styles.tooltipContainer}>
-					<Button
-						accent
-						class={`${styles.tab} ${
-							showingChat.value ? styles.selected : ""
-						}`}
-						disabled={
-							props.persistenceState?.value.session === null
-						}
-						onClick={() => {
-							showingChat.value = true;
-							showingTutorial.value = false;
-							showingLog.value = false;
-						}}
-					>
-						Get AI Help
-					</Button>
-					<span className={styles.tooltipText}>
-						{!props.persistenceState?.value.session?.user
-							? "You must be logged in to use this feature!"
-							: "Ask AI for help with your code"}
-					</span>
+				<div class={styles.tabList} role="tablist" aria-label="Help and output">
+					{tabs.map(({ id, label, title, disabled }) => (
+						<button
+							key={id}
+							type="button"
+							role="tab"
+							aria-selected={!props.hidden.value && tab.value === id}
+							class={`${styles.tab} ${!props.hidden.value && tab.value === id ? styles.selected : ""}`}
+							title={title}
+							disabled={disabled}
+							onClick={() => {
+								tab.value = id;
+								props.hidden.value = false;
+							}}
+						>
+							{label}
+						</button>
+					))}
 				</div>
-				<div className={styles.tooltipContainer}>
-					<Button
-						accent
-						class={`${styles.tab} ${
-							showingLog.value ? styles.selected : ""
-						}`}
-						onClick={() => {
-							showingChat.value = false
-							showingTutorial.value = false;
-							showingLog.value = true;
-						}}
-					>
-						Log
-					</Button>
-				</div>
-				<Button
-					accent
-					class={styles.tab}
-					onClick={() => {
-						if (!props.helpAreaSize) return;
-						props.helpAreaSize.value =
-							props.helpAreaSize.value == 0
-								? props.defaultHelpAreaHeight
-								: 0;
-					}}
+				<button
+					type="button"
+					class={styles.toggle}
+					aria-label={props.hidden.value ? "Show panel" : "Hide panel"}
+					title={props.hidden.value ? "Show panel" : "Hide panel"}
+					aria-expanded={!props.hidden.value}
+					onClick={() => (props.hidden.value = !props.hidden.value)}
 				>
-					{props.helpAreaSize?.value == 0 ? "Show" : "Hide"}
-				</Button>
+					{props.hidden.value ? <VscChevronUp /> : <VscChevronDown />}
+				</button>
 			</div>
+			{!props.hidden.value && (<>
 			<div
 				class={styles.content}
-				style={{
-					display:
-						tutorialHtml &&
-						props.persistenceState &&
-						showingTutorial.value
-							? "block"
-							: "none",
-				}}
+				style={{ display: tutorialHtml && tab.value === "tutorial" ? "block" : "none" }}
 			>
-				<div
-					dangerouslySetInnerHTML={{__html: tutorialHtml || ""}}
-					onScroll={(e) => {
-						tutorialScroll.value = e.currentTarget.scrollTop;
-					}}
-					ref={tutorialContentRef}
-				/>
+				<div dangerouslySetInnerHTML={{__html: tutorialHtml || ""}} />
 
 				{(props.persistenceState?.value.kind == PersistenceStateKind.PERSISTED ||
 					props.persistenceState?.value.kind == PersistenceStateKind.SHARED) && (
@@ -283,80 +213,22 @@ export default function Help(props: HelpProps) {
 					</>
 				)}
 			</div>
-			{!showingChat.value && !showingLog.value && (
-				<div
-					class={styles.content}
-					style={{
-						display: !showingTutorial.value ? "block" : "none",
-					}}
-					ref={toolkitContentRef}
-					dangerouslySetInnerHTML={{ __html: helpHtml }}
-					onScroll={(e) => {
-						toolkitScroll.value = e.currentTarget.scrollTop;
-					}}
-				/>
-			)}
-			{showingChat.value && !showingLog.value && (
-				<div class={styles.chatContent} ref={chatContentRef}>
+			<div
+				class={styles.content}
+				style={{ display: tab.value === "toolkit" ? "block" : "none" }}
+				ref={toolkitContentRef}
+				dangerouslySetInnerHTML={{ __html: helpHtml.value }}
+				onScroll={(e) => {
+					if (tab.value === "toolkit") toolkitScroll.current = e.currentTarget.scrollTop;
+				}}
+			/>
+			{tab.value === "chat" && (
+				<div class={styles.chatContent}>
 					<ChatComponent persistenceState={props.persistenceState} />
 				</div>
 			)}
-			{showingLog.value && (
-				<div style={{
-					padding: 0,
-					overflow: 'auto',
-				}} class={styles.content}
-					 ref={logContentRef}>
-					{logInfo.value.length === 0 ? 
-						<h1 style={{textAlign: "center", fontSize: "1.5em", marginTop: "2em"}}>Logs will show here...</h1> 
-						: <ul style={
-							{
-								height: '100%',
-								listStyleType: 'none',
-								padding: 0,
-								margin: 0,
-							}
-						}
-						>
-							{logInfo.value.map((log) => (
-								<>
-									<li>
-										<div style={{
-											display: 'flex',
-											justifyContent: 'space-between',
-										}}>
-											<p style={{
-												color: log.isErr ? '#000000' : 'black',
-												backgroundColor: log.isErr ? '#f9e3e3' : '',
-												padding: '0.5em',
-												margin: '0',
-												alignSelf: 'center',
-												overflowWrap: 'break-word',
-											}}>
-												{log.args.length === 0 ? "(empty)" : log.args.join(' ')}
-											</p>
-											{// @ts-ignore
-											// if the nums are NaN, then the browser doesn't support retrieving them, so don't display
-											!isNaN(log.nums[0]) ?
-												<span style={{
-													color: 'gray',
-													padding: '0.5em',
-													alignSelf: 'center',
-												}}>
-												{"[" + log.nums.join(':') + "]"}
-											</span> : ""}
-										</div>
-										<hr style={{
-											margin: 0,
-											border: '0.5px solid #d0d0d0',
-										}}></hr>
-									</li>
-								</>
-							))}
-						</ul>
-					}
-				</div>
-			)}
+			{tab.value === "log" && <GameConsole />}
+			</>)}
 		</div>
 	);
 }

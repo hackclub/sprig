@@ -5,48 +5,27 @@
 }
 
 .pageMain {
-	padding: 20px;
 	display: flex;
 	flex-direction: row;
-	gap: 6px;
 	flex: 1;
+	min-height: 0;
 	overflow: hidden;
 }
 
 .codeContainer {
 	flex: 1;
-	background: #ffffff;
+	min-width: 0;
+	background: var(--bg-editor);
 	position: relative;
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
-	border-bottom: 2px solid var(--accent);
 }
 
 .codeContainer .code {
 	flex: 1;
+	min-height: 0;
 	overflow: hidden;
-	border: 2px solid var(--accent);
-	border-bottom: none;
-}
-
-.codeContainer .playButton {
-	position: absolute;
-	top: 0;
-	right: 0;
-	font-weight: bold;
-}
-
-.stopButton {
-	position: absolute;
-	top: 0px;
-	right: 0px;
-	font-weight: bold;
-	background: red;
-}
-
-.hiddenButton {
-	z-index: -1;
 }
 
 .codeContainer .errors {
@@ -58,141 +37,123 @@
 	overflow-y: auto;
 	white-space: pre-wrap;
 	word-wrap: break-word;
-	padding: 8px;
-	padding-right: 14px; /* space for close button. would flexbox be better? maybe! */
-	background: #ffffff;
-	border: 2px solid var(--accent);
-	border-top: 3px solid var(--error);
-	border-bottom: none;
-	color: var(--error);
+	padding: 10px 14px;
+	padding-right: 34px; /* space for close button. would flexbox be better? maybe! */
+	flex: none;
+	background: var(--bg-panel);
+	border-top: 1px solid var(--error-panel);
+	color: var(--error-panel);
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
+	animation: sprig-slide-up var(--duration-normal) var(--ease-out);
 }
 
 .codeContainer .errorClose {
 	position: absolute;
-	top: 2px;
-	right: 2px;
-	color: var(--error);
+	top: 8px;
+	right: 8px;
+	color: var(--error-panel);
 	background: none;
 	border: none;
 	cursor: var(--cursor-interactive);
 	font-size: 1.2rem;
 	padding: 0;
 	display: block;
+	transition: transform 100ms var(--ease-out), opacity 120ms var(--ease-out);
 }
 
-.resizeBar {
-	height: 100%;
-	width: 6px;
-	cursor: col-resize;
-	background: transparent;
+.codeContainer .errorClose:hover {
+	opacity: 0.75;
+	transform: scale(1.08);
 }
 
-.resizeBar:hover,
-.resizeBar.resizing {
-	background: var(--accent-light);
-}
-
-.horizontalResizeBar {
-	position: absolute;
-	top: 30px;
-	z-index: 2;
-	width: 100%;
-	top: 30px;
-	z-index: 2;
-	height: 1px;
-	cursor: row-resize;
-	background: transparent;
-}
-
-.horizontalResizeBar:hover,
-.horizontalResizeBar.resizing {
-	background: var(--accent-light);
-	height: 6px;
-}
-
-.canvasWrapper {
-	width: 100%;
-	overflow: hidden;
-	position: relative;
-	display: flex;
-	justify-content: center;
-	align-items: center;
+.codeContainer .errorLine {
+	margin-left: 8px;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-decoration: underline;
+	background: none;
+	border: none;
+	cursor: pointer;
 }
 
 .screen {
-	border: 2px solid var(--accent);
 	display: block;
-	background: #000000;
 	width: 100%;
-	height: auto;
-	aspect-ratio: 1000 / 800;
-	image-rendering: crisp-edges;
-	image-rendering: pixelated;
+	height: 100%;
+	border-radius: inherit;
 	outline: none;
 }
 
-.screen:focus {
-	outline: 4px solid #2194ff6c;
-}
-
-.screenControls {
-	color: var(--accent);
-	font-size: 0.9em;
-	display: flex;
-	flex-direction: row;
-	justify-content: space-between;
-	gap: 10px;
-	align-items: center;
-	padding: 8px 0;
-}
-
-.screenControls .mute,
-.screenControls .stop {
-	cursor: var(--cursor-interactive);
-	user-select: none;
-	color: inherit;
-	font-family: inherit;
-	font-size: inherit;
-	border: none;
-	background: none;
-	padding: 0;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 6px;
-}
-
-.screenControls .mute :global(svg),
-.screenControls .stop :global(svg) {
-	--size: 24px;
-	display: block;
-	width: var(--size);
-	height: var(--size);
-}
-
-.screenControls .screenSize {
-	color: var(--accent-light);
-	user-select: none;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-
 .outputArea {
+	flex: none;
+	background: var(--bg-panel);
+	width: min(var(--output-width), calc(100vw - 280px));
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
 	align-items: center;
-	max-width: 100%;
 	overflow: hidden;
+}
+
+.helpHandle {
+	flex: none;
+	width: 100%;
 }
 
 .helpContainer {
-	position: relative;
-	height: auto;
-	max-width: 100%;
+	flex: 1 1 0;
+	min-height: 80px;
 	width: 100%;
+	display: flex;
+}
+
+.helpContainer[data-hidden='true'] {
+	flex: none;
+	min-height: 0;
+}
+
+.paneSwitch {
+	display: none;
+}
+
+@media (max-width: 760px) {
+	.paneSwitch {
+		flex: none;
+		display: flex;
+		background: var(--bg-panel);
+	}
+
+	.paneSwitch button {
+		flex: 1;
+		padding: 10px;
+		font: inherit;
+		font-size: 0.9rem;
+		color: var(--fg-panel);
+		background: none;
+		border: none;
+		box-shadow: inset 0 -1px var(--border-panel);
+		cursor: pointer;
+		transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+	}
+
+	.paneSwitch button:active {
+		background: var(--hover);
+	}
+
+	.paneSwitch button[aria-pressed='true'] {
+		font-weight: bold;
+		box-shadow: inset 0 -2px var(--accent);
+	}
+
+	.pageMain > [role='separator'],
+	.pageMain[data-pane='code'] .outputArea,
+	.pageMain[data-pane='game'] .codeContainer {
+		display: none;
+	}
+
+	.outputArea {
+		width: 100%;
+	}
 }

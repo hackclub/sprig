@@ -1,16 +1,19 @@
 import type { APIRoute } from "astro";
 import { getFullSession, getGame, updateDocument } from "../../../lib/game-saving/account";
+import { isSafeGithubPrUrl } from "../../../lib/game-saving/github-transport";
+import { isSameOriginRequest } from "../../../lib/utils/request";
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response("Cross-origin request blocked", { status: 403 });
 	try {
 		const body = await request.json();
 		const { gameId, githubPR, isPublished } = body;
 
 		const errors: string[] = [];
 
-		if (typeof gameId !== "string")
+		if (typeof gameId !== "string" || gameId.length > 200)
 			errors.push(`Invalid gameId: ${gameId}`);
-		if (typeof githubPR !== "string")
+		if (typeof githubPR !== "string" || githubPR.length > 2048 || !isSafeGithubPrUrl(githubPR))
 			errors.push(`Invalid githubPR: ${githubPR}`);
 		if (typeof isPublished !== "boolean")
 			errors.push(`Invalid isPublished: ${isPublished}`);

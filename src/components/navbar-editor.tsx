@@ -1,6 +1,7 @@
 import { type Signal, useSignal, useSignalEffect } from "@preact/signals";
+import { useRef } from "preact/hooks";
 import {
-	codeMirror,
+	codeEditor,
 	type PersistenceState,
 	errorLog,
 	editSessionLength,
@@ -10,7 +11,7 @@ import {
 	isNewSaveStrat,
 	gamePlayerRef, type GithubState,
 } from "../lib/state";
-import type { RoomState, ThemeType } from "../lib/state";
+import type { RoomState, ThemePreference } from "../lib/state";
 import Button from "./design-system/button";
 import Textarea from "./design-system/textarea";
 import SavePrompt from "./popups-etc/save-prompt";
@@ -18,29 +19,29 @@ import styles from "./navbar.module.css";
 import { persist } from "../lib/game-saving/persist";
 import InlineInput from "./design-system/inline-input";
 import { throttle } from "throttle-debounce";
+import PublishFormPanel from "./popups-etc/publish-form";
+import { checkForm, checkGameCodeForPublish, detailsEdit, readyPublishForm, type FormProblems, formatPullRequestBody, gameFileSlug, isSafeThumbnailDataUrl, type PublishForm } from "../lib/game-saving/game-details";
 import SharePopup from "./popups-etc/share-popup";
 import ShareRoomPopup from "./popups-etc/share-room";
 import { PersistenceStateKind } from "../lib/state";
 
 import {
 	IoChevronDown,
-	IoLogoGithub,
 	IoPlay,
 	IoSaveOutline,
 	IoShareOutline,
 	IoShuffle,
 	IoWarning,
 } from "react-icons/io5";
-import { FaBrush } from "react-icons/fa";
 import { usePopupCloseClick } from "../lib/utils/popup-close-click";
 import { upload, uploadState } from "../lib/upload";
-import { VscLoading } from "react-icons/vsc";
+import { VscColorMode, VscLoading } from "react-icons/vsc";
 import { defaultExampleCode } from "../lib/examples";
-import beautifier from "js-beautify";
-import { collapseRanges } from "../lib/codemirror/util";
-import { foldAllTemplateLiterals, onRun} from "./big-interactive-pages/editor";
-import { showKeyBinding } from '../lib/state';
+import { chooseEngine, editorEngine, engineNames, otherEngine } from "../lib/editor/code-editor";
+import { onRun } from "./big-interactive-pages/editor";
+import { themeNames, themePreference } from '../lib/state';
 import { validateGitHubToken, forkRepository, createBranch, createCommit, fetchLatestCommitSha, createTreeAndCommit, createPullRequest, fetchForkedRepository, updateBranch, createBlobForImage, findGamePullRequest, recordGamePullRequest, fetchCommitTreeSha, updatePullRequest, EDITOR_BRANCH_PREFIX, delay } from "../lib/game-saving/github";
+import { githubCredentialMatchesUser, isSafeGithubPrUrl } from "../lib/game-saving/github-transport";
 
 const saveName = throttle(500, async (gameId: string, newName: string) => {
 	try {
@@ -180,21 +181,20 @@ const openGitHubAuthPopup = (userId: string | null, publishDropdown: any, readyP
 			}, 500);
 
 			const handleMessage = (event: MessageEvent) => {
-				if (event.origin !== window.location.origin) return;
+				if (event.origin !== window.location.origin || event.source !== authWindow) return;
 
-				const { status, message, accessToken, githubUsername } = event.data ?? {};
+				const { status, message, githubUsername } = event.data ?? {};
 
 				const timeTaken = Date.now() - startTime;
 
-				if (status === "success") {
+				if (status === "success" && typeof githubUsername === "string") {
 					settled = true;
 					cleanup();
-					const expires = new Date(Date.now() + 7 * 864e5).toUTCString(); // 7 days
-					document.cookie = `githubSession=${encodeURIComponent(accessToken)}; expires=${expires}; path=/; SameSite=None; Secure`;
-					document.cookie = `githubUsername=${encodeURIComponent(githubUsername)}; expires=${expires}; path=/; SameSite=None; Secure`;
+					// The callback sets the token in an HttpOnly cookie; only non-sensitive
+					// username/user binding cookies are readable here.
 					githubState.value = {
 						username: githubUsername,
-						session: accessToken
+						session: "cookie"
 					};
 					publishDropdown.value = true;
 					readyPublish.value = true;
@@ -236,7 +236,7 @@ const x = (): string => {
 const constructGithubAuthUrl = (userId: string | null): string => {
 	const clientId = import.meta.env.PUBLIC_GITHUB_CLIENT_ID;
 	const redirectUri = import.meta.env.PUBLIC_GITHUB_REDIRECT_URI;
-	const scope = "repo";
+	const scope = "public_repo";
 
 	const nonce = x();
 	const attrs = [
@@ -253,60 +253,27 @@ const constructGithubAuthUrl = (userId: string | null): string => {
 	return `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}`;
 };
 
-const prettifyCode = () => {
-	// Check if the codeMirror is ready
-	if (!codeMirror.value) return;
-
-	// Get the code
-	const code = codeMirror.value.state.doc.toString();
-
-	// Set the options for js_beautify
-	const options = {
-		indent_size: 2, // Indent by 2 spaces
-		brace_style: "collapse,preserve-inline" as any, // Collapse braces and preserve inline
-	};
-
-	const { js_beautify } = beautifier;
-	// Format the code
-	const formattedCode = js_beautify(code, options);
-
-	// Create an update transaction with the formatted code
-	const updateTransaction = codeMirror.value.state.update({
-		changes: {
-			from: 0,
-			to: codeMirror.value.state.doc.length,
-			insert: formattedCode,
-		},
-	});
-
-	// Find all the matches of the code, bitmap and tune blocks
-	const matches = [...formattedCode.matchAll(/(map|bitmap|tune)`[\s\S]*?`/g)];
-
-	// Apply the update to the editor
-	codeMirror.value.dispatch(updateTransaction);
-
-	// Collapse the ranges of the matches
-	collapseRanges(
-		codeMirror.value,
-		matches.map((match) => [match.index!, match.index! + 1])
-	);
-};
-
-
-const getGithubStateFromCookie = () => {
-	const username = document.cookie
-		.split('; ')
-		.find((row) => row.startsWith('githubUsername='))
-		?.split('=')[1];
-	const session = document.cookie
-		.split('; ')
-		.find((row) => row.startsWith('githubSession='))
-		?.split('=')[1];
-	if (!username || !session) return
-	return {
-		username: username as string,
-		session: session as string
+const readCookie = (name: string): string | null => {
+	try {
+		const row = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`))
+		return row ? decodeURIComponent(row.slice(name.length + 1)) : null
+	} catch {
+		return null
 	}
+}
+
+const getGithubStateFromCookie = (userId: string | null | undefined) => {
+	const username = readCookie('githubUsername')
+	const authorizedUser = readCookie('githubUserId')
+	if (!username || !githubCredentialMatchesUser(authorizedUser, userId)) return
+	// The actual token is HttpOnly and is used only by the same-origin API proxy.
+	return { username, session: 'cookie' }
+}
+
+const clearGithubCredentials = async () => {
+	try { await fetch('/api/auth/github/logout', { method: 'POST' }) } catch {}
+	for (const name of ['githubSession', 'githubUsername', 'githubUserId'])
+		document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax; Secure`
 }
 
 export default function EditorNavbar(props: EditorNavbarProps) {
@@ -314,7 +281,6 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 	const showStuckPopup = useSignal(false);
 	const showThemePicker = useSignal(false);
 	const shareRoomPopup = useSignal(false);
-	const thumbnailPreview = useSignal<string | null>(null);
 
 	const readyPublish = useSignal(false);
 	const isPublishing = useSignal(false);
@@ -323,17 +289,23 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 	const publishErrorMessage = useSignal<string | null>(null);
 	const githubPRUrl = useSignal<string | null>(null);
 	const publishOutcome = useSignal<"new" | "updated" | "unchanged" | "reopened" | "closed_updated">("new");
-	const publishFormTitle = useSignal<string | null>(null);
-	const publishFormAuthor = useSignal<string | null>(null);
-	const publishFormDescription = useSignal("");
-	const publishFormControls = useSignal("");
+	const publishForm = useSignal<PublishForm | null>(null);
+	const publishProblems = useSignal<FormProblems>({});
 	
 	const githubState = useSignal<GithubState | undefined>(undefined)
-	
-	let hasError = false;
+	const previousGithubUser = useRef<string | null | undefined>(undefined)
 	
 	useSignalEffect(() => {
-		githubState.value = getGithubStateFromCookie()
+		const userId = props.persistenceState.value.session?.user.id ?? null
+		// Tokens from the old JavaScript-readable cookie flow are revoked on first load.
+		if (previousGithubUser.current === undefined && readCookie('githubSession') && !readCookie('githubUserId'))
+			void clearGithubCredentials()
+		if (previousGithubUser.current !== userId) {
+			const hadPreviousUser = previousGithubUser.current !== undefined
+			previousGithubUser.current = userId
+			if (hadPreviousUser) void clearGithubCredentials()
+		}
+		githubState.value = getGithubStateFromCookie(userId)
 	})
 
 	useSignalEffect(() => {
@@ -416,61 +388,13 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 		publishDropdown.value
 	);
 
-	const handleFileDrop = (e: DragEvent) => {
-		e.preventDefault();
-		const file = e.dataTransfer?.files[0];
-		if (file) {
-			handleFileUpload(file);
-		} else {
-			displayError("thumbnail", "Please upload a valid image file.");
-		}
-	};
-
-	const handleFileChange = (e: Event) => {
-		const file = (e.target as HTMLInputElement).files?.[0];
-		if (file) {
-			handleFileUpload(file);
-		} else {
-			displayError("thumbnail", "Please upload a valid image file.");
-		}
-	};
-
-	const handleFileUpload = (file: File) => {
-		if (file && file.type.startsWith("image/")) {
-			const reader = new FileReader();
-			reader.onload = (event) => {
-				thumbnailPreview.value = event.target?.result as string;
-				clearError("thumbnail");
-			};
-			reader.readAsDataURL(file);
-		} else {
-			displayError("thumbnail", "Please upload a valid image file.");
-		}
-	};
-
-	const displayError = (fieldId: string, message: string) => {
-		const errorElement = document.getElementById(`error-${fieldId}`);
-		if (errorElement) {
-			errorElement.textContent = message;
-			errorElement.style.display = 'block';
-			errorElement.style.color = 'red';
-		}
-	};
-
-	const handleError = (field: string, condition: any, message: string) => {
-		if (condition) {
-			displayError(field, message);
-			hasError = true;
-		}
-	};
-
-	const clearError = (fieldId: string) => {
-		const errorElement = document.getElementById(`error-${fieldId}`);
-		if (errorElement) {
-			errorElement.style.display = 'none';
-			errorElement.textContent = '';
-		}
-	};
+	useSignalEffect(() => {
+		if (!publishDropdown.value || !readyPublish.value || publishForm.peek()) return;
+		const state = props.persistenceState.peek();
+		const name = state.kind === "PERSISTED" && typeof state.game === "object" ? state.game.name : "";
+		const form = readyPublishForm(codeEditor.value?.getCode(), name, githubState.peek()?.username ?? "");
+		if (form) publishForm.value = form;
+	});
 
 	async function validateGameName(gameName: string): Promise<{ valid: boolean; message: string }> {
 		let existingGames: any[] = [];
@@ -487,9 +411,14 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 		}
 
 		const lowerCaseGameName = gameName.toLowerCase();
-		const isUnique = !existingGames.some(game => game.lowerCaseTitle === lowerCaseGameName);
+		const slug = gameFileSlug(gameName);
+		if (!slug) return { valid: false, message: "Use a name with letters or numbers (no slashes, '..' or leading dot)." };
+		const lowerCaseSlug = slug.toLowerCase();
+		const isUnique = !existingGames.some(game =>
+			game.lowerCaseTitle === lowerCaseGameName || game.filename?.toLowerCase() === lowerCaseSlug
+		);
 		if (!isUnique) {
-			return { valid: false, message: "The game name already exists in the gallery. Please choose a different name." };
+			return { valid: false, message: "The game name or filename already exists in the gallery. Please choose a different name." };
 		}
 
 		return { valid: true, message: "The game name is valid and unique." };
@@ -516,49 +445,38 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 			reportMetric("github_publish.initiated");
 			
-			githubState.value = githubState?.value ?? getGithubStateFromCookie()
+			githubState.value = githubState?.value ?? getGithubStateFromCookie(props.persistenceState.value.session?.user.id)
 
-			const gameTitleElement = document.getElementById('gameTitle') as HTMLInputElement | null;
-			const authorNameElement = document.getElementById('authorName') as HTMLInputElement | null;
-			const gameDescriptionElement = document.getElementById('gameDescription') as HTMLTextAreaElement | null;
-			const gameControlsDescriptionElement = document.getElementById('gameControlsDescription') as HTMLTextAreaElement | null;
-
-			if (!gameTitleElement || !authorNameElement || !gameDescriptionElement || !gameControlsDescriptionElement) {
-				console.error("Required elements are missing.");
+			const form = publishForm.value;
+			const editor = codeEditor.value;
+			if (!form || !editor) {
+				console.error("Can't publish before the form and the code editor are ready.");
 				return;
 			}
 
-			const gameTitle = gameTitleElement.value.trim();
-			const authorName = authorNameElement.value.trim();
-			const gameDescription = gameDescriptionElement.value.trim();
-			const gameCode = codeMirror.value?.state.doc.toString() ?? "";
-			const gameControlsDescription = gameControlsDescriptionElement.value;
+			const gameTitle = form.title.trim();
+			const authorName = form.author.trim();
+			const gameDescription = form.description.trim();
+			const gameControlsDescription = form.howToPlay;
 
-			clearError("gameDescription");
-			clearError("thumbnail");
-			clearError("gameControlsDescription");
-			clearError("gameTitle");
-			clearError("authorName");
-			hasError = false;
-
-			if (!gameTitle) {
-				displayError("gameTitle", "Please enter a game title.");
-				hasError = true;
-			}
-	
-			if (!authorName) {
-				displayError("authorName", "Please enter an author name.");
-				hasError = true;
-			}	
+			publishProblems.value = checkForm(form);
+			if (Object.keys(publishProblems.value).length) return;
 			const { valid, message: gameNameMessage } = await validateGameName(gameTitle);
-			handleError("gameTitle", !valid, gameNameMessage);
-			handleError("gameDescription", !gameDescription, "Please provide a game description.");
-			handleError("gameControlsDescription", !gameControlsDescription, "Please provide game controls description.");
-
-			if (hasError) {
+			if (!valid) {
+				publishProblems.value = { title: gameNameMessage };
 				return;
 			}
- 
+			const sanitizedGameTitle = gameFileSlug(gameTitle);
+			if (!sanitizedGameTitle) {
+				publishProblems.value = { title: "Use a name with letters or numbers (no slashes, '..' or leading dot)." };
+				return;
+			}
+
+			// The review bot wants these at the top of the code
+			const { range, text } = detailsEdit(editor.getCode(), form);
+			editor.replaceTemplate(range, text);
+			const gameCode = editor.getCode();
+
 			if (!githubState.value?.session) {
 				trackFailure("github_publish.failure.token_missing");
 				throw new Error("GitHub access token not found. Please re-authenticate.");
@@ -567,8 +485,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let isValidToken = await validateGitHubToken(githubState.value.session);
 			if (!isValidToken) {
 				console.warn("Token invalid or expired. Attempting re-authentication...");
-				document.cookie = "githubSession=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=None; Secure";
-				document.cookie = "githubUsername=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=None; Secure";
+				await clearGithubCredentials();
 				githubState.value = undefined;
 
 				let reauthSuccess = false;
@@ -595,7 +512,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					throw new Error("GitHub authorization expired or was blocked. Please reconnect your account.");
 				}
 
-				githubState.value = getGithubStateFromCookie() ?? githubState.value;
+				githubState.value = getGithubStateFromCookie(props.persistenceState.value.session?.user.id) ?? githubState.value;
 
 				if (!githubState.value?.session || !(await validateGitHubToken(githubState.value.session))) {
 					trackFailure("github_publish.failure.token_reauth_failed");
@@ -609,18 +526,21 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			publishSuccess.value = false;
 			publishOutcome.value = "new";
 
-			const accessToken = githubState.value.session
+			const credential = githubState.value.session
 			const yourGithubUsername = githubState.value.username
-			const sanitizedGameTitle = gameTitle.replace(/\s+/g, '-');
+			const codeIssues = checkGameCodeForPublish(gameCode);
+			if (codeIssues.length > 0) {
+				throw new Error(codeIssues.join(" "));
+			}
 			const gamePath = `games/${sanitizedGameTitle}.js`;
 			const imagePath = `games/img/${sanitizedGameTitle}.png`;
 			const prTitle = `[Sprig App] ${gameTitle}`;
-			const prBody = `### Author name\nAuthor: ${authorName}\n\n### About your game\n\n**What is your game about?**\n${gameDescription}\n\n**How do you play your game?**\n${gameControlsDescription}`;
+			const prBody = formatPullRequestBody({ author: authorName, description: gameDescription, howToPlay: gameControlsDescription });
 
 			let openPR: { pullRequest: any; files: any[] } | null = null;
 			if (yourGithubUsername) {
 				try {
-					openPR = await findGamePullRequest(accessToken, "hackclub", "sprig", yourGithubUsername, gamePath, githubPRUrl.value);
+					openPR = await findGamePullRequest(credential, "hackclub", "sprig", yourGithubUsername, gamePath, githubPRUrl.value);
 				} catch (error) {
 					trackFailure("github_publish.failure.find_open_pr");
 					throw new Error("Failed to check this game's pull request: " + (error instanceof Error ? error.message : String(error)));
@@ -629,7 +549,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				throw new Error("GitHub username not found. Please re-authenticate.");
 			}
 
-			let repoOwner: string, repoName: string, branchName: string, baseSha: string;
+			let repoOwner = '', repoName = '', branchName = '', baseSha = '';
 			let renamedFrom: { game: any; image: any } | null = null;
 			if (openPR) {
 				const pullNumber = openPR.pullRequest.number;
@@ -637,7 +557,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				repoName = openPR.pullRequest.head.repo.name;
 				branchName = openPR.pullRequest.head.ref;
 				try {
-					baseSha = await fetchLatestCommitSha(accessToken, repoOwner, repoName, branchName);
+					baseSha = await fetchLatestCommitSha(credential, repoOwner, repoName, branchName);
 				} catch (error: any) {
 					if (openPR.pullRequest.state === "closed" && (error?.status === 404 || error?.message?.includes("404"))) {
 						console.warn(`Branch ${branchName} not found on closed PR #${pullNumber}, creating new PR instead.`);
@@ -676,19 +596,19 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			if (!openPR) {
 				let forkedRepo;
 				try {
-					forkedRepo = await forkRepository(accessToken, "hackclub", "sprig");
+					forkedRepo = await forkRepository(credential, "hackclub", "sprig");
 				} catch (error) {
 					trackFailure("github_publish.failure.fork");
 					console.warn("Fork might already exist. Fetching existing fork...");
 					try {
-						forkedRepo = await fetchForkedRepository(accessToken, "hackclub", "sprig", yourGithubUsername || "");
+						forkedRepo = await fetchForkedRepository(credential, "hackclub", "sprig", yourGithubUsername || "");
 					} catch (fetchError: any) {
 						trackFailure("github_publish.failure.fetch_fork");
 						throw new Error("Failed to fetch fork: " + fetchError.message);
 					}
 				}
 
-				const latestCommitSha = await fetchLatestCommitSha(accessToken, "hackclub", "sprig", "main");
+				let latestCommitSha = await fetchLatestCommitSha(credential, "hackclub", "sprig", "main");
 				if (!latestCommitSha) {
 					trackFailure("github_publish.failure.commit_sha");
 					throw new Error("Failed to fetch the latest commit SHA.");
@@ -696,13 +616,14 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 				const newBranchName = `${EDITOR_BRANCH_PREFIX}${Date.now()}`;
 				try {
-					await createBranch(accessToken, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
+					await createBranch(credential, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
 				} catch (error: any) {
 					if (error?.status === 404 || error?.message?.includes("404")) {
 						console.warn("Branch creation returned 404, repository may still be provisioning. Retrying after delay...");
 						await delay(3000);
 						try {
-							await createBranch(accessToken, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
+							latestCommitSha = await fetchLatestCommitSha(credential, "hackclub", "sprig", "main");
+							await createBranch(credential, forkedRepo.owner.login, forkedRepo.name, newBranchName, latestCommitSha);
 						} catch (retryError) {
 							trackFailure("github_publish.failure.branch");
 							throw new Error("Failed to create branch: " + (retryError instanceof Error ? retryError.message : String(retryError)));
@@ -719,11 +640,11 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				baseSha = latestCommitSha;
 			}
 
-			const imageBase64 = thumbnailPreview.value || null;
+			const imageBase64 = form.thumbnail && isSafeThumbnailDataUrl(form.thumbnail) ? form.thumbnail : null;
 			let imageBlobSha = null;
 			try {
 				if (imageBase64) {
-					imageBlobSha = await createBlobForImage(accessToken, repoOwner, repoName, imageBase64.split(',')[1]);
+					imageBlobSha = await createBlobForImage(credential, repoOwner, repoName, imageBase64.split(',')[1]);
 				}
 			} catch (error) {
 				trackFailure("github_publish.failure.image_blob");
@@ -736,7 +657,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let treeSha;
 			try {
 				treeSha = await createTreeAndCommit(
-					accessToken,
+					credential,
 					repoOwner,
 					repoName,
 					baseSha,
@@ -744,7 +665,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						{ path: gamePath, content: gameCode },
 						...(imageSha ? [{ path: imagePath, sha: imageSha }] : []),
 						...oldNameFiles.map((file: any) => ({ path: file.filename, sha: null }))
-					]
+					],
+					branchName
 				);
 			} catch (error) {
 				trackFailure("github_publish.failure.tree_commit");
@@ -754,7 +676,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			let codeChanged = !openPR;
 			if (openPR) {
 				try {
-					const baseTreeSha = await fetchCommitTreeSha(accessToken, repoOwner, repoName, baseSha);
+					const baseTreeSha = await fetchCommitTreeSha(credential, repoOwner, repoName, baseSha, branchName);
 					codeChanged = treeSha !== baseTreeSha;
 				} catch (error) {
 					trackFailure("github_publish.failure.fetch_tree_sha");
@@ -765,14 +687,14 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 			if (codeChanged) {
 				let newCommit;
 				try {
-					newCommit = await createCommit(accessToken, repoOwner, repoName, `Sprig App - ${gameTitle}`, treeSha, baseSha);
+					newCommit = await createCommit(credential, repoOwner, repoName, `Sprig App - ${gameTitle}`, treeSha, baseSha, branchName);
 				} catch (error) {
 					trackFailure("github_publish.failure.commit");
 					throw new Error("Failed to create commit: " + (error instanceof Error ? error.message : String(error)));
 				}
 
 				try {
-					await updateBranch(accessToken, repoOwner, repoName, branchName, newCommit.sha, !openPR);
+					await updateBranch(credential, repoOwner, repoName, branchName, newCommit.sha, !openPR);
 				} catch (error: any) {
 					trackFailure("github_publish.failure.branch_update");
 					if (error?.status === 422 || error?.message?.includes("422")) {
@@ -792,7 +714,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 				if (pullRequest.state === "closed") {
 					try {
-						await updatePullRequest(accessToken, "hackclub", "sprig", pullRequest.number, {
+						await updatePullRequest(credential, "hackclub", "sprig", pullRequest.number, {
 							state: "open",
 							...(titleChanged ? { title: prTitle } : {}),
 							...(bodyChanged ? { body: prBody } : {}),
@@ -803,7 +725,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						closedNeedsReviewer = true;
 						if (titleChanged || bodyChanged) {
 							try {
-								await updatePullRequest(accessToken, "hackclub", "sprig", pullRequest.number, {
+								await updatePullRequest(credential, "hackclub", "sprig", pullRequest.number, {
 									...(titleChanged ? { title: prTitle } : {}),
 									...(bodyChanged ? { body: prBody } : {}),
 								});
@@ -814,7 +736,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					}
 				} else if (titleChanged || bodyChanged) {
 					try {
-						await updatePullRequest(accessToken, "hackclub", "sprig", pullRequest.number, {
+						await updatePullRequest(credential, "hackclub", "sprig", pullRequest.number, {
 							title: prTitle,
 							body: prBody,
 						});
@@ -854,7 +776,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 			try {
 				const pr = await createPullRequest(
-					accessToken,
+					credential,
 					"hackclub",
 					"sprig",
 					prTitle,
@@ -957,7 +879,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 	return (
 		<>
-			<nav class={styles.container}>
+			<nav class={`${styles.container} ${styles.editorNav}`}>
 				<ul class={styles.editorStats}>
 					<li
 						class={`${styles.logo} ${
@@ -965,12 +887,16 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						}`}
 					>
 						<button
+							type="button"
+							aria-label="Menu"
+							aria-expanded={showNavPopup.value}
 							onClick={() =>
 								(showNavPopup.value = !showNavPopup.value)
 							}
 						>
 							{/* <SprigIcon /> */}
 							<img
+								alt=""
 								class={styles.dino}
 								src={
 									themes[theme.value]?.navbarIcon ??
@@ -1034,26 +960,44 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				</ul>
 
 				<li class={styles.actionIcon}>
-					<a
-						href="https://github.com/hackclub/sprig/"
-						target="_blank"
-					>
-						<IoLogoGithub />
-					</a>
-				</li>
-
-				<li class={styles.actionIcon}>
-					<a
+					<button
+						type="button"
+						aria-label="Change theme"
+						aria-expanded={showThemePicker.value}
 						onClick={() =>
 							(showThemePicker.value = !showThemePicker.value)
 						}
-						target="_blank"
 					>
-						<FaBrush />
-					</a>
+						<VscColorMode />
+					</button>
+					{showThemePicker.value && (
+						<ul class={styles.themePicker}>
+							{(Object.keys(themeNames) as ThemePreference[]).map((name) => {
+								const swatch = name === "system" ? undefined : themes[name];
+								return (
+									<li key={name}>
+										<button
+											type="button"
+											aria-pressed={themePreference.value === name}
+											onClick={() => switchTheme(name)}
+										>
+											<span
+												class={styles.swatch}
+												style={{
+													background: swatch?.background ?? "linear-gradient(135deg, #fafed7 50%, #2f2f2f 50%)",
+													borderColor: swatch?.accent ?? "#078969",
+												}}
+											/>
+											{themeNames[name]}
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					)}
 				</li>
 
-				<li>
+				<li class={styles.desktop}>
 					<Button
 						class={styles.stuckBtn}
 						onClick={() =>
@@ -1097,130 +1041,19 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 
 					{publishDropdown.value && (
 						<div className={styles.publishPopup}>
-							{readyPublish.value && (
-								<>
-									<div className={styles.popupHeader}>
-										<h2>Connected to GitHub</h2>
-										<p className={styles.successMessage}>
-											Awesome! You're now connected to GitHub as {githubState.value?.username}.
-										</p>
-									</div>
-
-									<div className={styles.inputGroup}>
-										<div className={styles.inputField}>
-											<label htmlFor="gameTitle">Game Title</label>
-											{props.persistenceState.value.kind === "PERSISTED" &&
-												props.persistenceState.value.game !== "LOADING" ? (
-												<input
-													id="gameTitle"
-													value={publishFormTitle.value ?? props.persistenceState.value.game.name ?? ""}
-													onInput={(e) => {
-														publishFormTitle.value = (e.currentTarget as HTMLInputElement).value;
-													}}
-													type="text"
-													placeholder="Enter your game title"
-												/>
-											) : (
-												<span>Fetching Name...</span>
-											)}
-											<div id="error-gameTitle" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="authorName">Author Name</label>
-											<input
-												id="authorName"
-												value={publishFormAuthor.value ?? githubState.value?.username ?? ""}
-												onInput={(e) => {
-													publishFormAuthor.value = (e.currentTarget as HTMLInputElement).value;
-												}}
-												type="text"
-												placeholder="Enter author name"
-											/>
-										    <div id="error-authorName" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="gameDescription">About Your Game</label>
-											<textarea
-												id="gameDescription"
-												value={publishFormDescription.value}
-												onInput={(e) => {
-													publishFormDescription.value = (e.currentTarget as HTMLTextAreaElement).value;
-												}}
-												placeholder="Describe the key objectives, gameplay mechanics, and what makes your game unique."
-												rows={4}
-											/>
-											<div id="error-gameDescription" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="gameControlsDescription">How to Play Your Game</label>
-											<textarea
-												id="gameControlsDescription"
-												value={publishFormControls.value}
-												onInput={(e) => {
-													publishFormControls.value = (e.currentTarget as HTMLTextAreaElement).value;
-												}}
-												placeholder="Describe how to play your game here (e.g., controls)..."
-												rows={4}
-											/>
-											<div id="error-gameControlsDescription" class="error-message" style="display: none;"></div>
-										</div>
-
-										<div className={styles.inputField}>
-											<label htmlFor="thumbnailUpload">Game Thumbnail (Optional)</label>
-											<div
-												id="thumbnailUpload"
-												className={styles.dragDropArea}
-												onDragOver={(e) => e.preventDefault()}
-												onDrop={handleFileDrop}
-												onClick={() => document.getElementById("fileInput")?.click()}
-											>
-												<p>Drag and drop your thumbnail image here, or click to upload</p>
-												<input
-													id="fileInput"
-													type="file"
-													accept="image/*"
-													className={styles.fileInput}
-													onChange={handleFileChange}
-												/>
-											</div>
-											{thumbnailPreview.value && (
-												<img
-													src={thumbnailPreview.value}
-													alt="Thumbnail Preview"
-													className={styles.thumbnailPreview}
-												/>
-											)}
-										</div>
-									</div>
-									<div className={styles.buttonGroup}>
-										<Button
-											accent
-											icon={isPublishing.value ? VscLoading : IoPlay}
-											spinnyIcon={isPublishing.value}
-											loading={isPublishing.value}
-											onClick={async () => {
-												try {
-													const game = props.persistenceState.value.kind === 'PERSISTED' && typeof props.persistenceState.value.game === 'object'
-														? props.persistenceState.value.game
-														: null;
-
-													const gameId = game?.id || null;
-													await publishToGithub(
-														githubState,
-														gameId ?? ''
-													);
-												} catch (error) {
-													console.error("Publishing failed:", error);
-												}
-											}}
-										>
-											Publish The Game
-										</Button>
-									</div>
-								</>
+							{readyPublish.value && publishForm.value && (
+								<PublishFormPanel
+									form={publishForm as Signal<PublishForm>}
+									problems={publishProblems}
+									code={codeEditor.value?.getCode() ?? ""}
+									username={githubState.value?.username ?? ""}
+									busy={isPublishing.value}
+									onPublish={() => {
+										const state = props.persistenceState.value;
+										const gameId = state.kind === "PERSISTED" && typeof state.game === "object" ? state.game.id : "";
+										void publishToGithub(githubState, gameId);
+									}}
+								/>
 							)}
 
 							{isPublishing.value && !readyPublish.value && (
@@ -1244,7 +1077,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											closed_updated: `Your game is up to date in pull request #${githubPRUrl.value?.match(/\/pull\/(\d+)/)?.[1] ?? ""}. Because it was closed by a reviewer, ask a reviewer to reopen it when you're ready!`,
 										}[publishOutcome.value]}
 									</p>
-									<Button onClick={() => { githubPRUrl.value && window.open(githubPRUrl.value, "_blank") }}>
+									<Button onClick={() => { if (isSafeGithubPrUrl(githubPRUrl.value)) window.open(githubPRUrl.value, "_blank", "noopener,noreferrer") }}>
 										View on GitHub
 									</Button>
 									<Button class={styles.newPRButton} onClick={() => {publishSuccess.value = false; 
@@ -1287,8 +1120,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											Reconnect GitHub
 										</Button>
 									)}
-									{githubPRUrl.value && (
-										<Button onClick={() => window.open(githubPRUrl.value!, "_blank")}>
+									{isSafeGithubPrUrl(githubPRUrl.value) && (
+										<Button onClick={() => window.open(githubPRUrl.value!, "_blank", "noopener,noreferrer")}>
 											View on GitHub
 										</Button>
 									)}
@@ -1307,6 +1140,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						accent
 						icon={IoPlay}
 						onClick={onRun}
+						title="Run (Shift+Enter)"
 					>
 						Run
 					</Button>
@@ -1314,6 +1148,8 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					<Button
 						accent
 						icon={IoChevronDown}
+						label="More ways to run"
+						aria-expanded={showDropdown.value}
 						onClick={() => (showDropdown.value = !showDropdown.value)}
 					/>
 
@@ -1330,7 +1166,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 									}
 									spinnyIcon={uploadState.value === "LOADING"}
 									loading={uploadState.value === "LOADING"}
-									onClick={() => upload(codeMirror.value?.state.doc.toString() ?? "",
+									onClick={() => upload(codeEditor.value?.getCode() ?? "",
 										props.persistenceState.value.kind == "PERSISTED"
 											&& props.persistenceState.value.game != "LOADING"
 											? props.persistenceState.value.game.name
@@ -1375,35 +1211,6 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 				/>
 			)}
 
-			{showThemePicker.value && (
-				<ul class={styles.themePicker}>
-					{Object.keys(themes).map((themeKey) => {
-						const themeValue = themes[themeKey as ThemeType];
-						return (
-							<li
-								onClick={() => {
-									theme.value = themeKey as ThemeType;
-									switchTheme(theme.value);
-								}}
-							>
-								<span
-									style={{
-										display: "inline-block",
-										backgroundColor: themeValue?.background,
-										border: "solid 2px",
-										borderColor: themeValue?.accent,
-										width: "25px",
-										height: "25px",
-										borderRadius: "50%",
-									}}
-								></span>
-								{themeKey}
-							</li>
-						);
-					})}
-				</ul>
-			)}
-
 			{showStuckPopup.value && (
 				<div class={styles.stuckPopup}>
 					<form
@@ -1416,8 +1223,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							// 'from' and 'to' represent the index of character where the selection is started to where it's ended
 							// if 'from' and 'to' are equal, then it's the cursor position
 							// from && to being -1 means the cursor is not in the editor
-							const selectionRange = codeMirror.value?.state
-								.selection.ranges[0] ?? { from: -1, to: -1 };
+							const selectionRange = codeEditor.value?.getSelection() ?? { from: -1, to: -1 };
 
 							// Store a copy of the user's code, currently active errors and the length of their editing session
 							// along with their description of the issue
@@ -1428,7 +1234,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								}),
 								email: props.persistenceState.value.session
 									?.user.email,
-								code: codeMirror.value?.state.doc.toString(),
+								code: codeEditor.value?.getCode(),
 								error: errorLog.value,
 								sessionLength:
 									(new Date().getTime() -
@@ -1513,8 +1319,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 					</form>
 				</div>
 			)}
-			{showNavPopup.value && (
-				<div class={styles.navPopup}>
+			<div class={`${styles.navPopup} ${showNavPopup.value ? styles.navPopupOpen : ""}`} aria-hidden={!showNavPopup.value}>
 					<ul>
 						{props.persistenceState.value.session?.session.full ? (
 							<>
@@ -1532,20 +1337,13 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								</li>
 								<li>
 									<a
-										href={"javascript:void"}
+										href="javascript:void(0)"
 										role="button"
 										onClick={() => {
 											if (resetState.value === "idle") {
 												resetState.value = "confirm";
 											} else {
-												codeMirror.value?.dispatch({
-													changes: {
-														from: 0,
-														to: codeMirror.value
-															.state.doc.length,
-														insert: defaultExampleCode,
-													},
-												});
+												codeEditor.value?.setCode(defaultExampleCode);
 												resetState.value = "idle";
 											}
 										}}
@@ -1578,17 +1376,21 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 						<li>
 							<a href="/get">Get a Sprig</a>
 						</li>
+					</ul>
+					<div class={styles.divider} />
+					<ul>
 						<li>
 							<a
 								href="javascript:void(0);"
 								role="button"
+								title="Auto-indent and tidy up spacing in your code (Shift+Alt+F)"
 								onClick={() => {
 									showNavPopup.value = false;
-									prettifyCode();
+									void codeEditor.value?.format();
 								}}
 							>
-								{" "}
-								Prettify code{" "}
+								<span>Format code</span>
+								<span class={styles.menuHint}>Tidy spacing</span>
 							</a>
 						</li>
 						<li>
@@ -1596,20 +1398,33 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 								href="javascript:void(0);"
 								role="button"
 								onClick={() => {
-									showKeyBinding.value = true;
 									showNavPopup.value = false;
+									codeEditor.value?.showCommands();
 								}}
 							>
-								Rebinding key
+								All commands
 							</a>
 						</li>
 						<li>
-							<a href={"javascript:void"}
+							<a href="javascript:void(0)"
 							role="button"
-							onClick={
-								foldAllTemplateLiterals
-							}>
-								Collapse all bitmaps
+							onClick={() => {
+								showNavPopup.value = false;
+								codeEditor.value?.foldTemplates();
+							}}>
+								Fold sprites and maps
+							</a>
+						</li>
+						<li>
+							<a
+								href="javascript:void(0);"
+								role="button"
+								onClick={() => {
+									showNavPopup.value = false;
+									chooseEngine(otherEngine(editorEngine.value));
+								}}
+							>
+								Use the {engineNames[otherEngine(editorEngine.value)]}
 							</a>
 						</li>
 					</ul>
@@ -1633,7 +1448,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 											? props.persistenceState.value.name
 											: "sprig-game";
 									const code =
-										codeMirror.value?.state.doc.toString() ??
+										codeEditor.value?.getCode() ??
 										"";
 									const url = URL.createObjectURL(
 										new Blob([code], {
@@ -1647,6 +1462,9 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							>
 								Download
 							</a>
+						</li>
+						<li>
+							<a href="https://github.com/hackclub/sprig/" target="_blank">Sprig on GitHub</a>
 						</li>
 						{canDelete(props.persistenceState) ? (
 							<li>
@@ -1708,8 +1526,7 @@ export default function EditorNavbar(props: EditorNavbarProps) {
 							</li>
 						)}
 					</ul>
-				</div>
-			)}
+			</div>
 		</>
 	);
 }

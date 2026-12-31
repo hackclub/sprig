@@ -22,11 +22,8 @@ const tags = [
 		<StandardHead title="Gallery" />
 
 		<script>
-			import { theme, switchTheme } from "../../lib/state";
-			const currentTheme = localStorage.getItem("theme") ?? localStorage.getItem("isDark") ?? "light"
-			theme.value = currentTheme;	
-			
-			switchTheme(theme.value);
+			import { restoreTheme } from "../../lib/state";
+			restoreTheme();
 		</script>
 	</head>
 	<body>
@@ -34,7 +31,35 @@ const tags = [
 		<div class="copy-container">
 			<h1>Gallery</h1>
 
-			<Gallery client:only="preact" games={games} tags={tags} />			
+			<Gallery client:only="preact" games={games} tags={tags}>
+				<div slot="fallback" class="gallery-fallback" role="status" aria-label="Loading gallery">
+					<div class="info-split">
+						<div class="search-container">
+							<div class="skeleton-copy"></div>
+							<div class="search-controls">
+								<div class="skeleton-control"></div>
+								<div class="skeleton-control"></div>
+								<div class="skeleton-control"></div>
+							</div>
+						</div>
+						<div class="join-container">
+							<div class="skeleton-copy"></div>
+							<div class="skeleton-control"></div>
+						</div>
+					</div>
+					<div id="games">
+						{Array.from({ length: 12 }).map(() => (
+							<div class="game">
+								<div class="thumbnail-slot">
+									<div class="thumbnail-skeleton"></div>
+								</div>
+								<div class="skeleton-title"></div>
+								<div class="skeleton-author"></div>
+							</div>
+						))}
+					</div>
+				</div>
+			</Gallery>
 		</div>
 	</body>
 </html>

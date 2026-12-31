@@ -1,9 +1,12 @@
 import type { APIRoute } from 'astro'
 import { getOrCreateUserForPartialSessionEmail, getSession, makeGame, makeOrUpdateSession, type User } from '../../../lib/game-saving/account'
 import { isValidEmail, mail, tempGameTemplate } from '../../../lib/game-saving/email'
-import { assessCaptcha } from '../../../lib/recaptcha'
+import { assessCaptcha } from '../../../lib/recaptcha-server'
+import { maxSprigSourceBytes } from '../../../lib/utils/github-raw'
+import { isSameOriginRequest } from '../../../lib/utils/request'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	let name: string
 	let code: string
 	let partialSessionEmail: string | null // For temp games
@@ -12,10 +15,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 	let tutorialIndex: number | undefined
 	try {
 		const body = await request.json()
-		if (body.name && typeof body.name !== 'string') throw 'Invalid game name'
+		if (body.name && (typeof body.name !== 'string' || body.name.length > 200)) throw 'Invalid game name'
 		name = body.name
 		if (body.code && typeof body.code !== 'string') throw 'Invalid game code'
 		code = body.code
+		if (typeof code === 'string' && new TextEncoder().encode(code).byteLength > maxSprigSourceBytes) return new Response('Game is too large', { status: 413 })
 		if (body.partialSessionEmail && (typeof body.partialSessionEmail !== 'string' || !isValidEmail(body.partialSessionEmail))) throw 'Invalid email'
 		partialSessionEmail = body.partialSessionEmail
 		if (body.recaptchaToken && typeof body.recaptchaToken !== 'string') throw 'Invalid recaptcha token'

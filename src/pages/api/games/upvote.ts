@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro'
 import {addDocument, deleteDocument, findDocument, getFullSession} from '../../../lib/game-saving/account'
+import { isSameOriginRequest } from '../../../lib/utils/request'
 
 export const POST: APIRoute = async ({ request, cookies }) => {
+	if (!isSameOriginRequest(request)) return new Response('Cross-origin request blocked', { status: 403 })
 	let filename: string
 	let action: "upvote" | "remove";
 	try {

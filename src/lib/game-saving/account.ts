@@ -7,7 +7,8 @@ import { customAlphabet } from 'nanoid'
 import { lazy } from '../utils/lazy'
 import { generateGameName } from '../words'
 import metrics from '../../../metrics'
-import { sha256Hash } from "../../lib/codemirror/util";
+import { sha256Hash } from "../../lib/utils/hash";
+import { loginCodeTtlMs } from './auth';
 
 export type { User, Session, Game, LoginCode, Snapshot, SnapshotData, SessionInfo, RoomParticipant } from './account-types'
 import type { User, Game, Snapshot, SessionInfo } from './account-types'
@@ -134,11 +135,23 @@ export const findDocument = async (path: string, where: WhereParam[] | [WherePar
 	}
 }
 
+/**
+ * Fields that must never leave the server: OAuth tokens and GitHub identity live in
+ * HttpOnly cookies / server-only modules, and session IDs are bearer credentials.
+ * Pages pass SessionInfo into hydrated client components, so strip them here.
+ */
+const sensitiveUserFields = new Set(['githubAccessToken', 'githubId', 'githubUsername'])
+
+const sanitizeUser = (user: User): User =>
+	Object.fromEntries(Object.entries(user).filter(([key]) => !sensitiveUserFields.has(key))) as User
+
+const sanitizeSession = (session: Session): Session => ({ ...session, id: '' })
+
 export const getSession = async (cookies: AstroCookies): Promise<SessionInfo | null> => {
 	if (!cookies.has('sprigSession')) return null
 	const _session = await getDocument('sessions', cookies.get('sprigSession')?.value!);
 	if (!_session.exists) return null
-	const session = { id: _session.id, ..._session.data() } as Session
+	const session = sanitizeSession({ id: _session.id, ..._session.data() } as Session)
 
 	const _user = await getDocument('users', session.userId);
 	if (!_user.exists) {
@@ -146,7 +159,7 @@ export const getSession = async (cookies: AstroCookies): Promise<SessionInfo | n
 		await _session.ref.delete()
 		return null
 	}
-	const user = { id: _user.id, ..._user.data() } as User
+	const user = sanitizeUser({ id: _user.id, ..._user.data() } as User)
 
 	return { session, user };
 }
@@ -162,10 +175,27 @@ export const makeOrUpdateSession = async (cookies: AstroCookies, userId: string,
 		? await getDocument('sessions', curSessionId)
 		: null
 	if (_curSession && _curSession.exists && _curSession.data()!.userId === userId) {
-		await _curSession.ref.update({ full: authLevel === 'code' })
+		const full = authLevel === 'code'
+		if (_curSession.data()!.full !== full) {
+			// Privilege changes must not keep the old bearer session ID alive.
+			await _curSession.ref.delete()
+			const data = { createdAt: Timestamp.now(), userId, full }
+			const _session = await addDocument('sessions', data);
+			cookies.set('sprigSession', _session.id, {
+				path: '/',
+				maxAge: 60 * 60 * 24 * 365,
+				httpOnly: true,
+				sameSite: 'lax',
+				secure: true,
+			})
+			return {
+				session: sanitizeSession({ id: _session.id, ...data } as Session),
+				user: sanitizeUser((await getUser(userId))!)
+			}
+		}
 		return {
-			session: { id: _curSession.id, ..._curSession.data() } as Session,
-			user: (await getUser(userId))!
+			session: sanitizeSession({ id: _curSession.id, ..._curSession.data() } as Session),
+			user: sanitizeUser((await getUser(userId))!)
 		}
 	}
 
@@ -183,8 +213,8 @@ export const makeOrUpdateSession = async (cookies: AstroCookies, userId: string,
 		secure: true,
 	})
 	return {
-		session: { id: _session.id, ...data } as Session,
-		user: (await getUser(userId))!
+		session: sanitizeSession({ id: _session.id, ...data } as Session),
+		user: sanitizeUser((await getUser(userId))!)
 	}
 }
 
@@ -251,9 +281,10 @@ export const makeUser = async (email: string, username: string | null): Promise<
 export const makeLoginCode = async (userId: string): Promise<string> => {
 	const code = await numberid(6)
 	await addDocument('loginCodes', {
-		code,
+		codeHash: await sha256Hash(code),
 		userId,
-		createdAt: Timestamp.now()
+		createdAt: Timestamp.now(),
+		expiresAt: Timestamp.fromMillis(Date.now() + loginCodeTtlMs)
 	});
 
 	return code
@@ -287,10 +318,6 @@ export const getSnapshotData = async (id: string): Promise<SnapshotData | null> 
 		ownerName: user?.username ?? snapshot.ownerName,
 		code: snapshot.code
 	}
-}
-
-export const updateUserGitHubToken = async (userId: string, githubAccessToken: string, githubId: string, githubUsername: string): Promise<void> => {
-    await updateDocument('users', userId, { githubAccessToken, githubId, githubUsername });
 }
 
 async function hashCodeToBigInt(string : string) : Promise<bigint>{
