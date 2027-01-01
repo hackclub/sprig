@@ -1,4 +1,10 @@
-
+/*
+@title: Don't be tagged
+@author: kabirkkk777
+@description: Jus dodge two people who try to chase you
+@tags: ['survival', 'dodge', 'arcade']
+@addedOn: 2027-01-01
+*/
 const player = "p"
 const enemy = "e"
 
