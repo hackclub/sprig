@@ -10,7 +10,7 @@ https://sprig.hackclub.com/gallery/getting_started
 */
 function repeat() {
   const player = "p"
-  let deadsession = false;
+  let deadsession = false
 setLegend(
   [ player, bitmap`
 ................
@@ -70,125 +70,125 @@ DDDDDDDDDDDDDDDD
 
 setSolids([])
 
-const firstRow = [".", ".", ".", ".", ".", "."];
-let a1solve1 = 0;
-let a1solved1 = true;
-let a1solve2 = 0;
-let a1solved2 = true;
+const firstRow = [".", ".", ".", ".", ".", "."]
+let a1solve1 = 0
+let a1solved1 = true
+let a1solve2 = 0
+let a1solved2 = true
 for (let i = 0; i < 2; i++) {
-  let random;
+  let random
   do {
-    random = Math.floor(Math.random() * 6);
-  } while (firstRow[random] === "u");
+    random = Math.floor(Math.random() * 6)
+  } while (firstRow[random] === "u")
   if (a1solved1)
     {
       a1solve1 = random
-      a1solved1 = false;
+      a1solved1 = false
     }
     else if (a1solved2)
     {
       a1solve2 = random
-      a1solved2 = false;
+      a1solved2 = false
     }
-  firstRow[random] = "u";
+  firstRow[random] = "u"
 }
-const a2Row = [".", ".", ".", ".", ".", "."];
+const a2Row = [".", ".", ".", ".", ".", "."]
 
-let a2solve1 = 0;
-let a2solved1 = true;
-let a2solve2 = 0;
-let a2solved2 = true;
+let a2solve1 = 0
+let a2solved1 = true
+let a2solve2 = 0
+let a2solved2 = true
 for (let i = 0; i < 2; i++) {
-  let random;
+  let random
   do {
-    random = Math.floor(Math.random() * 6);
-  } while (a2Row[random] === "u");
+    random = Math.floor(Math.random() * 6)
+  } while (a2Row[random] === "u")
   if (a2solved1)
     {
       a2solve1 = random
-      a2solved1 = false;
+      a2solved1 = false
     }
     else if (a2solved2)
     {
       a2solve2 = random
-      a2solved2 = false;
+      a2solved2 = false
     }
-  a2Row[random] = "u";
+  a2Row[random] = "u"
 }
-let a3Row = [".", ".", ".", ".", ".", "."];
-let a3solve1 = 0;
-let a3solved1 = true;
-let a3solve2 = 0;
-let a3solved2 = true;
+let a3Row = [".", ".", ".", ".", ".", "."]
+let a3solve1 = 0
+let a3solved1 = true
+let a3solve2 = 0
+let a3solved2 = true
 for (let i = 0; i < 2; i++) {
-  let random;
+  let random
   do {
-    random = Math.floor(Math.random() * 6);
-  } while (a3Row[random] === "u");
+    random = Math.floor(Math.random() * 6)
+  } while (a3Row[random] === "u")
 
   if (a3solved1)
     {
       a3solve1 = random
-      a3solved1 = false;
+      a3solved1 = false
     }
     else if (a3solved2)
     {
       a3solve2 = random
-      a3solved2 = false;
+      a3solved2 = false
     }
   
-  a3Row[random] = "u";
+  a3Row[random] = "u"
 }
-let a4Row = [".", ".", ".", ".", ".", "."];
-let a4solve1 = 0;
-let a4solved1 = true;
-let a4solve2 = 0;
-let a4solved2 = true;
+let a4Row = [".", ".", ".", ".", ".", "."]
+let a4solve1 = 0
+let a4solved1 = true
+let a4solve2 = 0
+let a4solved2 = true
 for (let i = 0; i < 2; i++) {
-  let random;
+  let random
   do {
-    random = Math.floor(Math.random() * 6);
-  } while (a4Row[random] === "u");
+    random = Math.floor(Math.random() * 6)
+  } while (a4Row[random] === "u")
   if (a4solved1)
     {
       a4solve1 = random
-      a4solved1 = false;
+      a4solved1 = false
     }
     else if (a4solved2)
     {
       a4solve2 = random
-      a4solved2 = false;
+      a4solved2 = false
     }
   a4Row[random] = "u";
 }
-let a5Row = [".", ".", ".", ".", ".", "."];
-let a5solve1 = 0;
-let a5solved1 = true;
-let a5solve2 = 0;
-let a5solved2 = true;
+let a5Row = [".", ".", ".", ".", ".", "."]
+let a5solve1 = 0
+let a5solved1 = true
+let a5solve2 = 0
+let a5solved2 = true
 for (let i = 0; i < 2; i++) {
-  let random;
+  let random
   do {
-    random = Math.floor(Math.random() * 6);
-  } while (a5Row[random] === "u");
+    random = Math.floor(Math.random() * 6)
+  } while (a5Row[random] === "u")
   if (a5solved1)
     {
       a5solve1 = random
-      a5solved1 = false;
+      a5solved1 = false
     }
     else if (a5solved2)
     {
       a5solve2 = random
-      a5solved2 = false;
+      a5solved2 = false
     }
-  a5Row[random] = "u";
+  a5Row[random] = "u"
 }
 
 function createLevel(row) {
   return map`
 ${row.join("")}
 ......
-p.....`;
+p.....`
 }
 let level = 0
 const levels = [
@@ -197,7 +197,7 @@ const levels = [
   createLevel(a3Row),
   createLevel(a4Row),
   createLevel(a5Row)
-];
+]
 
 setMap(levels[level])
 
@@ -207,19 +207,19 @@ setPushables({
 
 onInput("a", () => {
   if (deadsession)
-    return;
+    return
   getFirst(player).x += -1
 })
 
 onInput("d", () => {
   if (deadsession)
-    return;
+    return
   getFirst(player).x += 1
 })
 
 onInput("i", () => {
   if (deadsession)
-    return;
+    return
   
   if (level === 0)
   {
@@ -229,25 +229,25 @@ onInput("i", () => {
     {
       if (getFirst(player).x === a1solve1)
       {
-        firstRow[getFirst(player).x] = ".";
+        firstRow[getFirst(player).x] = "."
         a1solved1 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(firstRow));
+        setMap(createLevel(firstRow))
     }
     if (!a1solved2)
     {
       if (getFirst(player).x === a1solve2)
       {
-        firstRow[getFirst(player).x] = ".";
+        firstRow[getFirst(player).x] = "."
         a1solved2 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(firstRow));
+        setMap(createLevel(firstRow))
       }
 
     if (a1solved1 && a1solved2)
@@ -264,25 +264,25 @@ onInput("i", () => {
     {
       if (getFirst(player).x === a2solve1)
       {
-        a2Row[getFirst(player).x] = ".";
+        a2Row[getFirst(player).x] = "."
         a2solved1 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a2Row));
+        setMap(createLevel(a2Row))
     }
     if (!a2solved2)
     {
       if (getFirst(player).x === a2solve2)
       {
-        a2Row[getFirst(player).x] = ".";
+        a2Row[getFirst(player).x] = "."
         a2solved2 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a2Row));
+        setMap(createLevel(a2Row))
       }
 
     if (a2solved1 && a2solved2)
@@ -299,25 +299,25 @@ onInput("i", () => {
     {
       if (getFirst(player).x === a3solve1)
       {
-        a3Row[getFirst(player).x] = ".";
+        a3Row[getFirst(player).x] = "."
         a3solved1 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a3Row));
+        setMap(createLevel(a3Row))
     }
     if (!a3solved2)
     {
       if (getFirst(player).x === a3solve2)
       {
-        a3Row[getFirst(player).x] = ".";
+        a3Row[getFirst(player).x] = "."
         a3solved2 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a3Row));
+        setMap(createLevel(a3Row))
       }
 
     if (a3solved1 && a3solved2)
@@ -334,25 +334,25 @@ onInput("i", () => {
     {
       if (getFirst(player).x === a4solve1)
       {
-        a4Row[getFirst(player).x] = ".";
+        a4Row[getFirst(player).x] = "."
         a4solved1 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a4Row));
+        setMap(createLevel(a4Row))
     }
     if (!a4solved2)
     {
       if (getFirst(player).x === a4solve2)
       {
-        a4Row[getFirst(player).x] = ".";
+        a4Row[getFirst(player).x] = "."
         a4solved2 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a4Row));
+        setMap(createLevel(a4Row))
       }
 
     if (a4solved1 && a4solved2)
@@ -369,25 +369,25 @@ onInput("i", () => {
     {
       if (getFirst(player).x === a5solve1)
       {
-        a5Row[getFirst(player).x] = ".";
+        a5Row[getFirst(player).x] = "."
         a5solved1 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a5Row));
+        setMap(createLevel(a5Row))
     }
     if (!a5solved2)
     {
       if (getFirst(player).x === a5solve2)
       {
-        a5Row[getFirst(player).x] = ".";
+        a5Row[getFirst(player).x] = "."
         a5solved2 = true
         uselevel = true
       }
 
       if (uselevel)
-        setMap(createLevel(a5Row));
+        setMap(createLevel(a5Row))
       }
 
     if (a5solved1 && a5solved2)
@@ -397,8 +397,8 @@ onInput("i", () => {
   }
   if (level === 5)
   {
-    deadsession = true;
-    repeat();
+    deadsession = true
+    repeat()
   }
 })
 
