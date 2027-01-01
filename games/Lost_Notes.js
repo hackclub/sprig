@@ -1,3 +1,11 @@
+/*
+@title: Lost Notes
+@author: nanabbby
+@description: A music-themed Sokoban puzzle game where you play as a violin and push colored musical notes onto their matching colored goals to complete the melody.
+@tags: ['music', 'puzzle']
+@addedOn: 2027-01-01
+*/
+
 //define objects
 const player = "p"
 const wall = "w"
