@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+	REREVIEW_NOTICE_MARKER,
 	REVIEW_BOT_MARKER,
 	addLabels,
 	buildMetadataSnippet,
@@ -15,9 +16,12 @@ import {
 	hasLabel,
 	inferSubmissionMetadata,
 	isReviewCommitOutdated,
+	isSafeHttpsUrl,
 	parseTags,
 	readGitHubEvent,
 	removeLabel,
+	rereviewCycleMarker,
+	sanitizeNoticeText,
 	setStateLabel,
 	upsertBotComment,
 	validateMetadataHeader,
@@ -33,7 +37,22 @@ import {
 	findDuplicateGroup,
 	parseOlderNotice,
 } from "./duplicate-detection.mjs";
-import { autoReviewLabelChanges, getActiveReviewCommits, reconcileReviewStatus } from "./review-state.mjs";
+import {
+	DEFAULT_BRANCH_APPS,
+	DEFAULT_PLAYTEST_APPROVALS_NEEDED,
+	autoReviewLabelChanges,
+	combineReviewStatuses,
+	earliestCheckTimestamp,
+	findReReviewState,
+	getActiveReviewCommits,
+	getBranchActivityCommits,
+	hasLegacyBranchReviewWithoutSha,
+	isGitHubActionsBot,
+	normalizeBranchApps,
+	reconcileBranchActivity,
+	reconcileReviewStatus,
+	selectCommitsSinceReview,
+} from "./review-state.mjs";
 
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error("GITHUB_TOKEN is required");
@@ -46,9 +65,15 @@ let cachedOpenPulls = null;
 let duplicateGroupNumbers = new Set();
 
 let reviewers = new Set();
+let branchApps = DEFAULT_BRANCH_APPS;
+let playtestApprovalsNeeded = DEFAULT_PLAYTEST_APPROVALS_NEEDED;
 try {
 	const reviewRoles = JSON.parse(readFileSync(path.resolve(process.env.SUBMISSION_PATH ?? process.cwd(), ".github/review-roles.json"), "utf8"));
 	reviewers = new Set([...(reviewRoles.maintainers ?? []), ...(reviewRoles.triagers ?? [])].map((u) => u.toLowerCase()));
+	if (Array.isArray(reviewRoles.branchApps)) branchApps = normalizeBranchApps(reviewRoles.branchApps);
+	if (Number.isInteger(reviewRoles.playtestApprovalsNeeded) && reviewRoles.playtestApprovalsNeeded > 0) {
+		playtestApprovalsNeeded = reviewRoles.playtestApprovalsNeeded;
+	}
 } catch {
 	console.warn("review-roles.json not found or invalid; review state changes will be skipped.");
 }
@@ -82,7 +107,7 @@ if (event.action === "assigned") {
 	process.exit(0);
 }
 
-if (event.action === "labeled" && event.label?.name !== "Submission") {
+if (event.action === "labeled" && event.label?.name?.toLowerCase() !== "submission") {
 	console.log(`PR labeled with "${event.label?.name ?? "unknown"}", not "Submission". Skipping auto triage.`);
 	process.exit(0);
 }
@@ -128,19 +153,39 @@ try {
 		duplicates,
 	});
 
-	await applyLabels(result);
+	const reviewState = await getLatestReviewState({
+		owner,
+		repo,
+		token,
+		prNumber,
+		reviewers,
+		branchApps,
+		playtestApprovalsNeeded,
+		authorLogin: pullRequest.user?.login,
+		headSha: pullRequest.head?.sha,
+		pullFiles,
+	});
+	await applyLabels(result, reviewState);
 	await applyDuplicateActions(duplicates);
+	const commentBody = buildComment(result, reviewState);
 	await upsertBotComment({
 		owner,
 		repo,
 		token,
 		issueNumber: prNumber,
 		marker: REVIEW_BOT_MARKER,
-		body: buildComment(result),
+		body: commentBody,
 	});
+	if (result.ok && reviewState.reReview && (event.action !== "edited" || hasLabel(labels, "Failed"))) {
+		try {
+			await notifyReReview({ prNumber, pullRequest, result, reviewState });
+		} catch (error) {
+			console.warn(`Could not post re-review notice on #${prNumber}:`, error.message);
+		}
+	}
 
 	console.log("Validation Result:", JSON.stringify(result, null, 2));
-	console.log("\nBot Comment Body:\n", buildComment(result));
+	console.log("\nBot Comment Body:\n", commentBody);
 
 	if (!result.ok) process.exit(1);
 } catch (error) {
@@ -439,7 +484,7 @@ async function findTitleConflict(title, filename, workspace) {
 	}
 
 	const openPulls = await getOpenPulls();
-	const submissionPRs = openPulls.filter((pr) => pr.labels?.some((l) => l.name === "Submission"));
+	const submissionPRs = openPulls.filter((pr) => hasLabel((pr.labels ?? []).map((l) => (typeof l === "string" ? l : l?.name)).filter(Boolean), "Submission"));
 	for (const pr of submissionPRs) {
 		if (pr.number === prNumber || duplicateGroupNumbers.has(pr.number)) continue;
 		const prFiles = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${pr.number}/files`);
@@ -524,11 +569,18 @@ function readFileSafe(filePath) {
 	}
 }
 
-async function getLatestReviewStatus({ owner, repo, token, prNumber, reviewers, authorLogin, headSha, pullFiles }) {
-	if (!reviewers || reviewers.size === 0) return "unknown";
+async function getLatestReviewState({ owner, repo, token, prNumber, reviewers, branchApps, playtestApprovalsNeeded, authorLogin, headSha, pullFiles }) {
+	const empty = { status: "unknown", addFlags: [], reReview: null };
+	if ((!reviewers || reviewers.size === 0) && (!branchApps || branchApps.length === 0)) return empty;
 	try {
-		const reviews = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/reviews`);
-		const pendingCommits = getActiveReviewCommits({ reviews, reviewers, authorLogin, headSha });
+		const [reviews, comments] = await Promise.all([
+			githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/reviews`),
+			githubPaginated(token, `/repos/${owner}/${repo}/issues/${prNumber}/comments`),
+		]);
+		const pendingCommits = new Set([
+			...getActiveReviewCommits({ reviews, reviewers, authorLogin, headSha }),
+			...getBranchActivityCommits({ comments, branchApps, headSha }),
+		]);
 		const outdatedCommitIds = new Set();
 		for (const commitId of pendingCommits) {
 			const isOutdated = await isReviewCommitOutdated({
@@ -542,37 +594,67 @@ async function getLatestReviewStatus({ owner, repo, token, prNumber, reviewers, 
 			});
 			if (isOutdated) outdatedCommitIds.add(commitId);
 		}
-		return reconcileReviewStatus({
+		let headCommitAt = null;
+		if (headSha && /^[0-9a-f]{40}$/i.test(headSha) && hasLegacyBranchReviewWithoutSha(comments, branchApps)) {
+			try {
+				const data = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${headSha}/check-runs?per_page=50`);
+				headCommitAt = earliestCheckTimestamp(data?.check_runs);
+			} catch {}
+			if (!headCommitAt) {
+				try {
+					const statuses = await githubRequest(token, "GET", `/repos/${owner}/${repo}/commits/${headSha}/statuses?per_page=50`);
+					headCommitAt = earliestCheckTimestamp(statuses);
+				} catch {}
+			}
+		}
+		const isCommitOutdated = (cid) => !cid || (cid !== headSha && outdatedCommitIds.has(cid));
+		const githubStatus = reconcileReviewStatus({
 			reviews,
 			reviewers,
 			authorLogin,
 			headSha,
-			isCommitOutdated: (cid) => !cid || (cid !== headSha && outdatedCommitIds.has(cid)),
+			isCommitOutdated,
 		});
+		const branch = reconcileBranchActivity({
+			comments,
+			branchApps,
+			headSha,
+			headCommitAt,
+			isCommitOutdated,
+			playtestApprovalsNeeded,
+		});
+		const status = combineReviewStatuses(githubStatus, branch.status);
+		const reReview = findReReviewState({
+			reviews,
+			reviewers,
+			comments,
+			branchApps,
+			authorLogin,
+			headSha,
+			headCommitAt,
+			isCommitOutdated,
+			branchOutdatedChanges: branch.outdatedChanges,
+			combinedStatus: status,
+		});
+		return {
+			status,
+			addFlags: branch.addFlags,
+			reReview,
+		};
 	} catch (e) {
-		console.warn("Unable to fetch reviews; skipping review reconciliation:", e.message);
-		return "unknown";
+		console.warn("Unable to fetch reviews or comments; skipping review reconciliation:", e.message);
+		return empty;
 	}
 }
 
-async function applyLabels(result) {
+async function applyLabels(result, reviewState) {
 	await addLabels({ owner, repo, token, issueNumber: prNumber, labels: ["Submission"] });
 	const currentLabels = await getIssueLabels({ owner, repo, token, issueNumber: prNumber });
-	const reviewStatus = await getLatestReviewStatus({
-		owner,
-		repo,
-		token,
-		prNumber,
-		reviewers,
-		authorLogin: pullRequest.user?.login,
-		headSha: pullRequest.head?.sha,
-		pullFiles,
-	});
 	const changes = autoReviewLabelChanges({
 		labels: currentLabels,
 		validationOk: result.ok,
 		eventAction: event.action,
-		reviewStatus,
+		reviewStatus: reviewState.status,
 	});
 
 	if (result.ok) {
@@ -585,6 +667,17 @@ async function applyLabels(result) {
 		await removeLabel({ owner, repo, token, issueNumber: prNumber, label: "Verified" });
 	}
 
+	const flagsToAdd = reviewState.addFlags.filter((name) => !hasLabel(currentLabels, name));
+	if (result.ok && reviewState.reReview && reviewState.status === "none" && !hasLabel(currentLabels, "Needs Re-review")) {
+		flagsToAdd.push("Needs Re-review");
+	}
+	if (flagsToAdd.length > 0) {
+		await addLabels({ owner, repo, token, issueNumber: prNumber, labels: flagsToAdd });
+	}
+	if ((!result.ok || reviewState.status === "changes_requested" || reviewState.status === "approved" || (reviewState.status === "dismissed" && !reviewState.reReview)) && hasLabel(currentLabels, "Needs Re-review")) {
+		await removeLabel({ owner, repo, token, issueNumber: prNumber, label: "Needs Re-review" });
+	}
+
 	if (result.similarity.score >= 0.5) {
 		await addLabels({ owner, repo, token, issueNumber: prNumber, labels: ["Plagiarism Risk"] });
 	} else {
@@ -592,7 +685,101 @@ async function applyLabels(result) {
 	}
 }
 
-function buildComment(result) {
+async function notifyReReview({ prNumber, pullRequest, result, reviewState }) {
+	const { reReview } = reviewState;
+	const cycleMarker = rereviewCycleMarker(reReview.cycleKey);
+	if (!cycleMarker) return;
+
+	let commits = [];
+	try {
+		commits = await githubPaginated(token, `/repos/${owner}/${repo}/pulls/${prNumber}/commits`);
+	} catch (error) {
+		console.warn(`Unable to load commits for re-review notice on #${prNumber}:`, error.message);
+	}
+	const sinceCommits = selectCommitsSinceReview(commits, { sinceSha: reReview.sinceSha, sinceAt: reReview.sinceAt });
+	const shownCommits = sinceCommits.slice(-10);
+	const extraCount = sinceCommits.length - shownCommits.length;
+	const commitLines = shownCommits.length > 0
+		? shownCommits.map((c) => {
+			const rawSha = String(c.sha ?? "");
+			const sha7 = /^[0-9a-f]{7,40}$/i.test(rawSha) ? rawSha.slice(0, 7) : "commit";
+			const msg = sanitizeNoticeText(c.commit?.message ?? c.message ?? "Updated game");
+			return `- \`${sha7}\` ${msg}`;
+		})
+		: [`- \`${/^[0-9a-f]{7,40}$/i.test(String(pullRequest.head?.sha ?? "")) ? String(pullRequest.head.sha).slice(0, 7) : "commit"}\` Branch updated`];
+	if (extraCount > 0) {
+		commitLines.unshift(`- _…and ${extraCount} earlier commit${extraCount === 1 ? "" : "s"} since the last review._`);
+	}
+
+	const reviewerList = reReview.reviewers.map((name) => sanitizeNoticeText(name, 40)).join(", ") || "a reviewer";
+	const comments = await githubPaginated(token, `/repos/${owner}/${repo}/issues/${prNumber}/comments`);
+	const authorLower = pullRequest.user?.login?.toLowerCase() ?? "";
+	const sinceMs = reReview.sinceAt ? Date.parse(reReview.sinceAt) : NaN;
+	const authorCommented = Boolean(
+		authorLower
+		&& !Number.isNaN(sinceMs)
+		&& comments.some(
+			(comment) =>
+				comment.user?.type !== "Bot"
+				&& comment.user?.login?.toLowerCase() === authorLower
+				&& Date.parse(comment.created_at) > sinceMs
+				&& String(comment.body ?? "").replace(/<!--[\s\S]*?-->/g, "").trim().length > 0,
+		),
+	);
+
+	const prUrl = Number.isInteger(prNumber) && prNumber > 0
+		? `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${prNumber}`
+		: null;
+	const headSha = typeof pullRequest.head?.sha === "string" ? pullRequest.head.sha : "";
+	const validRange = Boolean(prUrl && reReview.sinceSha && /^[0-9a-f]{40}$/.test(reReview.sinceSha) && /^[0-9a-f]{40}$/.test(headSha));
+	const links = [];
+	if (result.playUrl && isSafeHttpsUrl(result.playUrl)) links.push(`[Play in Sprig Editor](${result.playUrl})`);
+	if (validRange) links.push(`[Changes since last review](${prUrl}/files/${reReview.sinceSha}..${headSha})`);
+	if (prUrl) links.push(`[PR Files](${prUrl}/files)`);
+
+	const statusLine = authorCommented
+		? `The author pushed new changes to the game and left a comment after changes were requested by ${reviewerList}. All automated checks passed!`
+		: `The author pushed new changes to the game after changes were requested by ${reviewerList}, and all automated checks passed!`;
+	const tipLine = authorCommented
+		? ""
+		: "\n\n*You don't need to comment just to notify reviewers — this PR is already marked **Needs Re-review**. Still, a quick reply summarizing what you fixed helps reviewers check even faster.*";
+
+	const body = `${REREVIEW_NOTICE_MARKER}
+${cycleMarker}
+### Ready for re-review
+
+${statusLine}
+
+**Updates since last review:**
+${commitLines.join("\n")}
+
+${links.join(" · ")}${tipLine}`;
+
+	const existing = comments.find(
+		(comment) =>
+			isGitHubActionsBot(comment.user)
+			&& String(comment.body ?? "").trimStart().startsWith(REREVIEW_NOTICE_MARKER)
+			&& comment.body.includes(cycleMarker),
+	);
+	if (existing && /^\d+$/.test(String(existing.id))) {
+		await githubRequest(token, "PATCH", `/repos/${owner}/${repo}/issues/comments/${existing.id}`, { body });
+		return;
+	}
+
+	await githubRequest(token, "POST", `/repos/${owner}/${repo}/issues/${prNumber}/comments`, { body });
+
+	if (reReview.githubReviewers.length > 0) {
+		try {
+			await githubRequest(token, "POST", `/repos/${owner}/${repo}/pulls/${prNumber}/requested_reviewers`, {
+				reviewers: reReview.githubReviewers.slice(0, 10),
+			});
+		} catch (error) {
+			console.warn(`Could not re-request GitHub review on #${prNumber}:`, error.message);
+		}
+	}
+}
+
+function buildComment(result, reviewState = null) {
 	const status = result.ok ? "✅ Auto Review: Verified" : "❌ Auto Review: Needs Fixes";
 	const metadata = result.metadata ?? {};
 
@@ -707,11 +894,20 @@ function buildComment(result) {
 		? ["", "#### Review Flags", ...result.warnings.map((warning) => `- ⚠️ ${warning}`)]
 		: [];
 
+	const reReviewNotice = result.ok && reviewState?.reReview
+		? `\n> [!NOTE]\n> **Updated since last review:** New game changes were pushed after changes were requested by ${reviewState.reReview.reviewers.map((name) => sanitizeNoticeText(name, 40)).join(", ") || "a reviewer"}. Reviewers: see the latest commits or open this PR in Branch's **What changed** tab.\n`
+		: "";
+	const footer = result.ok
+		? reviewState?.reReview
+			? "Reviewers: this submission was updated after an earlier change request — please use the play link to re-review.\n\nAuthor: we marked this PR as **Needs Re-review**. Adding a quick comment summarizing what you changed still helps reviewers check faster!"
+			: "Reviewers: please use the play link to playtest, then approve or request changes.\n\nAuthor: if your PR has been waiting for review for more than a few days, ask in #sprig on Slack (with your PR number) or tag `@LucasHT22` here."
+		: `@${pullRequest.user.login}: you can update your game right here ([edit file](${editUrl})) or push new commits. Once you do, these checks will rerun automatically! If you get stuck or have questions, ask in #sprig on Slack (with your PR number) or tag \`@LucasHT22\` here.`;
+
 	return `${REVIEW_BOT_MARKER}
 ### ${status}
 
 ${result.ok ? "All automated checks passed! Your game is ready for a reviewer to playtest." : "Thanks for submitting! There are just a few quick fixes needed before we can playtest your game."}
-
+${reReviewNotice}
 #### Submission
 - Game: ${metadata.title ? `\`${metadata.title}\`` : "unknown"}
 - Author: ${metadata.author ? `\`${metadata.author}\`` : "unknown"}
@@ -723,7 +919,7 @@ ${links.join("\n")}
 
 ${checksSection}${warningLines.join("\n")}
 
-${result.ok ? "Reviewers: please use the play link to playtest, then approve or request changes.\n\nAuthor: if your PR has been waiting for review for more than a few days, ask in #sprig on Slack (with your PR number) or tag `@LucasHT22` here." : `@${pullRequest.user.login}: you can update your game right here ([edit file](${editUrl})) or push new commits. Once you do, these checks will rerun automatically! If you get stuck or have questions, ask in #sprig on Slack (with your PR number) or tag \`@LucasHT22\` here.`}
+${footer}
 `;
 }
 

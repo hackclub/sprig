@@ -67,6 +67,11 @@ export const LABELS = {
 		description: "A reviewer has claimed this submission",
 		aliases: ["review:claimed"],
 	},
+	"Needs Re-review": {
+		color: "1d76db",
+		description: "Author pushed updates after changes were requested; ready for another look",
+		aliases: ["needs:re-review"],
+	},
 };
 
 export const STATE_LABELS = [
@@ -77,8 +82,45 @@ export const STATE_LABELS = [
 ];
 
 export const REVIEW_BOT_MARKER = "<!-- sprig-auto-review -->";
+export const REREVIEW_NOTICE_MARKER = "<!-- sprig-rereview-ready -->";
 export const STALE_REMINDER_MARKER = "<!-- sprig-stale-reminder -->";
 export const MAINTAINER_REMINDER_MARKER = "<!-- sprig-maintainer-reminder -->";
+
+export function rereviewCycleMarker(cycleKey) {
+	const safe = String(cycleKey ?? "").replace(/[^A-Za-z0-9_-]/g, "").replace(/-{2,}/g, "-");
+	return safe ? `<!-- sprig-rereview-cycle:${safe} -->` : "";
+}
+
+/** Sanitizes untrusted commit messages and display text before embedding them in a bot comment. */
+export function sanitizeNoticeText(value, maxLen = 120) {
+	const raw = String(value ?? "").slice(0, 4096);
+	const firstLine = raw.replace(/\r\n?/g, "\n").split("\n")[0] ?? "";
+	const cleaned = firstLine
+		.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/\\/g, "&#92;")
+		.replace(/<!--/g, "&lt;!--")
+		.replace(/-->/g, "--&gt;")
+		.replace(/</g, "&lt;")
+		.replace(/`/g, "'")
+		.replace(/\[/g, "&#91;")
+		.replace(/\]/g, "&#93;")
+		.replace(/@/g, "@\u200b")
+		.replace(/\b([a-z][a-z0-9+.-]*):\/\//gi, "$1:\u200b//");
+	const chars = Array.from(cleaned);
+	return chars.length > maxLen ? `${chars.slice(0, maxLen).join("").trimEnd()}…` : cleaned;
+}
+
+export function isSafeHttpsUrl(value) {
+	if (typeof value !== "string") return false;
+	try {
+		const parsed = new URL(value);
+		return parsed.protocol === "https:" && !parsed.username && !parsed.password && !/[()\s]/.test(value);
+	} catch {
+		return false;
+	}
+}
 
 export function getRepository() {
 	const value = process.env.GITHUB_REPOSITORY;
@@ -237,9 +279,8 @@ export function nextActionFromState(state, labels) {
 	if (hasLabel(labels, "AI Concern")) return "Lead AI review";
 	switch (state) {
 		case "Ready for Playtest":
-			return "Reviewer playtest";
 		case "Claimed":
-			return "Reviewer playtest";
+			return hasLabel(labels, "Needs Re-review") ? "Reviewer re-review" : "Reviewer playtest";
 		case "Needs Author":
 		case "Failed":
 			return "Author fix";
@@ -254,9 +295,14 @@ export function nextActionFromState(state, labels) {
 
 export async function upsertBotComment({ owner, repo, token, issueNumber, marker, body }) {
 	const comments = await githubPaginated(token, `/repos/${owner}/${repo}/issues/${issueNumber}/comments`);
-	const existing = comments.find((comment) => comment.user?.type === "Bot" && comment.body?.includes(marker));
+	const existing = comments.find(
+		(comment) =>
+			comment.user?.type === "Bot"
+			&& String(comment.user?.login ?? "").replace(/\[bot\]$/i, "").toLowerCase() === "github-actions"
+			&& String(comment.body ?? "").trimStart().startsWith(marker),
+	);
 	const fullBody = body.includes(marker) ? body : `${marker}\n${body}`;
-	if (existing) {
+	if (existing && /^\d+$/.test(String(existing.id))) {
 		await githubRequest(token, "PATCH", `/repos/${owner}/${repo}/issues/comments/${existing.id}`, { body: fullBody });
 		return existing.id;
 	}
