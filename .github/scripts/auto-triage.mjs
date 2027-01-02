@@ -14,6 +14,7 @@ import {
 	githubRequest,
 	hasLabel,
 	inferSubmissionMetadata,
+	isGameUpdate,
 	isReviewCommitOutdated,
 	parseTags,
 	readGitHubEvent,
@@ -369,6 +370,7 @@ async function validateSubmission({ pullRequest, pullFiles, workspace, reviewBas
 		warnings,
 		metadata: metadata?.values ?? null,
 		gameFile: gameFile?.filename ?? null,
+		isUpdate: isGameUpdate(gameFile),
 		content,
 		rawUrl,
 		playUrl,
@@ -391,8 +393,8 @@ function validatePullRequestBody(body) {
 	return { checks };
 }
 
-async function validateMetadata(content, filename, workspace) {
-	const { checks, values, hasHeader } = validateMetadataHeader(content, filename);
+async function validateMetadata(content, filename, workspace, { isUpdate }) {
+	const { checks, values, hasHeader } = validateMetadataHeader(content, filename, { isUpdate });
 
 	const TUTORIAL_FILES = ["getting_started.js", "maze_game_starter.js", "sprig_dodge.js"];
 	const isTutorial = TUTORIAL_FILES.some((tutFile) => {
@@ -662,6 +664,7 @@ function buildComment(result) {
 				filename: result.gameFile,
 				pullRequest,
 				existingMetadata: metadata,
+				isUpdate: result.isUpdate,
 			});
 			const snippet = buildMetadataSnippet(inferred);
 
@@ -828,7 +831,7 @@ async function validateSingleGameFile(gameFile, workspace, addCheck, warnings) {
 			: `Move \`${gameFile.filename}\` directly into \`games/\`, not a nested folder.`
 	);
 
-	metadata = await validateMetadata(content, filename, workspace);
+	metadata = await validateMetadata(content, filename, workspace, { isUpdate: isGameUpdate(gameFile) });
 	for (const check of metadata.checks) addCheck(check.name, check.ok, check.detail);
 
 	const codeWithoutComments = stripComments(content);
